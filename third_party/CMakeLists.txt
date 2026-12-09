@@ -11,3 +11,7 @@ target_compile_definitions(ircam_doctest INTERFACE DOCTEST_CONFIG_USE_STD_HEADER
 add_library(ircam_stb STATIC stb/stb_impl.c)
 target_include_directories(ircam_stb SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/stb")
 set_target_properties(ircam_stb PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# doctest includes <ciso646> under clang to detect libc++; libstdc++ 15 marks it with #warning in C++20.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(ircam_doctest INTERFACE "-Wno-#warnings")
+endif()

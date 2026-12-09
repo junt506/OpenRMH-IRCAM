@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "tools"))
 import ircam_raw as raw  # noqa: E402
-from test_ircam_raw import build_snapshot  # noqa: E402
+from test_ircam_raw import build_pool5_snapshot, build_snapshot  # noqa: E402
 
 TOOL = os.environ.get("IRCAM_RAW_TOOL", str(ROOT / "build" / "linux-gcc-debug" / "tools" / "ircam-raw"))
 
@@ -101,6 +101,26 @@ class CrossCheck(unittest.TestCase):
         rng = random.Random(2)
         image = [kelvin64(30.0 + rng.uniform(-2, 2)) for _ in range(w * 192)]
         self.check(build_snapshot(w, h, 2, 192, image, 192))
+
+    # ---------------------------------------------------------------- pool 5: Thermal Master P3 (3 bytes/pixel file)
+    def test_pool5(self):
+        w, h = 256, 192
+        rng = random.Random(5)
+        image = [kelvin64(28.0 + rng.uniform(-3, 3)) for _ in range(w * h)]
+        image[10 * w + 20] = kelvin64(120.0)
+        for settings in (None, {"emissivity": 0.7, "distance": 2, "temperature_correction": -1.25}):
+            with self.subTest(settings=settings):
+                s = self.check(build_pool5_snapshot(image, w, h, settings))
+                self.assertEqual((s["maximum"]["x"], s["maximum"]["y"]), (20, 10))
+
+    # ---------------------------------------------------------------- pool 6: Thermal Master THOR001 (deci-kelvin)
+    def test_pool6(self):
+        w, h = 256, 192
+        rng = random.Random(6)
+        image = [int((25.0 + rng.uniform(-4, 4) + 273.15) * 10) for _ in range(w * h)]
+        for correction in (0.0, 0.75):
+            with self.subTest(correction=correction):
+                self.check(build_snapshot(w, h, 6, 0, image, settings={"temperature_correction": correction}, width_offset=5))
 
     # ---------------------------------------------------------------- pools 1 and 3: look-up table path
     def lut_snapshot(self, pool, width=256, height=196, seed=3):

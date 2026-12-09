@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <sstream>
 #include <string>
@@ -391,7 +392,8 @@ TEST_CASE("golden digests of every image routine on fixed frames") {
     {
         static unsigned short ranged[3][16384];
         RMH_ImageProcessing_FormatColorPaletteRangeInsideBackgroundPalette(pal.t, true, true, pal2.t, false, 9000, 3000, ranged);
-        std::vector<unsigned short> flat(ranged[0], ranged[0] + 3 * 16384);
+        std::vector<unsigned short> flat;
+        for (const auto& channel : ranged) flat.insert(flat.end(), std::begin(channel), std::end(channel));
         got["palette_range"] = digest(flat, flat.size());
     }
     {

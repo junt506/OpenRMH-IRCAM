@@ -54,6 +54,38 @@ jobs:
       - name: Test
         run: ctest --preset windows-msvc-release
 
+  fuzz:
+    # File-loader fuzz targets (tests/fuzz) under libFuzzer + ASan/UBSan, 60 s each from seeds the core writes.
+    # Also the clang build of everything (core, tests) with -Werror.
+    runs-on: ubuntu-latest
+    container: fedora:42
+    timeout-minutes: 30
+    steps:
+      - name: Install build dependencies
+        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build clang compiler-rt python3
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake --preset linux-clang-fuzz
+      - name: Build
+        run: cmake --build --preset linux-clang-fuzz
+      - name: Test (clang, ASan/UBSan)
+        run: ctest --preset linux-clang-fuzz
+      - name: Fuzz
+        run: |
+          b=build/linux-clang-fuzz/tests/fuzz
+          $b/ircam_fuzz_replay all --write-seeds corpus
+          for t in snapshot snapshot_frame recording session; do
+            mkdir -p artifacts/$t
+            $b/fuzz_$t corpus/$t -max_total_time=60 -timeout=20 -rss_limit_mb=2048 -artifact_prefix=artifacts/$t/ -print_final_stats=1
+          done
+      - name: Keep crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts
+          path: artifacts/
+          if-no-files-found: ignore
+
   opencv490-avi:
     # RAW recordings against the legacy app's OpenCV version (4.9.0, FFmpeg back end), both directions, including
     # a >1 GiB file that FFmpeg writes as OpenDML (docs/DEFECTS.md D9).

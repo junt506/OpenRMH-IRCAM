@@ -19,7 +19,8 @@ Windows build. It follows the C++ step by step, including its quirks; each funct
                                                 -> TemperatureModel
 
 It is a second implementation, so a disagreement with the program means one of the two is wrong - find out which
-before changing either. Pools 1-4 are implemented; a snapshot from another pool raises UnsupportedPool.
+before changing either. Pools 1-6 are implemented (pools 5/6 added by the port, docs/DEFECTS.md D15); a snapshot
+from another pool raises UnsupportedPool.
 
 Standard library only, Python 3.9+.
 """
@@ -31,7 +32,7 @@ import zlib
 # The writer and the loader both use only the first 8 characters of "IRCAM.RAM" (loop bound
 # _RAWRecordingFileMetaDataIndex_IDStringStop = 8); byte 8 of the row is whatever was in the frame buffer.
 ID_STRING = b"IRCAM.RA"
-POOLS = (1, 2, 3, 4)
+POOLS = (1, 2, 3, 4, 5, 6)
 
 # Byte offsets inside the metadata row (RMH_AnalysisMode_Routines.h)
 _IDX_POOL = 9
@@ -212,8 +213,8 @@ def metadata_problems(meta, width, height):
         return problems
     if not frame_size_supported(width, height):
         problems.append(f"frame {width}x{height} does not fit the frame buffers")
-    if not 1 <= meta["pool"] <= 4:
-        problems.append(f"camera pool {meta['pool']} is outside 1-4 (the loader refuses it)")
+    if not 1 <= meta["pool"] <= 6:
+        problems.append(f"camera pool {meta['pool']} is outside 1-6 (the loader refuses it)")
     if meta["metadata_rows"] >= height:
         problems.append("metadata rows >= frame height")
     if meta["width_offset"] >= width:
@@ -278,7 +279,7 @@ def init_constants(cam):
             cam.meta3 = cam.width * minus_meta
     elif cam.pool == 2:
         cam.meta1 = cam.width * minus_meta
-    elif cam.pool == 4:
+    elif cam.pool in (4, 5, 6):  # "Pool 4 (and Pool 5/6 - identical frame layout)"
         cam.meta1 = cam.width * minus_meta
         cam.meta2 = cam.meta1 + cam.width
 
@@ -297,7 +298,9 @@ def convert_to_thermal(cam, buffer):
     count = w * h
     data = bytes(buffer[start:start + count * 2])
     data += bytes(count * 2 - len(data))
-    thermal = list(struct.unpack(f"<{count}H", data))
+    # The C++ output buffer is far larger than the frame: with no metadata rows (pool 6) the appended
+    # max/min/centre block below lies just past the image, so leave room for it (zeros, as the C++ buffer).
+    thermal = list(struct.unpack(f"<{count}H", data)) + [0] * 7
 
     # The C++ works in groups of four pixels and tests only the first index of each group against a limit, so a
     # limit that is not a multiple of four takes in the whole last group
@@ -309,7 +312,7 @@ def convert_to_thermal(cam, buffer):
                 thermal[i] = _RESOLUTION_14BIT
     total = sum(thermal[:groups_end])
 
-    if cam.pool in (2, 3, 4):
+    if cam.pool in (2, 3, 4, 5, 6):
         center = int(((h - cam.metadata_rows) * 0.5) * w + (w * 0.5))
         max_v, min_v, max_xy, min_xy = 0, 65535, (0, 0), (0, 0)
         x = y = 0
@@ -330,6 +333,27 @@ def convert_to_thermal(cam, buffer):
             thermal[base + k] = value
         thermal[base + 6] = thermal[center]
     return thermal, total / size_minus_meta
+
+
+def deinterleave_pool5(width, height, buffer):
+    """Snapshot Analysis' pool 5 step: the file holds 3 bytes per pixel (R = low byte, G = high byte, B unused);
+    compact width * height pixels to 2 bytes each, in place and in order as the C++ loop does (bytes past the
+    compacted part keep their file values)."""
+    out = bytearray(buffer)
+    for i in range(width * height):
+        out[i * 2] = out[i * 3]
+        out[i * 2 + 1] = out[i * 3 + 1]
+    return bytes(out)
+
+
+def pool5_snapshot_buffer(width, image_height, pixels):
+    """RMH_IRThermalCamera_ConvertCapturedRawImageDataToSnapshotPNG, pool 5: the offset-corrected image re-encoded
+    at 3 bytes per pixel, plus one row for the metadata (written by metadata_row_bytes with metadata size 1)."""
+    out = bytearray(width * (image_height + 1) * 3)
+    for i, value in enumerate(pixels):
+        out[i * 3] = value & 0xFF
+        out[i * 3 + 1] = value >> 8
+    return out
 
 
 def read_frame_metadata(cam, thermal):
@@ -364,7 +388,11 @@ def read_frame_metadata(cam, thermal):
 
 
 class TemperatureModel:
-    """Calibration read-out, look-up table (pools 1/3) or environment correction (pools 2/4), and pixel temperature."""
+    """Calibration read-out, look-up table (pools 1/3) or environment correction (pools 2/4/5), and pixel temperature.
+
+    Pool 6 (THOR001) raw values are deci-kelvin: T = raw / 10 - 273.15 + temperature correction, no environment
+    correction. ReadCalibrationParameters has no pool 6 case, so its calibration values stay 0.
+    """
 
     SIGMA = 0.0000000567
 
@@ -426,6 +454,8 @@ class TemperatureModel:
         raw = int(raw) & 0xFFFF
         if self.lut is not None:
             return self.lut[raw & 0x3FFF]
+        if self.cam.pool == 6:
+            return (raw / 10.0 - 273.15) + self.correction
         return (raw * 0.015625 - 273.15) * self.env_factor + self.env_offset + self.correction
 
 
@@ -442,13 +472,15 @@ def decode_snapshot(png_bytes, range_flag=1):
     meta = read_metadata_row(width, height, buffer)
     problems = metadata_problems(meta, width, height)
     if problems:
-        if meta["id"] == ID_STRING and not 1 <= meta["pool"] <= 4 and len(problems) == 1:
+        if meta["id"] == ID_STRING and not 1 <= meta["pool"] <= 6 and len(problems) == 1:
             raise UnsupportedPool(problems[0])
         raise SnapshotError("; ".join(problems))
     cam = Camera(meta["pool"], width, height, meta["metadata_rows"], meta["width_offset"], meta["height_offset"])
     cam.range_flag = range_flag
     for key in cam.settings:
         cam.settings[key] = meta[key]
+    if cam.pool == 5:
+        buffer = deinterleave_pool5(width, height, buffer)
     init_constants(cam)
     thermal, average = convert_to_thermal(cam, buffer)
     sensor = read_frame_metadata(cam, thermal)

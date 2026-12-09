@@ -171,8 +171,8 @@ std::optional<RecordingAnalysis> openRecordingAnalysis(RawRecordingReader& reade
 
     // Metadata in the last stored row (the legacy reader's only choice); D22: else the row above it.
     std::uint32_t frameHeight = info.FrameHeight;
-    if (!idStringMatches(RMH_AnalysisMode_ReadRAWMetaData(info.FrameWidth, frameHeight, frame.data())) && frameHeight >= 2 &&
-        idStringMatches(RMH_AnalysisMode_ReadRAWMetaData(info.FrameWidth, frameHeight - 1, frame.data())))
+    if (!idStringMatches(readRawMetadata(frame, info.FrameWidth, frameHeight)) && frameHeight >= 2 &&
+        idStringMatches(readRawMetadata(frame, info.FrameWidth, frameHeight - 1)))
         frameHeight--;
 
     auto analysis = openRawAnalysis(std::move(frame), info.FrameWidth, frameHeight, info.FrameRate,

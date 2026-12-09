@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 
 #include <RMH_FrameBufferLimits.h>
 #include <RMH_SupportedIRCameras_Resources.h>
@@ -91,6 +92,14 @@ bool hasLegacySnapshotExtension(const std::string& path) {
     return dot != std::string::npos && path.substr(dot + 1) == "png";
 }
 
+RAWFileIDFormat readRawMetadata(std::span<const std::uint8_t> frame, std::uint32_t width, std::uint32_t height) {
+    const std::size_t line = std::size_t(width) * 3;
+    std::vector<std::uint8_t> row(line + 4, 0);  // the reader reads at most 3 bytes past the row
+    if (height > 0 && frame.size() >= line * height)
+        std::copy_n(frame.begin() + std::ptrdiff_t(line * (height - 1)), line, row.begin());
+    return RMH_AnalysisMode_ReadRAWMetaData(width, 1, row.data());
+}
+
 std::optional<SnapshotAnalysis> openSnapshotAnalysis(const RgbImage& image, std::string* error, unsigned char rangeFlag) {
     if (image.width == 0 || image.height == 0 || image.rgb.size() != std::size_t(image.width) * image.height * 3) {
         setError(error, "empty or inconsistent image");
@@ -121,7 +130,7 @@ std::optional<SnapshotAnalysis> openRawAnalysis(std::vector<std::uint8_t> frame,
     cam.FrameHeight = height;
     cam.FrameRate = frameRate;
 
-    s.metadata = RMH_AnalysisMode_ReadRAWMetaData(cam.FrameWidth, cam.FrameHeight, s.frame.data());
+    s.metadata = readRawMetadata(s.frame, cam.FrameWidth, cam.FrameHeight);
 
     bool idMatch = false;
     for (unsigned int i = 0; i < _RAWRecordingFileMetaDataIndex_IDStringStop; i++) {
@@ -173,9 +182,13 @@ std::optional<SnapshotAnalysis> openRawAnalysis(std::vector<std::uint8_t> frame,
 
     // Thermal buffer: every pixel group the decoder writes, plus room for every metadata index the readers touch
     // (the legacy global buffer is MaximumFrameDataArraySize long and zero past the frame).
-    std::size_t thermalSize = ceil4(pixels);
+    // The readers add their offsets (at most +140) to the index in unsigned int arithmetic, as here. D24: a pool 1/3
+    // frame width the legacy table does not list leaves MetaData2Index at 0 - 1 = UINT_MAX, every read on it has an
+    // offset of at least +1, so the reads wrap to the start of the buffer (the legacy app reads the same values).
+    std::size_t thermalSize = std::max<std::size_t>(ceil4(pixels), 160);
     for (unsigned int idx : {cam.MetaData1Index, cam.MetaData2Index, cam.MetaData3Index})
-        thermalSize = std::max<std::size_t>(thermalSize, std::size_t(idx) + 160);
+        if (idx <= std::numeric_limits<unsigned int>::max() - 160u)
+            thermalSize = std::max<std::size_t>(thermalSize, std::size_t(idx) + 160);
     s.thermal.assign(thermalSize, 0);
 
     s.averageRaw = RMH_IRThermalCamera_ConvertYUY2To14BitThermalDataArray(&cam, s.frame.data(), s.thermal.data(), nullptr);
