@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "camera": 25,
+  "name": "Thermal Master P3",
+  "pool": 5,
+  "fps": 25.0,
+  "transport": "vendor-usb",
+  "stream": {
+    "width": 256,
+    "height": 386,
+    "pixelFormat": "YUYV"
+  },
+  "pixelOffset": {
+    "x": 6,
+    "y": 194
+  },
+  "range": {
+    "high": true,
+    "control": "vendor-usb"
+  },
+  "nuc": {
+    "control": "vendor-usb"
+  },
+  "config": {
+    "control": "none"
+  },
+  "firmware": {
+    "emissivity": null,
+    "reflectedC": null
+  }
+}

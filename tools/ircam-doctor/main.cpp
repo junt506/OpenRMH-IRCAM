@@ -45,12 +45,6 @@ struct Args {
     std::string sys = "/sys", dev = "/dev";
 };
 
-std::string fourccText(std::uint32_t f) {
-    std::string s;
-    for (int i = 0; i < 4; i++) s += static_cast<char>((f >> (8 * i)) & 0xFF);
-    return s;
-}
-
 std::string hex4(std::uint16_t v) {
     char b[8];
     std::snprintf(b, sizeof b, "%04x", v);

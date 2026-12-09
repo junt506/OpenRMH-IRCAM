@@ -7,6 +7,12 @@
 
 namespace ircam::cam {
 
+std::string fourccText(std::uint32_t code) {
+    std::string s;
+    for (int i = 0; i < 4; i++) s += static_cast<char>((code >> (8 * i)) & 0xFF);
+    return s;
+}
+
 std::size_t FrameFormat::frameBytes() const {
     const std::size_t pixels = std::size_t(width) * height;
     if (pixelFormat == kFourccYUYV) return pixels * 2;

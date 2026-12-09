@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "camera": 18,
+  "name": "Thermal Master P2",
+  "pool": 4,
+  "fps": 25.0,
+  "transport": "uvc",
+  "stream": {
+    "width": 256,
+    "height": 386,
+    "pixelFormat": "YUYV"
+  },
+  "pixelOffset": {
+    "x": 0,
+    "y": 194
+  },
+  "range": {
+    "high": true,
+    "control": "none"
+  },
+  "nuc": {
+    "control": "none"
+  },
+  "config": {
+    "control": "none"
+  },
+  "firmware": {
+    "emissivity": null,
+    "reflectedC": null
+  }
+}

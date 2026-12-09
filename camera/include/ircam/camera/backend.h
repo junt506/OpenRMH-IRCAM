@@ -21,6 +21,7 @@ constexpr std::uint32_t fourcc(char a, char b, char c, char d) {
            std::uint32_t(std::uint8_t(d)) << 24;
 }
 inline constexpr std::uint32_t kFourccYUYV = fourcc('Y', 'U', 'Y', 'V');
+std::string fourccText(std::uint32_t code);  // "YUYV"
 // A RAW snapshot or recording frame: the legacy frame buffer, 3 bytes per pixel (see ircam/snapshot.h).
 inline constexpr std::uint32_t kFourccRawBuffer = fourcc('R', 'M', 'H', '3');
 

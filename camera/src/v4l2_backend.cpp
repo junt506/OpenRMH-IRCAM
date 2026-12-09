@@ -17,7 +17,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include <RMH_SupportedIRCameras_Resources.h>
+#include "ircam/camera_profile.h"
 
 namespace ircam::cam {
 
@@ -96,9 +96,9 @@ std::vector<DeviceInfo> enumerateV4l2(const fs::path& sysRoot, const fs::path& d
         d.id = real.string();
         d.node = (devRoot / node).string();
         d.usb = {*vid, *pid};
-        d.models = camerasForUsbId(d.usb);
-        if (d.models.empty() && !allDevices) continue;
         std::string product = readLine(*usb / "product");
+        d.models = ircam::identifyCamera(d.usb, product);  // VID:PID first, then the USB product name
+        if (d.models.empty() && !allDevices) continue;
         d.name = !product.empty() ? product : readLine(real / "name");
         if (!d.models.empty()) {
             if (const auto model = camera(d.models.front())) d.name = std::string(model->name) + " (" + d.name + ")";
@@ -111,23 +111,13 @@ std::vector<DeviceInfo> enumerateV4l2(const fs::path& sysRoot, const fs::path& d
 }
 
 std::optional<FrameFormat> preferredFormat(const DeviceInfo& device) {
+    // The camera profile (core/cameras/*.json, ADR-012) says what to ask for; pools 1/3 have no fixed stream and
+    // keep the node's current format, and the P3 (pool 5) is not a V4L2 camera.
     if (device.models.empty()) return std::nullopt;
-    const auto model = camera(device.models.front());
-    if (!model) return std::nullopt;
-    const double fps = model->frameRate > 0 ? model->frameRate : 25.0;
-    switch (model->pool) {
-        case 2:
-            return FrameFormat{_SupporteredeThermalCameraPool2_SensorWidthWithThermalData,
-                               _SupporteredeThermalCameraPool2_SensorHeightWithThermalData, kFourccYUYV, fps};
-        case 4:
-            return FrameFormat{_SupporteredeThermalCameraPool4_SensorWidthWithThermalData,
-                               _SupporteredeThermalCameraPool4_SensorHeightWithThermalData, kFourccYUYV, fps};
-        case 6:
-            return FrameFormat{_SupporteredeThermalCameraPool6_SensorWidthWithThermalData,
-                               _SupporteredeThermalCameraPool6_SensorHeightWithThermalData, kFourccYUYV, fps};
-        default:
-            return std::nullopt;  // pools 1/3: the node's current format; pool 5 is not a V4L2 camera
-    }
+    const ircam::CameraProfile* profile = ircam::cameraProfile(device.models.front());
+    if (!profile || !profile->stream || profile->transport != ircam::CameraProfile::Transport::Uvc) return std::nullopt;
+    const auto& s = profile->stream->pixelFormat;
+    return FrameFormat{profile->stream->width, profile->stream->height, fourcc(s[0], s[1], s[2], s[3]), profile->fps};
 }
 
 V4l2Backend::~V4l2Backend() {
@@ -189,6 +179,14 @@ bool V4l2Backend::open(const DeviceInfo& device, std::string* error) {
     v4l2_format fmt{};
     fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     if (const auto want = preferredFormat(device)) {
+        if (want->pixelFormat != kFourccYUYV) {
+            // THOR001 (pool 6): raw sensor data behind an H264 label, interleaved with a real H.264 preview. The
+            // DirectShow path picks the raw samples by size; doing that on V4L2 needs the camera to test against.
+            setError(error, device.node + ": this camera's " + fourccText(want->pixelFormat) +
+                                "-labelled raw stream is not supported by the V4L2 backend yet");
+            close();
+            return false;
+        }
         fmt.fmt.pix.width = want->width;
         fmt.fmt.pix.height = want->height;
         fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_YUYV;

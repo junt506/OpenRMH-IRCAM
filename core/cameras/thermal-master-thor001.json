@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "camera": 26,
+  "name": "Thermal Master THOR001",
+  "pool": 6,
+  "fps": 25.0,
+  "transport": "uvc",
+  "stream": {
+    "width": 256,
+    "height": 192,
+    "pixelFormat": "H264",
+    "rawBytes": 98314
+  },
+  "pixelOffset": {
+    "x": 5,
+    "y": 0
+  },
+  "range": {
+    "high": false,
+    "control": "none"
+  },
+  "nuc": {
+    "control": "none"
+  },
+  "config": {
+    "control": "none"
+  },
+  "firmware": {
+    "emissivity": null,
+    "reflectedC": null
+  }
+}
