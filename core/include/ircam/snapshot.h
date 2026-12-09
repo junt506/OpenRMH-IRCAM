@@ -54,6 +54,13 @@ struct SnapshotAnalysis {
 std::optional<SnapshotAnalysis> openSnapshotAnalysis(const RgbImage& image, std::string* error = nullptr,
                                                      unsigned char rangeFlag = 1);
 
+// The analysis-mode setup shared by Snapshot and Recording Analysis, on a frame buffer (at least width*height*3
+// bytes) whose metadata row is row height - 1. Snapshots de-interleave pool 5; recordings never do.
+enum class RawAnalysisSource { Snapshot, Recording };
+std::optional<SnapshotAnalysis> openRawAnalysis(std::vector<std::uint8_t> frame, std::uint32_t width, std::uint32_t height,
+                                                double frameRate, RawAnalysisSource source, std::string* error = nullptr,
+                                                unsigned char rangeFlag = 1);
+
 // Build the RAW snapshot image the legacy app saves for pools 1/2/4/6: the frame buffer (3 bytes per pixel,
 // width*height*3) with the metadata row written into its last row.
 RgbImage makeRawSnapshot(const ThermalCameraDevice::IRCameraDeviceFormat& camera, std::span<const std::uint8_t> frameBuffer);

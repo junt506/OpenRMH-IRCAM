@@ -96,6 +96,18 @@ std::optional<SnapshotAnalysis> openSnapshotAnalysis(const RgbImage& image, std:
         setError(error, "empty or inconsistent image");
         return std::nullopt;
     }
+    return openRawAnalysis(std::vector<std::uint8_t>(image.rgb.begin(), image.rgb.end()), image.width, image.height,
+                           1.0,  // Frame Rate Er 1 i SnapShot Analysis Mode
+                           RawAnalysisSource::Snapshot, error, rangeFlag);
+}
+
+std::optional<SnapshotAnalysis> openRawAnalysis(std::vector<std::uint8_t> frame, std::uint32_t width, std::uint32_t height,
+                                                double frameRate, RawAnalysisSource source, std::string* error,
+                                                unsigned char rangeFlag) {
+    if (width == 0 || height == 0 || frame.size() < std::size_t(width) * height * 3) {
+        setError(error, "empty or inconsistent frame");
+        return std::nullopt;
+    }
     SnapshotAnalysis s;
     s.camera = std::make_unique<ThermalCameraDevice::IRCameraDeviceFormat>();
     ThermalCameraDevice::IRCameraDeviceFormat& cam = *s.camera;
@@ -103,11 +115,11 @@ std::optional<SnapshotAnalysis> openSnapshotAnalysis(const RgbImage& image, std:
 
     // The legacy frame buffer holds MaximumFrameDataArraySize bytes and is zero past the file: give the decoder a
     // zero-padded copy large enough for every read it makes (checked again below once the geometry is known).
-    s.frame.assign(image.rgb.begin(), image.rgb.end());
+    s.frame = std::move(frame);
 
-    cam.FrameWidth = image.width;
-    cam.FrameHeight = image.height;
-    cam.FrameRate = 1;  // Frame Rate Er 1 i SnapShot Analysis Mode
+    cam.FrameWidth = width;
+    cam.FrameHeight = height;
+    cam.FrameRate = frameRate;
 
     s.metadata = RMH_AnalysisMode_ReadRAWMetaData(cam.FrameWidth, cam.FrameHeight, s.frame.data());
 
@@ -120,12 +132,15 @@ std::optional<SnapshotAnalysis> openSnapshotAnalysis(const RgbImage& image, std:
             break;
         }
     }
+    const bool snapshot = source == RawAnalysisSource::Snapshot;
     if (!idMatch) {
-        setError(error, "identification string is not IRCAM.RAM (not a RAW snapshot)");
+        setError(error, snapshot ? "identification string is not IRCAM.RAM (not a RAW snapshot)"
+                                 : "identification string is not IRCAM.RAM (not a RAW recording)");
         return std::nullopt;
     }
     if (!RMH_AnalysisMode_IsRAWMetaDataValid(&s.metadata, cam.FrameWidth, cam.FrameHeight)) {
-        setError(error, "The Snapshot File Metadata Is Invalid Or Corrupt.");
+        setError(error, snapshot ? "The Snapshot File Metadata Is Invalid Or Corrupt."
+                                 : "Error: The Video File Frame Or Metadata Is Invalid Or Corrupt.");
         return std::nullopt;
     }
 
@@ -146,7 +161,8 @@ std::optional<SnapshotAnalysis> openSnapshotAnalysis(const RgbImage& image, std:
     if (s.frame.size() < needBytes) s.frame.resize(needBytes, 0);
 
     // Pool 5 snapshots are 3 bytes/pixel (R = low, G = high byte): de-interleave in place as the legacy app does.
-    if (cam.ThermalCameraSupportPool == _SupportedThermalCameras_Pool_5) {
+    // Recordings store the camera buffer as it is, for every pool.
+    if (snapshot && cam.ThermalCameraSupportPool == _SupportedThermalCameras_Pool_5) {
         for (std::size_t i = 0; i < pixels; i++) {
             s.frame[i * 2 + 0] = s.frame[i * 3 + 0];
             s.frame[i * 2 + 1] = s.frame[i * 3 + 1];
