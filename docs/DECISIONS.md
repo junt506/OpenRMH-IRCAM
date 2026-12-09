@@ -68,3 +68,16 @@ is retired at Phase 10).
 (`tests/tools/ircam_raw.py`) through `tools/ircam-raw summary`, which prints the same JSON as `decode_snapshot()`.
 `tests/port/test_core_vs_reference.py` compares every field (doubles to 1e-11 relative). A mutation check confirmed the
 comparison detects a difference.
+
+## ADR-009 — Text formats are locale-independent and reproduce .NET Framework output (2026-12-08)
+**Context.** The legacy app writes numbers three ways: `ToString("F5")` (.NET Framework 4.7.2, current culture) in the
+CSV logs, `std::ostringstream << std::fixed` in the session file, and `True`/`False` from `Boolean::ToString`. It reads
+them back with `std::stoi`/`std::stof`. A Qt app calls `setlocale(LC_ALL, "")`, which changes `printf`/`strtod`.
+**Decision.** `ircam/text_format.h` formats and parses with `std::to_chars`/`std::from_chars` only. `formatDotNetFixed`
+transcribes .NET Framework's algorithm (15 significant digits, then `RoundNumber` half away from zero on the decimal
+string, no negative zero) with an invariant '.' separator, which also fixes D18. The legacy reader's quirks are kept
+(an unterminated last line is dropped; "True" is the only true) and a trailing CR is removed so Windows files load on
+Linux. Files are written in text mode, as before, so Windows still gets CRLF.
+**Consequences.** A session or CSV written by either app reads in the other. Session loading keeps the legacy partial
+application: fields before an unreadable line are applied (`SessionLoadResult::session`), the app reports the error.
+

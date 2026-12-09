@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 1 — Core library extraction
-- **Step:** 1.3 emissivity table, ROI/line stats, histogram, alarms/triggers (1.2 image processing in PR #3)
+- **Step:** 1.4 line geometry/stats, histogram, alarms, periodic triggers, data-logging schedule (1.3 formats in PR #4)
 - **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Does not block Phase 1.
 
 ## Phase status
@@ -13,7 +13,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 pending) | see below |
-| 1 Core extraction | in progress | 1.1 skeleton, 1.2 image processing |
+| 1 Core extraction | in progress | 1.1 skeleton, 1.2 image processing, 1.3 formats |
 | 2 Camera backends + replay | — | HC-1 |
 | 3 Renderer | — | |
 | 4 Qt parity | — | HC-2 |
@@ -62,6 +62,16 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   D17 (unrolled loops overrun on 640×512; harmless with the legacy buffers).
 - `tests/core/test_image_processing.cpp`: independent properties + 23 golden digests (libm-free so they hold on MSVC);
   mutation check (bilinear ceil constant) detected.
+
+### 1.3 Text formats (2026-12-08, branch `port/1-formats`)
+- PR #3 merged (MSVC needed `_CRT_SECURE_NO_WARNINGS` for `std::getenv` in tests).
+- `ircam/text_format.h` (ADR-009): .NET Framework `F5` rounding, C++ fixed, legacy `stoi`/`stof`/bool parsing,
+  timestamps — all locale-independent (tested under `da_DK`, where `printf` really gives "1,5").
+- `ircam/csv.h`: header/data/matrix CSV text, delimiters, file names, the legacy line reader (CRLF accepted).
+- `ircam/session.h`: the 81-line session file; a hand-built Windows CRLF fixture loads field by field and re-saves
+  byte-identically; length and format errors behave as in the legacy app (partial application kept).
+- `ircam/emissivity.h`: the 77-entry table from the author's header.
+- New defects: D18 (culture-dependent CSV numbers, fixed), D19 (120-line reader overflow, fixed).
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

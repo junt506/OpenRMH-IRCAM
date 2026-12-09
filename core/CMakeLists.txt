@@ -8,6 +8,10 @@ add_library(ircam_core STATIC
     src/cameras.cpp
     src/snapshot.cpp
     src/sha256.cpp
+    src/text_format.cpp
+    src/csv.cpp
+    src/session.cpp
+    src/emissivity.cpp
     legacy/RMH_MathConversions_Core.cpp
     legacy/RMH_ThermalCameraSupport_Core.cpp
     legacy/RMH_AnalysisMode_Core.cpp
