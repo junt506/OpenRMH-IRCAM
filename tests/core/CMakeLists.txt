@@ -12,6 +12,9 @@ add_executable(ircam_core_tests
 target_link_libraries(ircam_core_tests PRIVATE ircam::core ircam_doctest)
 target_compile_definitions(ircam_core_tests PRIVATE IRCAM_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 ircam_set_warnings(ircam_core_tests)
+if(MSVC)
+    target_compile_definitions(ircam_core_tests PRIVATE _CRT_SECURE_NO_WARNINGS)  # std::getenv in tests
+endif()
 
 add_test(NAME core.unit COMMAND ircam_core_tests)
 
