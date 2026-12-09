@@ -66,3 +66,31 @@ float RMH_Conversion_uint16x2ToSinglePrecisionFloat(unsigned short HighValue, un
 	return Result;
 
 }
+
+// ---- src/RMH_MathConversions_Library.cpp lines 347-371 (verbatim) ----
+
+unsigned int RMH_Math_Round(double InputValue) {
+
+	// This routine returns the nearest integer of the input value 
+
+	// Check the input value
+	if (InputValue < 0.0) {
+		// Round down to the nearest integer
+		return (unsigned int)(InputValue - 0.5);
+	}
+	else {
+		// Round up to the nearest integer
+		return (unsigned int)(InputValue + 0.5);
+	}
+
+}
+
+double RMH_Math_absDouble(double InputValue) {
+
+	// This routine calculates and returns the absolute value of a given input
+
+	// If the given input value is lower than 0
+	if (InputValue < 0.0) return -InputValue;
+	else return InputValue;
+
+}

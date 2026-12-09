@@ -18,5 +18,7 @@
 float RMH_Conversion_uint16x2ToSinglePrecisionFloat(unsigned short HighValue, unsigned short LowValue);
 void RMH_Conversion_SinglePrecisionFloatTo4xUnsignedChar(float Value, unsigned char* OutputValues);
 float RMH_Conversion_UnsignedCharToSinglePrecisionFloat2(unsigned char Input1, unsigned char Input2, unsigned char Input3, unsigned char Input4);
+unsigned int RMH_Math_Round(double InputValue);
+double RMH_Math_absDouble(double InputValue);
 
 #endif /* RMH_MathConversions_Core_H */

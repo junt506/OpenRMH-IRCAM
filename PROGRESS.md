@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 1 — Core library extraction
-- **Step:** 1.2 emissivity table, image filters, ROI/line stats, histogram (1.1 core skeleton in PR #2)
+- **Step:** 1.3 emissivity table, ROI/line stats, histogram, alarms/triggers (1.2 image processing in PR #3)
 - **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Does not block Phase 1.
 
 ## Phase status
@@ -13,7 +13,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 pending) | see below |
-| 1 Core extraction | in progress | 1.1 skeleton done |
+| 1 Core extraction | in progress | 1.1 skeleton, 1.2 image processing |
 | 2 Camera backends + replay | — | HC-1 |
 | 3 Renderer | — | |
 | 4 Qt parity | — | HC-2 |
@@ -52,6 +52,16 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - Local: `ctest --preset linux-gcc-debug` 6/6 pass; doctest 22 cases / 49,711 assertions. ASan runs in CI only
   (libasan not installed locally; added to HC-0).
 - CI: new `.github/workflows/port.yml` (Fedora 42 container debug + ASan, Windows MSVC, Python tests, HC-0 package-name check).
+
+### 1.2 Image processing (2026-12-08, branch `port/1-image-processing`)
+- PR #2 merged (CI green after `DOCTEST_CONFIG_USE_STD_HEADERS` fixed MSVC string_view printing).
+- `core/legacy/RMH_ImageProcessing_Core.{h,cpp}`: every routine of `RMH_ImageProcessing_Library.cpp` except the
+  WinForms PictureBox drawer; plus `RMH_Math_Round` / `RMH_Math_absDouble`. Extractors kept in `tools/port/extract/`
+  and reproduce the committed files exactly.
+- New defects: D16 (median filter reads/writes past its stack array; fixed in core, legacy behaviour characterised),
+  D17 (unrolled loops overrun on 640×512; harmless with the legacy buffers).
+- `tests/core/test_image_processing.cpp`: independent properties + 23 golden digests (libm-free so they hold on MSVC);
+  mutation check (bilinear ceil constant) detected.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

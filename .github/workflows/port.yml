@@ -71,6 +71,11 @@ jobs:
           python tests/port/palette_digests.py --check
           python tests/port/check_camera_table.py
           python tools/port/ui_inventory.py --check
+      - name: core/legacy is exactly what the extractors produce from src/ (ADR-007)
+        run: |
+          python tools/port/extract/camera_core.py
+          python tools/port/extract/image_processing.py
+          git diff --exit-code -- core/legacy
       - name: Upstream source consistency (known failing upstream, docs/DEFECTS.md D13)
         continue-on-error: true
         run: python tests/static/check_source.py

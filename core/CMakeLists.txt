@@ -11,6 +11,7 @@ add_library(ircam_core STATIC
     legacy/RMH_MathConversions_Core.cpp
     legacy/RMH_ThermalCameraSupport_Core.cpp
     legacy/RMH_AnalysisMode_Core.cpp
+    legacy/RMH_ImageProcessing_Core.cpp
 )
 add_library(ircam::core ALIAS ircam_core)
 
@@ -31,7 +32,8 @@ ircam_set_warnings(ircam_core)
 set(_ircam_legacy_sources
     legacy/RMH_MathConversions_Core.cpp
     legacy/RMH_ThermalCameraSupport_Core.cpp
-    legacy/RMH_AnalysisMode_Core.cpp)
+    legacy/RMH_AnalysisMode_Core.cpp
+    legacy/RMH_ImageProcessing_Core.cpp)
 if(MSVC)
     set_source_files_properties(${_ircam_legacy_sources} PROPERTIES COMPILE_OPTIONS "/WX-;/wd4244;/wd4267;/wd4100;/wd4189")
 else()
