@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// ircam-doctor (handover §9): the first thing to run at every hardware checkpoint. Lists cameras (VID:PID, nodes,
+// formats), checks access, the udev rule and USB autosuspend, grabs frames and reports the frame rate, jitter, lost
+// frames and the raw minimum/maximum/mean. Without a camera it says so and exits 0.
+//
+//   ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--sys DIR] [--dev DIR]
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "ircam/camera/frame_stats.h"
+#include "ircam/camera/synthetic_backend.h"
+#include "ircam/cameras.h"
+#include "ircam/live_camera.h"
+
+#ifdef __linux__
+#include <unistd.h>
+
+#include "ircam/camera/v4l2_backend.h"
+#endif
+
+namespace fs = std::filesystem;
+using namespace ircam::cam;
+
+namespace {
+
+struct Args {
+    unsigned frames = 100;
+    bool all = false, grab = true, synthetic = false;
+    std::string sys = "/sys", dev = "/dev";
+};
+
+std::string fourccText(std::uint32_t f) {
+    std::string s;
+    for (int i = 0; i < 4; i++) s += static_cast<char>((f >> (8 * i)) & 0xFF);
+    return s;
+}
+
+std::string hex4(std::uint16_t v) {
+    char b[8];
+    std::snprintf(b, sizeof b, "%04x", v);
+    return b;
+}
+
+std::string readLine(const fs::path& p) {
+    std::ifstream in(p);
+    std::string s;
+    std::getline(in, s);
+    return s;
+}
+
+// Grab `count` frames (or give up after a timeout) and print the measurements.
+bool grab(ICameraBackend& backend, const DeviceInfo& device, unsigned count) {
+    std::string error;
+    if (!backend.open(device, &error)) {
+        std::printf("    open: FAILED (%s)\n", error.c_str());
+        return false;
+    }
+    const FrameFormat f = backend.format();
+    std::printf("    streaming %s %ux%u @ %.2f fps\n", fourccText(f.pixelFormat).c_str(), f.width, f.height, f.fps);
+
+    const int model = device.models.empty() ? -1 : device.models.front();
+    std::unique_ptr<ThermalCameraDevice::IRCameraDeviceFormat> camera;
+    if (model >= 0) {
+        auto setup = ircam::setupLiveCamera(model, f.width, f.height, &error);
+        if (setup) camera = std::move(*setup);
+        else std::printf("    camera setup: %s\n", error.c_str());
+    }
+
+    std::mutex m;
+    CaptureStats stats;
+    Frame last;
+    std::atomic<unsigned> received{0};
+    if (!backend.start(
+            [&](const Frame& frame) {
+                std::lock_guard lock(m);
+                if (stats.frames() >= count) return;
+                stats.add(frame);
+                last = frame;
+                received = static_cast<unsigned>(stats.frames());
+            },
+            &error)) {
+        std::printf("    start: FAILED (%s)\n", error.c_str());
+        backend.close();
+        return false;
+    }
+    const double expected = f.fps > 0 ? count / f.fps : count / 25.0;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(expected * 2 + 3);
+    while (received < count && std::chrono::steady_clock::now() < deadline) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    backend.stop();
+    backend.close();
+
+    std::lock_guard lock(m);
+    if (stats.frames() == 0) {
+        std::printf("    grab: FAILED (no frames within %.0f s)\n", expected * 2 + 3);
+        return false;
+    }
+    std::printf("    grab: %s%s\n", stats.summary().c_str(), stats.frames() < count ? " (timed out)" : "");
+    if (camera) {
+        if (const auto raw = rawStats(last, *camera)) {
+            if (camera->ThermalCameraSupportPool == 4)
+                std::printf("    row %u marker: %s\n", camera->FrameHeightPixelOffset - 1, raw->markerFound ? "found" : "NOT FOUND");
+            std::printf("    raw (last frame, %u pixels): min %u, max %u, mean %.1f\n", raw->pixels, raw->min, raw->max, raw->mean);
+            if (camera->ThermalCameraSupportPool == 4)
+                std::printf("    firmware temperature (raw/64 - 273.15, no correction): min %.2f C, max %.2f C, mean %.2f C\n",
+                            p2FirmwareCelsius(raw->min), p2FirmwareCelsius(raw->max), p2FirmwareCelsius(raw->mean));
+        } else {
+            std::printf("    raw: not summarised for pool %u\n", camera->ThermalCameraSupportPool);
+        }
+    }
+    return stats.frames() == count && stats.lost() == 0;
+}
+
+void describe(const DeviceInfo& d) {
+    std::printf("  %s  %s:%s  %s\n", d.node.c_str(), hex4(d.usb.vid).c_str(), hex4(d.usb.pid).c_str(), d.name.c_str());
+    if (d.models.empty()) {
+        std::printf("    not in the camera table\n");
+    } else {
+        for (int idx : d.models) {
+            const auto m = ircam::camera(idx);
+            std::printf("    camera %d: %s, pool %d\n", idx, m ? std::string(m->name).c_str() : "?", m ? m->pool : 0);
+        }
+    }
+#ifdef __linux__
+    if (d.backend == "v4l2") {
+        const bool rw = access(d.node.c_str(), R_OK | W_OK) == 0;
+        std::printf("    access: %s\n", rw ? "read/write OK" : "NO ACCESS (log in on the seat, or check the udev rule)");
+        const fs::path usb = fs::path(d.id).parent_path().parent_path().parent_path();  // .../port/port:1.0/video4linux/videoN
+        const std::string power = readLine(usb / "power" / "control");
+        if (!power.empty())
+            std::printf("    USB autosuspend: power/control = %s%s\n", power.c_str(),
+                        power == "auto" ? " (may drop the camera on laptops; see docs, 'on' disables it)" : "");
+        std::string error;
+        const auto offers = V4l2Backend::listFormats(d.node, &error);
+        if (offers.empty()) std::printf("    formats: none listed%s%s\n", error.empty() ? "" : ": ", error.c_str());
+        for (const auto& o : offers) {
+            std::string rates;
+            for (double r : o.fps) rates += (rates.empty() ? "" : ", ") + std::to_string(static_cast<int>(r + 0.5));
+            std::printf("    format: %s %ux%u%s%s fps\n", fourccText(o.pixelFormat).c_str(), o.width, o.height, rates.empty() ? "" : " @ ",
+                        rates.c_str());
+        }
+    }
+#endif
+}
+
+int run(const Args& a) {
+    std::printf("ircam-doctor (OpenRMH-IRCAM port)\n\n");
+    bool ok = true;
+    std::vector<std::pair<std::unique_ptr<ICameraBackend>, DeviceInfo>> grabs;
+
+#ifdef __linux__
+    {
+        V4l2Backend::Options o;
+        o.sysRoot = a.sys;
+        o.devRoot = a.dev;
+        o.allDevices = a.all;
+        auto v4l2 = std::make_unique<V4l2Backend>(o);
+        const auto devices = v4l2->enumerate();
+        std::printf("V4L2 cameras%s:\n", a.all ? " (all USB video devices)" : "");
+        if (devices.empty()) std::printf("  no supported camera found\n");
+        for (const auto& d : devices) describe(d);
+        for (const auto& d : devices)
+            if (!d.models.empty()) grabs.emplace_back(std::make_unique<V4l2Backend>(o), d);
+
+        const char* rules[] = {"/etc/udev/rules.d/70-openrmh-ircam.rules", "/usr/lib/udev/rules.d/70-openrmh-ircam.rules"};
+        std::string found;
+        for (const char* r : rules)
+            if (fs::exists(r)) found = r;
+        std::printf("\nudev rule (vendor controls only): %s\n", found.empty() ? "not installed" : found.c_str());
+    }
+#else
+    std::printf("Camera enumeration on this platform is not in ircam-doctor yet.\n");
+#endif
+
+    if (a.synthetic) {
+        auto synthetic = std::make_unique<SyntheticP2Backend>();
+        const auto d = synthetic->enumerate().front();
+        std::printf("\nSynthetic camera:\n");
+        describe(d);
+        grabs.emplace_back(std::move(synthetic), d);
+    }
+
+    if (a.grab) {
+        for (auto& [backend, device] : grabs) {
+            std::printf("\nGrab %u frames from %s:\n", a.frames, device.node.empty() ? device.id.c_str() : device.node.c_str());
+            ok &= grab(*backend, device, a.frames);
+        }
+    }
+    if (grabs.empty()) std::printf("\nNo camera to grab from.\n");
+    return ok ? 0 : 1;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    Args a;
+    for (int i = 1; i < argc; i++) {
+        const std::string s = argv[i];
+        if (s == "--frames" && i + 1 < argc) a.frames = static_cast<unsigned>(std::strtoul(argv[++i], nullptr, 10));
+        else if (s == "--all") a.all = true;
+        else if (s == "--no-grab") a.grab = false;
+        else if (s == "--synthetic") a.synthetic = true;
+        else if (s == "--sys" && i + 1 < argc) a.sys = argv[++i];
+        else if (s == "--dev" && i + 1 < argc) a.dev = argv[++i];
+        else {
+            std::fprintf(stderr, "usage: ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--sys DIR] [--dev DIR]\n");
+            return 2;
+        }
+    }
+    if (a.frames == 0) a.frames = 1;
+    return run(a);
+}

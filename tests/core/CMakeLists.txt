@@ -44,6 +44,12 @@ if(Python3_Interpreter_FOUND)
                  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(port.core_vs_reference PROPERTIES ENVIRONMENT "IRCAM_RAW_TOOL=$<TARGET_FILE:ircam-raw>")
     endif()
+    if(TARGET ircam-raw AND TARGET ircam-doctor AND TARGET ircam-capture)
+        add_test(NAME port.tools
+                 COMMAND ${Python3_EXECUTABLE} -m unittest -v tests/port/test_tools.py
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(port.tools PROPERTIES ENVIRONMENT "IRCAM_TOOL_DIR=$<TARGET_FILE_DIR:ircam-capture>")
+    endif()
     # Both directions against OpenCV's FFmpeg AVI writer/reader, when Python has cv2 (CI installs it).
     execute_process(COMMAND ${Python3_EXECUTABLE} -c "import cv2, numpy" RESULT_VARIABLE _ircam_no_cv2
                     OUTPUT_QUIET ERROR_QUIET)

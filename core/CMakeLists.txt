@@ -17,6 +17,7 @@ add_library(ircam_core STATIC
     src/line_analysis.cpp
     src/avi.cpp
     src/raw_recording.cpp
+    src/live_camera.cpp
     legacy/RMH_MathConversions_Core.cpp
     legacy/RMH_ThermalCameraSupport_Core.cpp
     legacy/RMH_AnalysisMode_Core.cpp

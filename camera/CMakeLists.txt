@@ -10,8 +10,13 @@ add_library(ircam_camera STATIC
     src/backend.cpp
     src/synthetic_backend.cpp
     src/replay_backend.cpp
+    src/frame_stats.cpp
 )
 add_library(ircam::camera ALIAS ircam_camera)
 target_include_directories(ircam_camera PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(ircam_camera PUBLIC ircam::core Threads::Threads)
 ircam_set_warnings(ircam_camera)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(ircam_camera PRIVATE src/v4l2_backend.cpp)  # kernel UAPI headers only, no libv4l
+endif()

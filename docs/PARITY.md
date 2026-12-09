@@ -23,7 +23,7 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | CAM-05 | Pool 4 (**Thermal Master P2**): `raw/64 − 273.15`, rows 194–385 | same | core | — | `test_camera_core.cpp`, `test_core_vs_reference.py` (27 settings) |
 | CAM-06 | Pool 5: P3 vendor bulk protocol (WinUSB on Windows, libusb on Linux) | `p3_winusb_camera.*` | — | — | |
 | CAM-07 | Pool 6: deci-Kelvin, THOR001 forced frame size | `uvc_camera.cpp` `forceExpectedFrameBufferSize` | — | — | |
-| CAM-08 | Connect / disconnect / disconnection detection | `RMH_IRThermalCamera_ConnectToThermalCamera` | — | — | |
+| CAM-08 | Connect / disconnect / disconnection detection | `RMH_IRThermalCamera_ConnectToThermalCamera` | core (`setupLiveCamera`: frame size check, metadata size, constants, pool offsets); camera (`ICameraBackend`, V4L2 by VID:PID, synthetic, replay) | — | `test_camera_core.cpp` "setupLiveCamera"; `tests/camera/*`; `test_tools.py`. Live capture, unplug detection and hot-plug: HC-1 |
 | CAM-09 | FPS readout; status/info message panel | `MainGUI.h`, `RMH_Winforms_RichTextBox_WriteLine` | core (`ircam/status.h`: `ILogSink`, the four `_StatusMessageType_` types; Snapshot/Recording Analysis open messages) | — | `test_snapshot.cpp`, `test_raw_recording.cpp` (exact message text, type and order on success and on each refusal); panel in Phase 4 |
 | CAM-10 | Temperature range switch (where the pool supports it) | `RMH_IRThermalCamera_ChangeThermalCameraTemperatureRange` | — | — | |
 | CAM-11 | Calibrate (NUC) button + hotkey Q | `RMH_IRThermalCamera_CalibrateThermalCamera` | — | — | |
