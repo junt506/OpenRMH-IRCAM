@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: MIT -->
-# HARDWARE CHECKPOINT HC-0 — install packages, camera permissions, first look at the P2
+# HARDWARE CHECKPOINTS HC-0 and HC-1 — packages and permissions, then first light with the P2
 
 **Goal (one sentence):** install the build dependencies and the camera udev rule (needs root, so only you can do it),
 and capture what the Thermal Master P2 reports about itself so Phase 2 and Phase 6 can be written against facts.
 
-Work continues on Phase 1 (core library) while this is pending; nothing here blocks it.
+**HC-1 (section 7) needs no sudo and no new packages**: you can do it before, after or without HC-0. Work
+continues on the rest of Phase 2 while either is pending.
 
 ## 1. Install packages (≈ 5 min, needs sudo)
 
@@ -75,3 +76,55 @@ P2 Pro (`0bda:5830`) or the P2 Max (`3474:42b2`).
 ## 6. Time needed
 
 About **10 minutes** in total.
+
+---
+
+# HC-1 — first light: does the port read the P2 correctly? (≈ 15 min, no sudo)
+
+**Goal (one sentence):** capture from the real P2 with the port's own V4L2 code and check frame rate, dropped
+frames, the frame layout and plausible temperatures.
+
+## 7. Build the two tools (≈ 2 min)
+
+```bash
+cd /home/qewave/Projects/thermal/OpenRMH-IRCAM
+git checkout main && git pull
+export PATH=/home/qewave/Projects/thermal/.venv-tools/bin:$PATH
+cmake --preset linux-gcc-release && cmake --build --preset linux-gcc-release --target ircam-doctor ircam-capture
+```
+
+## 8. Run them (≈ 10 min)
+
+Plug in the P2, point it at the room (not at a person or a window), and let it **warm up for 5 minutes**. Then:
+
+```bash
+mkdir -p hc1
+build/linux-gcc-release/tools/ircam-doctor --frames 250 2>&1 | tee hc1/doctor.txt
+build/linux-gcc-release/tools/ircam-capture --frames 250 --raw-snapshot --raw-avi --out hc1 2>&1 | tee hc1/capture.txt
+```
+
+Then hold your **open hand** about 30 cm in front of the lens, filling most of the picture, and run:
+
+```bash
+build/linux-gcc-release/tools/ircam-capture --frames 50 --raw-snapshot --out hc1/hand 2>&1 | tee hc1/hand.txt
+```
+
+## 9. What to look for (pass / fail)
+
+| Check | Where | Pass |
+|---|---|---|
+| Camera found | `doctor.txt` | lists `3474:4281` with `camera 18: Thermal Master P2, pool 4` and `access: read/write OK` |
+| Frame rate | `doctor.txt`, `capture.txt` | `25.00 ± 0.5 fps` over the 250 frames (10 s) |
+| Dropped frames | same | `lost 0` |
+| Frame layout | same | `row 193 marker: found` |
+| Room temperature | `capture.txt` | `firmware temperature ... mean` between 15 and 35 °C |
+| Hand | `hand.txt` | `max` between 30 and 36 °C |
+
+A fail is useful too: send it back exactly as it is. Don't retry until it passes.
+
+## 10. What to send back
+
+Say **"HC-1 done"**. Everything is in `hc1/` in the working folder, which I can read: `doctor.txt`, `capture.txt`,
+`hand.txt`, the `SnapShotRAW_*.png` files and the `RAWRecording_*.avi`. If you can, also tell me the room
+temperature from any thermometer. The room snapshot becomes the first P2 test fixture (`tests/fixtures/`, following
+`docs/HARDWARE-VALIDATION.md`); nothing leaves your machine unless you agree to commit it.

@@ -6,7 +6,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 ## Current
 - **Phase:** 2 — Camera backends + replay
 - **Step:** 2.2 hot-plug (udev netlink), camera profiles, libusb vendor helper; then HC-1 request — 2.1 in its PR
-- **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Blocks HC-1 only; Phase 2 code continues meanwhile.
+- **Waiting on owner:** HC-0 (packages, udev rule; sudo) and HC-1 (first light; no sudo) — both in `HARDWARE_TEST_REQUEST.md`.
 
 ## Phase status
 
