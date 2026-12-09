@@ -41,7 +41,7 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | LV-01 | Run/Stop (H) and single trigger (O) | `LiveViewTools.h`, `RMH_ThermalViewer_TriggerLiveViewSingleFrameCapture` | — | — | |
 | LV-02 | Max (1), Min (2), Centre (3) labels | `LiveViewTools.h` | — | — | |
 | LV-03 | Up to 10 spot points TM1–TM10 (4), movable | `RMH_OpenGL_Winforms.h` | — | — | |
-| LV-04 | Up to 5 lines (5), max/min/avg along the line, movable/resizable | same | — | — | |
+| LV-04 | Up to 5 lines (5), max/min/avg along the line, movable/resizable | same | core (walk, stats) | — | `test_live_logic.cpp` (8 line types, rotation, unit conversion); drawing in Phase 3/4 |
 | LV-05 | Up to 10 ROIs (7), max/min/avg, movable/resizable | same | — | — | |
 | LV-06 | Mouse-cursor temperature with X/Y (8) | same | — | — | |
 | LV-07 | Dual-palette box (9), movable, resizable | same | — | — | |
@@ -78,7 +78,7 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | CB-02 | Set-range dialog; mouse-wheel range, step 0.1–10 | `ColorBarRangeDialog.h` | — | — | |
 | CB-03 | Max/min palette range sliders (arrows); full palette range adjustment | `RMH_OpenGL_ColorBar.h` | — | — | |
 | CB-04 | Centre-temperature arrow, out-of-range indicators, tick count | same | — | — | |
-| HI-01 | Histogram sources: frame, zoom window, ROI n, line n ("Live View Spectrum" / "Line n Spectrum" / "ROI n Area") | `RMH_OpenGL_Histogram.h` | — | — | |
+| HI-01 | Histogram sources: frame, zoom window, ROI n, line n ("Live View Spectrum" / "Line n Spectrum" / "ROI n Area") | `RMH_OpenGL_Histogram.h` | core (binning) | — | `test_live_logic.cpp` (raw/temperature/line, D21); rendering in Phase 3 |
 | HI-02 | Full vs ranged palette; bin count; palette follows live or dual; palette-range permission | same | — | — | |
 
 ## Plots, analysis, recording, logging (manual §7, §8, §10, §11)
@@ -95,9 +95,9 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | AN-06 | Recording Analysis with playback controls | `VideoPlayBackTools.h` | — | — | |
 | AN-07 | Snapshot Analysis | `RMH_AnalysisMode_Routines.cpp` | — | — | |
 | AN-08 | Full-frame temperature CSV with delimiter choice; MATLAB examples still read it | `RMH_FullFrameTempData_Resources.h`, `examples/matlab/` | core (format) | — | `test_formats.cpp` (matrix text, F5, D18); MATLAB `readtable` format unchanged |
-| AN-09 | Data logging: interval, duration, delimiter, start/stop, hotkeys M/N | `RMH_DataLoggingFeature_Resources.h` | core (format) | — | `test_formats.cpp` (header/row text, file name); timer in the next step |
-| AN-10 | Temperature alarms ×5: source, Above/Below/Window, thresholds, trigger events, interval, per-alarm "Trigger Event Reset", trigger sound (Win `SystemSounds::Hand`; Linux `QSoundEffect`/libcanberra), status. *(found)* The UI lives in `ThermalCameraGUI.h`; `TempAlarmsGUI.cpp` is a dead one-line file | `RMH_TemperatureAlarms_Resources.h`, `ThermalCameraGUI.h` | — | — | |
-| AN-11 | General/periodic triggers ×5: none, start/stop logging, start/stop recording, snapshot, frame CSV; disable after first trigger | `RMH_GeneralTriggerEvent_Resources.h` | — | — | |
+| AN-09 | Data logging: interval, duration, delimiter, start/stop, hotkeys M/N | `RMH_DataLoggingFeature_Resources.h` | core (format, schedule) | — | `test_formats.cpp`, `test_live_logic.cpp` (32-bit timing, stop rule, D20); thread in Phase 4 |
+| AN-10 | Temperature alarms ×5: source, Above/Below/Window, thresholds, trigger events, interval, per-alarm "Trigger Event Reset", trigger sound (Win `SystemSounds::Hand`; Linux `QSoundEffect`/libcanberra), status. *(found)* The UI lives in `ThermalCameraGUI.h`; `TempAlarmsGUI.cpp` is a dead one-line file | `RMH_TemperatureAlarms_Resources.h`, `ThermalCameraGUI.h` | core (logic) | — | `test_live_logic.cpp` (Above/Below/Window limits, NaN, once-until-reset); sound and UI in Phase 4 |
+| AN-11 | General/periodic triggers ×5: none, start/stop logging, start/stop recording, snapshot, frame CSV; disable after first trigger | `RMH_GeneralTriggerEvent_Resources.h` | core (logic) | — | `test_live_logic.cpp` (counters, None self-disables, disable-after, timer stop) |
 | AN-12 | Save/restore session: 81-line CSV (`_SavedSessionCSVFileLineLength`), camera index, colours, settings. Loads Windows-saved sessions. Linux path `$XDG_CONFIG_HOME/OpenRMH-IRCAM/` + "Import Windows session" | `RMH_Application_SaveSession.cpp` | core (format) | — | `test_formats.cpp` (Windows CRLF fixture, round trip, length/format errors) |
 | AN-13 | Screen-capture button (Win: Snipping Tool by package family name; Linux: xdg-desktop-portal Screenshot) | `_MicrosoftStore_SnippingTool` | — | — | |
 | AN-14 | User Guide button (PDF), Welcome screen, Splash screen, About information | `UserGuideViewerGUI.h`, `WelcomeScreen.h`, `SplashScreen.h`, `RMH_Application_Information.h` | — | — | |

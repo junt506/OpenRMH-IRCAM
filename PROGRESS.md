@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 1 — Core library extraction
-- **Step:** 1.4 line geometry/stats, histogram, alarms, periodic triggers, data-logging schedule (1.3 formats in PR #4)
+- **Step:** 1.5 RAW AVI recording I/O (D9), Python decoder pools 5/6 (D15), session/file-loader fuzz targets (1.4 in PR #5)
 - **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Does not block Phase 1.
 
 ## Phase status
@@ -13,7 +13,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 pending) | see below |
-| 1 Core extraction | in progress | 1.1 skeleton, 1.2 image processing, 1.3 formats |
+| 1 Core extraction | in progress | 1.1–1.4 done (skeleton, image processing, formats, live logic) |
 | 2 Camera backends + replay | — | HC-1 |
 | 3 Renderer | — | |
 | 4 Qt parity | — | HC-2 |
@@ -72,6 +72,17 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   byte-identically; length and format errors behave as in the legacy app (partial application kept).
 - `ircam/emissivity.h`: the 77-entry table from the author's header.
 - New defects: D18 (culture-dependent CSV numbers, fixed), D19 (120-line reader overflow, fixed).
+
+### 1.4 Live-view logic (2026-12-08, branch `port/1-live-logic`)
+- PR #4 merged.
+- `ircam/alarms.h`: alarm evaluation and once-until-reset actions; periodic triggers (1 s ticks, None self-disables,
+  disable-after-trigger, timer stops when all are off).
+- `ircam/data_logging.h`: the logging session (32-bit ms arithmetic as on Windows, stop rule, rows via `ircam/csv`).
+- `ircam/line_analysis.h`: line pixel walk (8 types), line max/min/avg with rotation and unit conversion, histogram
+  binning (raw, temperature, line).
+- New defects: D20 (interval truncation, pinned), D21 (histogram NaN index, pinned without UB).
+- Note for tests: pool 4 temperatures are NaN until `temp_shutter`/`temp_core` are set and the LUT step has run, which
+  is the app's order (ReadCalFrameMetaData, then GenerateThermoGrapicLookUpTable).
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

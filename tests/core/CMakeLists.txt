@@ -9,6 +9,7 @@ add_executable(ircam_core_tests
     test_snapshot.cpp
     test_image_processing.cpp
     test_formats.cpp
+    test_live_logic.cpp
 )
 target_link_libraries(ircam_core_tests PRIVATE ircam::core ircam_doctest)
 target_compile_definitions(ircam_core_tests PRIVATE IRCAM_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
