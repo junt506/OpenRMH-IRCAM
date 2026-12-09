@@ -15,3 +15,7 @@ set_target_properties(ircam_stb PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     target_compile_options(ircam_doctest INTERFACE "-Wno-#warnings")
 endif()
+
+# nlohmann/json v3.12.0 (MIT, see nlohmann/LICENSE.MIT) - camera profiles (core/cameras/*.json)
+add_library(ircam_json INTERFACE)
+target_include_directories(ircam_json SYSTEM INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/nlohmann")

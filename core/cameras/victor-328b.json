@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "camera": 23,
+  "name": "Victor 328B",
+  "pool": 2,
+  "fps": 25.0,
+  "transport": "uvc",
+  "stream": {
+    "width": 256,
+    "height": 384,
+    "pixelFormat": "YUYV"
+  },
+  "pixelOffset": {
+    "x": 0,
+    "y": 192
+  },
+  "range": {
+    "high": true,
+    "control": "none"
+  },
+  "nuc": {
+    "control": "none"
+  },
+  "config": {
+    "control": "none"
+  },
+  "firmware": {
+    "emissivity": null,
+    "reflectedC": null
+  }
+}

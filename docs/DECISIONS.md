@@ -110,3 +110,19 @@ use the same interface, so every consumer is testable without a camera; the synt
 frame layout (handover §2.3) and is never presented as a measurement.
 **Consequences.** Decoding stays in the core and is the same for live, replayed and synthetic frames. Frame drops
 are visible to the consumer (`lost`), as the §7 dropped-frame counter needs.
+
+## ADR-012 — Camera profiles are JSON in `core/cameras/`, built in, checked against the author's header (2026-12-09)
+**Context.** Handover §13 Phase 2 item 3: profiles in `core/cameras/*.json` (pool, geometry, offsets, fps,
+supports-range, supports-nuc, firmware radiometric assumptions); identity by VID:PID first, then name. The author's
+resource header already defines most of these values and stays the source of truth for the legacy code paths.
+**Decision.** One strict schema-1 JSON file per live camera (25), embedded into `libircam_core` at configure time
+(`core/cmake_profiles.cmake`, raw string literals), parsed with vendored nlohmann/json v3.12.0 (MIT, header only;
+later phases need JSON for fixture metadata and calibration profiles too). Unknown keys and inconsistent
+combinations are errors. `tests/core/test_camera_profile.cpp` requires every value the header also defines (pool,
+frame rate, high-range flag, pixel offsets via `setupLiveCamera`, stream sizes, NUC/range commands, which pools have
+which controls) to agree with it. Firmware assumptions are `null` until measured (HC-3). `identifyCamera()` tries
+`camerasForUsbId` first, then the exact device name as the legacy app compares DirectShow friendly names. The V4L2
+backend takes its requested format from the profile.
+**Consequences.** Adding a camera is a header entry (legacy) plus a profile, and the test fails until both agree.
+A profile cannot change legacy behaviour on its own: pool 4 records "no range/NUC control", as the legacy routines
+do (D3), until Phase 6 implements P2 vendor controls and updates both.

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "camera": 19,
+  "name": "HTI HT-301",
+  "pool": 1,
+  "fps": 25.0,
+  "transport": "uvc",
+  "stream": null,
+  "pixelOffset": {
+    "x": 0,
+    "y": 0
+  },
+  "range": {
+    "high": true,
+    "control": "uvc-zoom",
+    "lowCommand": "0x8020",
+    "highCommand": "0x8021"
+  },
+  "nuc": {
+    "control": "uvc-zoom",
+    "command": "0x8000"
+  },
+  "config": {
+    "control": "uvc-zoom"
+  },
+  "firmware": {
+    "emissivity": null,
+    "reflectedC": null
+  }
+}

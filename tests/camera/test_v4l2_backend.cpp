@@ -83,6 +83,19 @@ TEST_CASE("V4L2 format: the documented sensor size of the camera's pool, YUYV") 
     CHECK(f->height == 386);
     CHECK(f->pixelFormat == ircam::cam::kFourccYUYV);
     CHECK(f->fps == 25.0);
+    DeviceInfo t2l;  // pools 1/3: no fixed stream, keep the node's format
+    t2l.models = {2};
+    CHECK_FALSE(ircam::cam::preferredFormat(t2l).has_value());
+    DeviceInfo p3;  // pool 5 is not a V4L2 camera
+    p3.models = {25};
+    CHECK_FALSE(ircam::cam::preferredFormat(p3).has_value());
+    DeviceInfo thor;  // pool 6: the H264-labelled raw stream, from its profile
+    thor.models = {26};
+    const auto t = ircam::cam::preferredFormat(thor);
+    REQUIRE(t.has_value());
+    CHECK(ircam::cam::fourccText(t->pixelFormat) == "H264");
+    CHECK(t->width == 256);
+    CHECK(t->height == 192);
     DeviceInfo unknown;
     CHECK_FALSE(ircam::cam::preferredFormat(unknown).has_value());
 }

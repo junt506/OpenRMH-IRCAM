@@ -18,12 +18,16 @@ add_library(ircam_core STATIC
     src/avi.cpp
     src/raw_recording.cpp
     src/live_camera.cpp
+    src/camera_profile.cpp
     legacy/RMH_MathConversions_Core.cpp
     legacy/RMH_ThermalCameraSupport_Core.cpp
     legacy/RMH_AnalysisMode_Core.cpp
     legacy/RMH_ImageProcessing_Core.cpp
 )
 add_library(ircam::core ALIAS ircam_core)
+
+include(cmake_profiles.cmake)
+target_sources(ircam_core PRIVATE "${_ircam_profiles_cpp}")
 
 target_include_directories(ircam_core
     PUBLIC
@@ -32,7 +36,7 @@ target_include_directories(ircam_core
 )
 target_link_libraries(ircam_core
     PUBLIC ircam_legacy_resources
-    PRIVATE ircam_stb
+    PRIVATE ircam_stb ircam_json
 )
 set_target_properties(ircam_core PROPERTIES POSITION_INDEPENDENT_CODE ON OUTPUT_NAME ircam_core)
 ircam_set_warnings(ircam_core)

@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 2 — Camera backends + replay
-- **Step:** 2.2 camera profiles (`core/cameras/*.json`), libusb vendor helper (needs HC-0 packages); 2.1 + hot-plug + HC-1 request in PR #9
+- **Step:** 2.3 libusb vendor helper / P3 protocol (needs HC-0 packages), DirectShow wrapper; HC-0 + HC-1 requested (PR #9 merged)
 - **Waiting on owner:** HC-0 (packages, udev rule; sudo) and HC-1 (first light; no sudo) — both in `HARDWARE_TEST_REQUEST.md`.
 
 ## Phase status
@@ -14,7 +14,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 pending) | see below |
 | 1 Core extraction | ✔ done (PR #8) | 1.1–1.7 (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing, status messages); exit check in 1.7 |
-| 2 Camera backends + replay | in progress | 2.1 interface, V4L2, synthetic, replay, doctor, capture; HC-1 |
+| 2 Camera backends + replay | in progress | 2.1 interface, V4L2, synthetic, replay, doctor, capture, hot-plug (PR #9); 2.2 profiles; HC-1 |
 | 3 Renderer | — | |
 | 4 Qt parity | — | HC-2 |
 | 5 Physics | — | HC-3 |
@@ -153,6 +153,14 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - Hot-plug: kernel uevents on a `NETLINK_KOBJECT_UEVENT` socket (no libudev), `video4linux` add/remove →
   re-enumerate → `diffDevices` → Added/Removed; a stream that fails (POLLERR/HUP, DQBUF error) reports Removed.
   Parser unit-tested; the monitor test skips where netlink is unavailable. **Replug is untested until HC-1.**
+
+### 2.2 Camera profiles (2026-12-09, branch `port/2-camera-profiles`)
+- ADR-012: `core/cameras/*.json` (25 cameras, strict schema 1) built into the core; nlohmann/json v3.12.0 vendored.
+  Test: every value also in the author's header agrees (pool, fps, high range, offsets via `setupLiveCamera`,
+  stream sizes, NUC/range commands, controls per pool); firmware assumptions `null` until HC-3.
+- `identifyCamera()`: VID:PID, then exact device name (legacy rule). V4L2 enumeration uses it with the USB product
+  name; the requested format comes from the profile. THOR001 (pool 6, H264-labelled raw) now fails to open on V4L2
+  with a clear message instead of asking for YUYV (it needs the camera to implement).
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
