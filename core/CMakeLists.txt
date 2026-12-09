@@ -12,6 +12,9 @@ add_library(ircam_core STATIC
     src/csv.cpp
     src/session.cpp
     src/emissivity.cpp
+    src/alarms.cpp
+    src/data_logging.cpp
+    src/line_analysis.cpp
     legacy/RMH_MathConversions_Core.cpp
     legacy/RMH_ThermalCameraSupport_Core.cpp
     legacy/RMH_AnalysisMode_Core.cpp
