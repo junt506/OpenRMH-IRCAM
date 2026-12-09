@@ -81,3 +81,15 @@ Linux. Files are written in text mode, as before, so Windows still gets CRLF.
 **Consequences.** A session or CSV written by either app reads in the other. Session loading keeps the legacy partial
 application: fields before an unreadable line are applied (`SessionLoadResult::session`), the app reports the error.
 
+## ADR-010 — RAW recordings use a native RIFF/AVI reader/writer, not OpenCV (2026-12-08)
+**Context.** The legacy app records and plays RAW recordings through OpenCV's `VideoWriter`/`VideoCapture` (FFmpeg back
+end, FOURCC `RGBA`). The bytes are uncompressed: no codec is involved. Linking OpenCV + FFmpeg on Linux only for this
+would add a large LGPL dependency stack (handover §1.2 allows LGPL only as dynamic libraries) and a second source of
+behaviour (Fedora's FFmpeg differs from the one the Windows app bundles).
+**Decision.** `core/avi` reads AVI 1.0 and OpenDML by walking chunks (no index needed; a truncated file keeps its
+complete frames) and writes FFmpeg's layout, with the same header values and OpenDML switch at 1 GiB. `core/raw_recording`
+adds the legacy semantics: OpenCV's even-size rounding, R,G,B = buffer bytes, alpha 255, the legacy file checks and
+status codes. Compatibility is proven, not assumed: CI writes with OpenCV 4.9.0 (pip), with Fedora's OpenCV, and with
+the Windows app's own `opencv_world490.dll` + `opencv_videoio_ffmpeg490_64.dll` making the legacy calls; it reads each
+file with the core reader, reads core-written files the legacy way, and checks every byte, including >1 GiB files.
+**Consequences.** No OpenCV in the port. The processed MJPG recording (AN-04) needs an encoder; it is decided in Phase 4.

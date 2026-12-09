@@ -91,8 +91,8 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | AN-02 | Snapshot PNG of the panel (optional whole panel) | `SnapshotButton_Click` | — | — | |
 | AN-03 | RAW snapshot PNG (`SnapShotRAW_*.png`, `IRCAM.RA` metadata row) — **byte-compatible both ways** | `RMH_AnalysisMode_Routines.cpp` | core | — | `test_snapshot.cpp`; a Windows-made file is still needed (HC-1 fixture) |
 | AN-04 | Processed recording (MJPG AVI) + recording frame rate | `RMH_AnalysisMode_Routines.cpp:246` | — | — | |
-| AN-05 | RAW recording (`RAWRecording_*` AVI, FOURCC `RGBA`, +1 metadata row) — byte-compatible; native RIFF reader/writer (D9) | `RMH_AnalysisMode_Routines.cpp:215` | — | — | |
-| AN-06 | Recording Analysis with playback controls | `VideoPlayBackTools.h` | — | — | |
+| AN-05 | RAW recording (`RAWRecording_*` AVI, FOURCC `RGBA`, +1 metadata row) — byte-compatible; native RIFF reader/writer (D9) | `RMH_AnalysisMode_Routines.cpp:215` | core | — | `test_raw_recording.cpp`; `tests/tools/opencv_avi_crosscheck.py` (CI: OpenCV 4.9.0, Fedora OpenCV, the Windows app's DLLs) |
+| AN-06 | Recording Analysis with playback controls | `VideoPlayBackTools.h` | core (file checks, setup, frame read; D22/D23 fixed) | — | `test_raw_recording.cpp` (setup equals the Snapshot Analysis setup of the same frame) |
 | AN-07 | Snapshot Analysis | `RMH_AnalysisMode_Routines.cpp` | — | — | |
 | AN-08 | Full-frame temperature CSV with delimiter choice; MATLAB examples still read it | `RMH_FullFrameTempData_Resources.h`, `examples/matlab/` | core (format) | — | `test_formats.cpp` (matrix text, F5, D18); MATLAB `readtable` format unchanged |
 | AN-09 | Data logging: interval, duration, delimiter, start/stop, hotkeys M/N | `RMH_DataLoggingFeature_Resources.h` | core (format, schedule) | — | `test_formats.cpp`, `test_live_logic.cpp` (32-bit timing, stop rule, D20); thread in Phase 4 |

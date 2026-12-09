@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 1 — Core library extraction
-- **Step:** 1.5 RAW AVI recording I/O (D9), Python decoder pools 5/6 (D15), session/file-loader fuzz targets (1.4 in PR #5)
+- **Step:** 1.6 Python decoder pools 5/6 (D15), file-loader fuzz targets (RAW PNG/AVI, session) — 1.5 RAW AVI in PR #6
 - **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Does not block Phase 1.
 
 ## Phase status
@@ -13,7 +13,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 pending) | see below |
-| 1 Core extraction | in progress | 1.1–1.4 done (skeleton, image processing, formats, live logic) |
+| 1 Core extraction | in progress | 1.1–1.5 done (skeleton, image processing, formats, live logic, RAW recordings) |
 | 2 Camera backends + replay | — | HC-1 |
 | 3 Renderer | — | |
 | 4 Qt parity | — | HC-2 |
@@ -83,6 +83,23 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - New defects: D20 (interval truncation, pinned), D21 (histogram NaN index, pinned without UB).
 - Note for tests: pool 4 temperatures are NaN until `temp_shutter`/`temp_core` are set and the LUT step has run, which
   is the app's order (ReadCalFrameMetaData, then GenerateThermoGrapicLookUpTable).
+
+### 1.5 RAW recordings (2026-12-08, branch `port/1-raw-avi`)
+- PR #5 merged.
+- Observed with OpenCV 4.9.0 (the legacy app's version): its FFmpeg writer rounds the FrameWidth x (FrameHeight + 1)
+  size down to even, so a P2 recording stores 256 x 386 RGBA frames (R,G,B = frame buffer bytes 0,1,2; alpha 255;
+  top-down although `biHeight` is positive) and the metadata row (385) survives; the padding row is dropped.
+- `ircam/avi.h`: RIFF/AVI 1.0 + OpenDML reader (chunk walk, truncation-tolerant) and writer (FFmpeg's header values,
+  `idx1`, `indx`/`ix00`/`dmlh` past the RIFF limit). `ircam/raw_recording.h`: legacy geometry, file name, extension
+  rule, `RAWVideoFileInfo`, `_ReadAVIFile_*` status codes, Recording Analysis setup. `openSnapshotAnalysis` now shares
+  `openRawAnalysis` with it (snapshot results unchanged: the existing tests pass untouched).
+- ADR-010 (no OpenCV in the port). New defects D22 (reader relies on the writer dropping a row; fixed in core), D23
+  (frame 1 used for setup; one-frame recordings refused; fixed in core). D9 fixed in core.
+- Verified locally with opencv-python-headless 4.9.0.80: OpenCV-written files read byte-exact by the core
+  (incl. a 1.1 GB file FFmpeg writes as OpenDML) and core-written files read byte-exact by OpenCV the legacy way
+  (incl. core OpenDML files, random seeks). CI repeats this with Fedora's OpenCV and with the Windows app's own DLLs.
+- Fixture `tests/core/data/opencv490_raw_8x4.avi` (6 KB) from `tests/tools/make_opencv_avi_fixture.py` (reproducible).
+- Not done here: the processed MJPG recording (AN-04) — encoder choice in Phase 4.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
