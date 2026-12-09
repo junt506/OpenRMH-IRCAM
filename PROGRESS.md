@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 1 — Core library extraction
-- **Step:** 1.6 Python decoder pools 5/6 (D15), file-loader fuzz targets (RAW PNG/AVI, session) — 1.5 RAW AVI in PR #6
+- **Step:** 1.7 Phase 1 verification and close-out (then Phase 2: camera backends + replay) — 1.6 in PR #7
 - **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Does not block Phase 1.
 
 ## Phase status
@@ -13,7 +13,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 pending) | see below |
-| 1 Core extraction | in progress | 1.1–1.5 done (skeleton, image processing, formats, live logic, RAW recordings) |
+| 1 Core extraction | in progress | 1.1–1.6 done (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing) |
 | 2 Camera backends + replay | — | HC-1 |
 | 3 Renderer | — | |
 | 4 Qt parity | — | HC-2 |
@@ -100,6 +100,15 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   (incl. core OpenDML files, random seeks). CI repeats this with Fedora's OpenCV and with the Windows app's own DLLs.
 - Fixture `tests/core/data/opencv490_raw_8x4.avi` (6 KB) from `tests/tools/make_opencv_avi_fixture.py` (reproducible).
 - Not done here: the processed MJPG recording (AN-04) — encoder choice in Phase 4.
+
+### 1.6 Reference decoder pools 5/6, fuzz targets (2026-12-08, branch `port/1-decoder-pools56`)
+- PR #6 merged (CI logs checked: the Windows job read and wrote through the app's own OpenCV DLLs, incl. the
+  1.1 GB OpenDML file; Fedora's cv2 ran in ctest).
+- D15 fixed: `tests/tools/ircam_raw.py` decodes pool 5 (3-byte snapshot, de-interleave) and pool 6 (deci-kelvin);
+  the C++ core and the Python decoder agree on both (`test_core_vs_reference.py`, mutation-checked).
+- `tests/fuzz`: targets `snapshot`, `snapshot_frame`, `recording`, `session`; replay driver in ctest (every build,
+  ASan/UBSan in CI); libFuzzer binaries with the new `linux-clang-fuzz` preset, CI job `fuzz` (60 s per target).
+  This is also the first clang build of the core and tests (`-Wshadow=local` is now GCC-only).
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

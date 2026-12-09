@@ -36,3 +36,25 @@ error: map its cameras to the existing pool. For every pool, and for each pool t
 the nearest other pool and where they differ, so a reviewer can see whether a small difference would be better as a
 setting inside an existing pool. Places where a pool has no case at all are integration gaps and are reported
 separately; they don't count as differences.
+
+## Port tests (C++)
+
+The port's own tests are built by CMake and run with `ctest --preset <preset>` (CI: `.github/workflows/port.yml`).
+
+| Path | What |
+|---|---|
+| `core/` | doctest unit tests of `libircam_core` (`ircam_core_tests`), the RAW recording CLI round trip. |
+| `port/` | Python checks of the port: palette digests, camera table, core vs reference decoder (`test_core_vs_reference.py`). |
+| `tools/opencv_avi_crosscheck.py` | RAW recordings against OpenCV in both directions; `--legacy-exe` uses `legacy_opencv_avi.cpp` built against the Windows app's OpenCV DLLs. |
+| `fuzz/` | Fuzz targets for the file loaders: `snapshot` (PNG), `snapshot_frame` (analysis setup on raw frame bytes with any metadata), `recording` (AVI), `session`. |
+
+Fuzzing. `ircam_fuzz_replay <target|all>` runs valid seeds (written by the core itself) plus deterministic mutations;
+ctest runs it in every build, including ASan/UBSan, and fails if a seed no longer reaches the full analysis path. With
+clang, the `linux-clang-fuzz` preset builds libFuzzer binaries:
+
+```
+cmake --preset linux-clang-fuzz && cmake --build --preset linux-clang-fuzz
+build/linux-clang-fuzz/tests/fuzz/ircam_fuzz_replay all --write-seeds corpus
+build/linux-clang-fuzz/tests/fuzz/fuzz_snapshot_frame corpus/snapshot_frame -max_total_time=600
+```
+

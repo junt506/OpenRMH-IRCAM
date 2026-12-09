@@ -21,12 +21,22 @@ option(IRCAM_BUILD_TESTS "Build unit tests" ON)
 option(IRCAM_BUILD_TOOLS "Build command-line tools" ON)
 option(IRCAM_WERROR "Treat warnings in new code as errors" ON)
 option(IRCAM_SANITIZE "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
+option(IRCAM_FUZZ "Build libFuzzer targets (clang; implies IRCAM_SANITIZE)" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(IrcamWarnings)
 include(IrcamLegacyResources)
 
 find_package(Python3 COMPONENTS Interpreter)
+
+if(IRCAM_FUZZ)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "IRCAM_FUZZ needs clang (libFuzzer)")
+    endif()
+    # Coverage and sanitizers for every target, the core and third-party code included
+    add_compile_options(-fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    add_link_options(-fsanitize=address,undefined)
+endif()
 
 add_subdirectory(third_party)
 add_subdirectory(core)
@@ -38,4 +48,5 @@ endif()
 if(IRCAM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests/core)
+    add_subdirectory(tests/fuzz)
 endif()
