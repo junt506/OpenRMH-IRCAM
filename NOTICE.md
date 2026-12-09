@@ -35,7 +35,8 @@ Git history is the detailed record (`git log`, `git blame`).
 | Changes made for this repository to those files: `src/*.vcxproj` (dependency paths, no TurboActivate, runtime-DLL copy step), `src/*.rc` (relative icon path), `examples/matlab/` (removed personal paths) | Cyclotronic, contributed under the same MIT licence. The files remain principally the author's. |
 | `docs/manual/manual.md` and `docs/manual/media/` (the user manual) | Rune Mark Hansen. Converted from the Word manual in his source release; the community-edition changes listed at the top of the manual are by Cyclotronic, under the same MIT licence. |
 | `scripts/`, `.github/`, `src/OpenRMH-IRCAM.deps.props`, `docs/` (other than the manual text and screenshots), `README.md`, `NOTICE.md` | Cyclotronic (files created for this repository carry an SPDX header). |
-| DirectShow camera layer and the other files noted below | Released by Rune Mark Hansen as part of his source release. The files carry no other author or licence notice. |
+| DirectShow camera layer (`src/ds_*`, `abstract_ds_camera.*`, `camera_device.*`, `uvc_camera*`, `cv_mat_convertor.*`, `qedit.h`) | **Ka Chun Wong (2020), MIT** — from [kcwongjoe/directshow_camera](https://github.com/kcwongjoe/directshow_camera); see "DirectShow camera layer: origin identified" below. Modifications as released by Rune Mark Hansen. |
+| Other files noted below | Released by Rune Mark Hansen as part of his source release. The files carry no other author or licence notice. |
 | Libraries downloaded by `scripts/fetch-deps.ps1` (not in this repository) | Their own authors and licences - see the table further below. |
 
 ## Comment translation
@@ -54,10 +55,48 @@ will be added here and in the files; please open an issue.
 
 | Path | What it is | Note |
 |---|---|---|
-| `src/ds_camera*.{h,cpp}`, `src/abstract_ds_camera.*`, `src/camera_device.*`, `src/uvc_camera*.{h,cpp}`, `src/cv_mat_convertor.*`, `src/ds_*.h`, `src/ds_libs_setting.h` | DirectShow/UVC camera access layer | Files carry no author or licence header. `cv_mat_convertor.h` cites OpenCV's `cap_dshow.cpp` as a reference. Origin not stated; released with the author's source. |
-| `src/qedit.h` | Legacy Microsoft DirectShow header (removed from the modern Windows SDK) | Widely re-distributed workaround; origin noted in its first lines. |
+| `src/qedit.h` | Legacy Microsoft DirectShow header (removed from the modern Windows SDK) | Widely re-distributed workaround; origin noted in its first lines. Also present, unchanged, in kcwongjoe/directshow_camera (below). |
 | `src/res/MainIcon.ico`, `MaxTrackS.png`, `MinTrackS.png` | Application icon and two UI images | Released by the author with the source. |
 | `examples/matlab/*.m` | MATLAB examples for the CSV exports | Author's scripts. |
+
+## DirectShow camera layer: origin identified
+
+The DirectShow/UVC camera access layer was earlier listed here as "origin not stated". It comes from
+**[kcwongjoe/directshow_camera](https://github.com/kcwongjoe/directshow_camera)**, MIT licence,
+"Copyright (c) 2020 Ka Chun Wong". The licence text is in
+[`third_party/directshow_camera/LICENSE`](third_party/directshow_camera/LICENSE) and must ship with every Windows build.
+
+Evidence (checked 2026-12-08 by the qewave fork): the 30 files below were compared with that repository at commit
+`a19fde8` (2024-02-23). Each differs by 0–77 diff lines (line endings ignored); `ds_camera_device.cpp`,
+`ds_camera_utils.cpp` and `qedit.h` are identical. The differences seen in `uvc_camera.cpp` are additions made for this
+program (`forceExpectedFrameBufferSize`, a `maxBytes` bounds check).
+
+`abstract_ds_camera.{h,cpp}`, `camera_device.{h,cpp}`, `cv_mat_convertor.{h,cpp}`, `ds_camera.{h,cpp}`,
+`ds_camera_device.{h,cpp}`, `ds_camera_properties.{h,cpp}`, `ds_camera_property.{h,cpp}`, `ds_camera_stub.{h,cpp}`,
+`ds_camera_stub_default.h`, `ds_camera_utils.{h,cpp}`, `ds_grabber_callback.{h,cpp}`, `ds_guid.h`, `ds_libs_setting.h`,
+`ds_video_format.{h,cpp}`, `qedit.h`, `uvc_camera.{h,cpp}`, `uvc_camera_looper.{h,cpp}`.
+
+`cv_mat_convertor.h` additionally cites OpenCV's `cap_dshow.cpp` as a reference.
+
+## Cross-platform fork (qewave)
+
+The fork at [junt506/OpenRMH-IRCAM](https://github.com/junt506/OpenRMH-IRCAM) ports the program to Linux (Fedora) while
+keeping the Windows build. Rune Mark Hansen's routines keep his headers, names and file formats; they are moved into a
+portable core library rather than rewritten. Plan and rationale: [`docs/port/HANDOVER.md`](docs/port/HANDOVER.md),
+[`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+| Part | Copyright |
+|---|---|
+| New files of the port (`core/`, `camera/`, `render/`, `app/`, `tools/`, `packaging/`, `docs/port/`, `docs/PARITY.md`, `docs/DEFECTS.md`, `docs/DECISIONS.md`, `PROGRESS.md`, `CLAUDE.md`) | qewave and contributors, MIT. Files carry `SPDX-License-Identifier: MIT`. |
+| Code moved from `src/` into `core/` | Remains Rune Mark Hansen's (MIT). Moved files keep his header; changes are by qewave and contributors under the same licence. |
+
+Additional third-party components used by the port (all linked dynamically, never statically, in release builds):
+
+| Library | Licence | Used for |
+|---|---|---|
+| Qt 6 | LGPL-3.0 (dynamic linking; licence text shipped) | cross-platform UI |
+| libusb | LGPL-2.1 | vendor USB commands on Linux |
+| doctest (vendored header, `third_party/doctest/`) | MIT | unit tests only, not shipped |
 
 ## Third-party libraries (fetched by `scripts/fetch-deps.ps1`, not stored in this repository)
 

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 qewave and contributors
+#
+# OpenRMH-IRCAM: give the logged-in seat user access to supported thermal cameras.
+# The number must stay below 73 so systemd's 73-seat-late.rules applies the uaccess tag.
+# Install:  sudo install -m 0644 70-openrmh-ircam.rules /etc/udev/rules.d/
+#           sudo udevadm control --reload-rules && sudo udevadm trigger
+# then unplug and replug the camera.
+
+# Thermal Master P2 (Raysentek) - UVC video + vendor controls
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="3474", ATTR{idProduct}=="4281", TAG+="uaccess"
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="3474", ATTRS{idProduct}=="4281", ATTR{index}=="0", SYMLINK+="thermal-p2"
+
+# Thermal Master P3 / P1 / P2 Max, InfiRay P2 Pro family
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="3474", ATTR{idProduct}=="45a2", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="3474", ATTR{idProduct}=="45c2", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="3474", ATTR{idProduct}=="42b2", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0bda", ATTR{idProduct}=="5830", TAG+="uaccess"

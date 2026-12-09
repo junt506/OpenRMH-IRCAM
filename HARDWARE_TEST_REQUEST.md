@@ -1,0 +1,77 @@
+<!-- SPDX-License-Identifier: MIT -->
+# HARDWARE CHECKPOINT HC-0 — install packages, camera permissions, first look at the P2
+
+**Goal (one sentence):** install the build dependencies and the camera udev rule (needs root, so only you can do it),
+and capture what the Thermal Master P2 reports about itself so Phase 2 and Phase 6 can be written against facts.
+
+Work continues on Phase 1 (core library) while this is pending; nothing here blocks it.
+
+## 1. Install packages (≈ 5 min, needs sudo)
+
+```bash
+sudo dnf install -y git gh cmake ninja-build gcc-c++ clang clang-tools-extra ccache \
+  qt6-qtbase-devel qt6-qttools-devel qt6-qtsvg-devel qt6-qtmultimedia-devel \
+  opencv-devel libusb1-devel libv4l-devel v4l-utils \
+  mesa-libGL-devel mesa-libEGL-devel glfw-devel glew-devel \
+  python3-pip python3-numpy python3-pytest \
+  rpm-build rpmdevtools rpmlint appstream desktop-file-utils \
+  usbutils systemd-devel libcanberra-devel xorg-x11-server-Xvfb
+```
+
+If dnf says a package name is unknown, drop that one name, re-run, and paste the message back.
+
+## 2. Install the camera udev rule (≈ 1 min, needs sudo)
+
+```bash
+cd /home/qewave/Projects/thermal/OpenRMH-IRCAM
+sudo install -m 0644 packaging/linux/70-openrmh-ircam.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Then **unplug and replug** the camera.
+
+## 3. Plug in the P2 and collect its description (≈ 2 min, no sudo)
+
+Copy-paste this whole block; it writes one file:
+
+```bash
+cd /home/qewave/Projects/thermal/OpenRMH-IRCAM
+{
+  echo "### lsusb";            lsusb -d 3474: ; echo
+  echo "### lsusb -v";         lsusb -d 3474: -v 2>&1 | head -400; echo
+  echo "### list-devices";     v4l2-ctl --list-devices; echo
+  echo "### symlink";          ls -l /dev/thermal-p2; echo
+  echo "### formats";          v4l2-ctl -d /dev/thermal-p2 --list-formats-ext; echo
+  echo "### controls";         v4l2-ctl -d /dev/thermal-p2 --list-ctrls-menus; echo
+  echo "### all";              v4l2-ctl -d /dev/thermal-p2 --all; echo
+  echo "### acl";              for d in /dev/video*; do getfacl -p "$d" 2>/dev/null | grep -E '^# file|^user:'; done; echo
+  echo "### usb power";        for d in /sys/bus/usb/devices/*; do [ "$(cat $d/idVendor 2>/dev/null)" = 3474 ] && echo "$d power/control=$(cat $d/power/control)"; done
+  echo "### kernel";           uname -r
+} > hc0-p2-info.txt 2>&1; echo "wrote $(wc -l < hc0-p2-info.txt) lines to hc0-p2-info.txt"
+```
+
+## 4. What to look for (pass / fail)
+
+| Check | Pass |
+|---|---|
+| `lsusb -d 3474:` | shows `3474:4281` |
+| `/dev/thermal-p2` | symlink exists (proves the udev rule matched) |
+| formats | lists `YUYV` with `256x386` at `25.000 fps` |
+| acl | your user appears on the `/dev/video*` nodes of the P2 |
+
+If `lsusb` shows a different product ID, that is important — say so; the code must not confuse the P2 with the
+P2 Pro (`0bda:5830`) or the P2 Max (`3474:42b2`).
+
+## 5. What to send back
+
+- The file `hc0-p2-info.txt` (paste it, or just say "done" — I can read it from the working folder).
+- Any dnf error from step 1.
+- **Two decisions only you can make:**
+  1. The DirectShow camera code in `src/` turned out to be from **kcwongjoe/directshow_camera** (MIT, © 2020 Ka Chun Wong).
+     I have credited it in `NOTICE.md` and added its licence file in the fork. Do you want to tell the upstream
+     maintainers (Cyclotronic) so they can fix the attribution too? I will not contact them unless you say so.
+  2. Release tag naming for the new app — `v4.0.0-qewave.N` is the default. Not needed until Phase 8; answer whenever.
+
+## 6. Time needed
+
+About **10 minutes** in total.

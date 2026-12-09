@@ -61,6 +61,7 @@ jobs:
           Copy-Item deps/opencv/LICENSE_FFMPEG.txt dist/licenses/OpenCV-FFmpeg-LGPL-LICENSE.txt
           Copy-Item deps/glfw/LICENSE.md         dist/licenses/GLFW-LICENSE.md
           Copy-Item deps/glew/LICENSE.txt        dist/licenses/GLEW-LICENSE.txt
+          Copy-Item third_party/directshow_camera/LICENSE dist/licenses/directshow_camera-LICENSE.txt
 
       - uses: actions/upload-artifact@v4
         with:
