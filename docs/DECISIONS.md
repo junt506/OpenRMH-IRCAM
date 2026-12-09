@@ -34,3 +34,37 @@ Catch2, compiles fast, works offline, on MSVC and in the Fedora container. Tests
 ## ADR-004 — Disable pushes to `upstream` in the local clone (2026-12-08)
 **Decision.** `git remote set-url --push upstream DISABLED-never-push-upstream`, so ground rule 3 is enforced by git,
 not memory. Fetching from upstream still works.
+
+## ADR-005 — Compile the author's pure-C++ resource headers verbatim (2026-12-08)
+**Context.** Palettes (10k lines of tables), the camera table, emissivity table and other `*_Resources.h` headers in
+`src/` are plain ISO C++. Copying or regenerating them creates a second source of truth that can drift.
+**Decision.** CMake copies an **allow-list** of these headers (`cmake/IrcamLegacyResources.cmake`) into a private
+SYSTEM include directory; the core compiles them as-is, each in one translation unit. The handover's "generate
+`core/palettes/*.inc` from the header" goal (header = source of truth) is met without a generated copy. Bit-exactness is
+still proven independently: `tests/port/palette_digests.py` parses the header *text* and its SHA-256 per palette must
+equal what the compiled core serves (`tests/core/test_palettes.cpp`).
+**Consequences.** At Phase 10, when `src/` becomes `legacy/`, the allow-list path changes; nothing else.
+
+## ADR-006 — PNG I/O via vendored stb_image / stb_image_write (2026-12-08)
+**Context.** RAW snapshots are PNGs. zlib/libpng exist on Fedora but not on the Windows CI runner without vcpkg.
+**Decision.** Vendor `stb_image.h` v2.34 and `stb_image_write.h` v1.19 (public domain / MIT, pinned commit in
+`third_party/stb/COMMIT`), PNG only, memory I/O only. The 8-bit-RGB-only rule of the legacy WIC loader is enforced by
+parsing IHDR before decoding. Round trip is pixel-exact; the compressed bytes differ from GDI+'s, which no reader uses.
+**Consequences.** File loaders get fuzzed (handover §11) since stb is a parser of untrusted input.
+
+## ADR-007 — The author's routines keep their global names in `core/legacy/` (2026-12-08)
+**Context.** The owner wants Rune Mark Hansen's code, not a rewrite. Handover §1.1: keep `RMH_` names and
+`Module_Action` functions.
+**Decision.** Portable routines are moved **verbatim** into `core/legacy/RMH_*_Core.{h,cpp}` with the same names and
+signatures, extracted by line range so no transcription errors creep in. Only mechanical edits are allowed (drop
+`register`; a global becomes a parameter; a WinForms call moves to the caller), each listed in the file header. New,
+idiomatic API lives in `namespace ircam` (`core/include/ircam/`) and calls them. Physics fixes go in new code, never by
+editing the legacy routines, so `legacy` stays available for A/B comparison.
+**Consequences.** The legacy app and the core define the same symbols; they are never linked together (the legacy app
+is retired at Phase 10).
+
+## ADR-008 — Two implementations must agree (2026-12-08)
+**Decision.** Every decode/temperature change is checked against upstream's independent Python decoder
+(`tests/tools/ircam_raw.py`) through `tools/ircam-raw summary`, which prints the same JSON as `decode_snapshot()`.
+`tests/port/test_core_vs_reference.py` compares every field (doubles to 1e-11 relative). A mutation check confirmed the
+comparison detects a difference.

@@ -97,6 +97,7 @@ Additional third-party components used by the port (all linked dynamically, neve
 | Qt 6 | LGPL-3.0 (dynamic linking; licence text shipped) | cross-platform UI |
 | libusb | LGPL-2.1 | vendor USB commands on Linux |
 | doctest (vendored header, `third_party/doctest/`) | MIT | unit tests only, not shipped |
+| stb_image / stb_image_write (vendored, `third_party/stb/`) | Public domain or MIT (`third_party/stb/LICENSE`) | RAW snapshot PNG reading and writing |
 
 ## Third-party libraries (fetched by `scripts/fetch-deps.ps1`, not stored in this repository)
 

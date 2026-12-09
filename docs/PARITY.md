@@ -16,11 +16,11 @@ Nothing is removed; a feature may only be replaced by something that does strict
 
 | ID | Item | Legacy source | Linux | Win | Verified by |
 |---|---|---|---|---|---|
-| CAM-01 | Camera list, 27 entries (Snapshot Analysis, Recording Analysis, 25 models), sorted alphabetically with **fixed indices** (sessions store them) | `RMH_SupportedIRCameras_Resources.h` | — | — | |
-| CAM-02 | Pool 1: YUY2 decode, metadata, LUT, setZoom vendor command | `RMH_ThermalCameraSupport_Library.cpp` | — | — | |
-| CAM-03 | Pool 2: per-pixel formula | same | — | — | |
-| CAM-04 | Pool 3: LUT + NUC map + setZoom | same | — | — | |
-| CAM-05 | Pool 4 (**Thermal Master P2**): `raw/64 − 273.15`, rows 194–385 | same | — | — | |
+| CAM-01 | Camera list, 27 entries (Snapshot Analysis, Recording Analysis, 25 models), sorted alphabetically with **fixed indices** (sessions store them) | `RMH_SupportedIRCameras_Resources.h` | core | — | `test_cameras.cpp`, `tests/port/check_camera_table.py` |
+| CAM-02 | Pool 1: YUY2 decode, metadata, LUT, setZoom vendor command | `RMH_ThermalCameraSupport_Library.cpp` | core (decode, LUT) | — | `test_core_vs_reference.py` |
+| CAM-03 | Pool 2: per-pixel formula | same | core (decode, LUT) | — | `test_core_vs_reference.py` |
+| CAM-04 | Pool 3: LUT + NUC map + setZoom | same | core (decode, LUT) | — | `test_core_vs_reference.py` |
+| CAM-05 | Pool 4 (**Thermal Master P2**): `raw/64 − 273.15`, rows 194–385 | same | core | — | `test_camera_core.cpp`, `test_core_vs_reference.py` (27 settings) |
 | CAM-06 | Pool 5: P3 vendor bulk protocol (WinUSB on Windows, libusb on Linux) | `p3_winusb_camera.*` | — | — | |
 | CAM-07 | Pool 6: deci-Kelvin, THOR001 forced frame size | `uvc_camera.cpp` `forceExpectedFrameBufferSize` | — | — | |
 | CAM-08 | Connect / disconnect / disconnection detection | `RMH_IRThermalCamera_ConnectToThermalCamera` | — | — | |
@@ -32,7 +32,7 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | CAM-14 | Camera configuration: temperature correction, ambient, reflected, humidity, emissivity, distance; read / set / write to camera / save to camera per pool | `Read/Write/SaveConfigParametersToCamera` | — | — | |
 | CAM-15 | "Recover default camera temperature settings" | `ThermalCameraGUI.h` | — | — | |
 | CAM-16 | Calibration settings: detector, core, shutter temperatures; cal values 0–5 | `RMH_IRThermalCamera_ReadCalibrationParameters` | — | — | |
-| CAM-17 | *(new)* Match camera by USB VID:PID first, then by name (defect D7) | — | — | — | |
+| CAM-17 | *(new)* Match camera by USB VID:PID first, then by name (defect D7) | — | core (table) | — | `test_cameras.cpp`; backend matching in Phase 2 |
 
 ## Live view (manual §4)
 
@@ -65,8 +65,8 @@ Nothing is removed; a feature may only be replaced by something that does strict
 
 | ID | Item | Legacy source | Linux | Win | Verified by |
 |---|---|---|---|---|---|
-| PAL-01 | All 52 palettes in order: Parula, Turbo, Jet, HSV, Hot, Cool, Spring, Summer, Autumn, Winter, Gray, Bone, Copper, Pink, DarkHot, ColdSpot, ColdHotSpot, BlackRed, Inferno, Magma, Plasma, Lava, LavaHT, InfiRay, BowHC, RainHC, RainHT, Iron, Viridis, Tesla, Helix, Grey10, GreyRed, Iron10, Medical1, Medical2, MidGrey, Prism, Rain, Rain10, DarkRed, Lambda, InfernoEX, IsoRainBow1, IsoRainBow2, IsoTropic, UAVFlying, SpectrumHot, Epsilon, EmissivityMap, AllWhite, AllBlack | `RMH_CustomColorPalette_Resources.h` | — | — | |
-| PAL-02 | Each palette **bit-identical** to the 14-bit `[3][16384]` tables (CPU and GPU paths) | same | — | — | |
+| PAL-01 | All 52 palettes in order: Parula, Turbo, Jet, HSV, Hot, Cool, Spring, Summer, Autumn, Winter, Gray, Bone, Copper, Pink, DarkHot, ColdSpot, ColdHotSpot, BlackRed, Inferno, Magma, Plasma, Lava, LavaHT, InfiRay, BowHC, RainHC, RainHT, Iron, Viridis, Tesla, Helix, Grey10, GreyRed, Iron10, Medical1, Medical2, MidGrey, Prism, Rain, Rain10, DarkRed, Lambda, InfernoEX, IsoRainBow1, IsoRainBow2, IsoTropic, UAVFlying, SpectrumHot, Epsilon, EmissivityMap, AllWhite, AllBlack | `RMH_CustomColorPalette_Resources.h` | core | — | `test_palettes.cpp` |
+| PAL-02 | Each palette **bit-identical** to the 14-bit `[3][16384]` tables (CPU and GPU paths) | same | core (CPU) | — | `test_palettes.cpp` vs `tests/port/palette_digests.py`; GPU path in Phase 3 |
 | PAL-03 | Three palette roles: Live, Dual, ColorBar-background | `LiveViewTools.h` combo boxes | — | — | |
 | PAL-04 | Custom Palette Creator — **new feature** (legacy `ColorPaletteCreator.h` is an empty form nothing opens); Phase 9 | `ColorPaletteCreator.h` (empty) | — | — | n/a: not a lost feature |
 
@@ -89,7 +89,7 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | PL-02 | 2D measurement plot: 10 data sets (max, min, avg, centre, TM1–10, line 1–5 max/min/avg, ROI 1–10 max/min/avg, cursor, camera drift), line width/colour, ticks, grid, border, cursor label, clear | `RMH_OpenGL_2DPlot.h`, `RMH_2DPlotDataSetSources_Resources.h` | — | — | |
 | AN-01 | Emissivity table; double-click applies the value | `RMH_EmissivityTable_Resources.h`, `EmissivityTableGUI.*` | — | — | |
 | AN-02 | Snapshot PNG of the panel (optional whole panel) | `SnapshotButton_Click` | — | — | |
-| AN-03 | RAW snapshot PNG (`SnapShotRAW_*.png`, `IRCAM.RA` metadata row) — **byte-compatible both ways** | `RMH_AnalysisMode_Routines.cpp` | — | — | |
+| AN-03 | RAW snapshot PNG (`SnapShotRAW_*.png`, `IRCAM.RA` metadata row) — **byte-compatible both ways** | `RMH_AnalysisMode_Routines.cpp` | core | — | `test_snapshot.cpp`; a Windows-made file is still needed (HC-1 fixture) |
 | AN-04 | Processed recording (MJPG AVI) + recording frame rate | `RMH_AnalysisMode_Routines.cpp:246` | — | — | |
 | AN-05 | RAW recording (`RAWRecording_*` AVI, FOURCC `RGBA`, +1 metadata row) — byte-compatible; native RIFF reader/writer (D9) | `RMH_AnalysisMode_Routines.cpp:215` | — | — | |
 | AN-06 | Recording Analysis with playback controls | `VideoPlayBackTools.h` | — | — | |
