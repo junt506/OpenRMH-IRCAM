@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 1 — Core library extraction
-- **Step:** 1.1 CMake skeleton + `core/`
+- **Step:** 1.2 emissivity table, image filters, ROI/line stats, histogram (1.1 core skeleton in PR #2)
 - **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Does not block Phase 1.
 
 ## Phase status
@@ -13,7 +13,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 pending) | see below |
-| 1 Core extraction | in progress | |
+| 1 Core extraction | in progress | 1.1 skeleton done |
 | 2 Camera backends + replay | — | HC-1 |
 | 3 Renderer | — | |
 | 4 Qt parity | — | HC-2 |
@@ -39,6 +39,19 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
     lacks pools 5/6). Pre-existing upstream; recorded as D13.
   - `python3 -m unittest discover -s tests/tools` → **Ran 18 tests, OK**.
   - `python3 tests/check_fixtures.py` → **0 fixtures, 0 errors** (no captures exist yet).
+
+## Phase 1 log
+### 1.1 Core skeleton (2026-12-08, branch `port/1-core-skeleton`)
+- Top-level CMake + presets (`linux-gcc-debug`, `linux-gcc-release`, `linux-asan`, `windows-msvc`), warnings as errors
+  in CI, doctest (ADR-003), stb PNG (ADR-006).
+- `libircam_core`: palettes (52, compiled verbatim from the header, ADR-005), camera table, YUY2 → 14-bit decode,
+  thermographic LUT, AGC, ROI read, calibration metadata, atmospheric model — the author's routines with their own names
+  in `core/legacy/` (ADR-007); RAW snapshot PNG read/write + `IRCAM.RA` metadata (`ircam/snapshot.h`).
+- `tools/ircam-raw summary` matches upstream's Python decoder field for field (ADR-008): pools 1–4, 27 P2 settings.
+- Pinned: D1, D2, D14 (new). Checked: D8 (all 7 geometries), D11 (not a defect). New: D15 (Python decoder lacks pools 5/6).
+- Local: `ctest --preset linux-gcc-debug` 6/6 pass; doctest 22 cases / 49,711 assertions. ASan runs in CI only
+  (libasan not installed locally; added to HC-0).
+- CI: new `.github/workflows/port.yml` (Fedora 42 container debug + ASan, Windows MSVC, Python tests, HC-0 package-name check).
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

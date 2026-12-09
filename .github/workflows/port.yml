@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 qewave and contributors
+#
+# CI for the cross-platform port (docs/port/HANDOVER.md §10). The legacy Windows app keeps its own,
+# unchanged workflow in build.yml.
+
+name: port
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-fedora:
+    name: linux-fedora (${{ matrix.preset }})
+    runs-on: ubuntu-latest
+    container: fedora:42
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [linux-gcc-debug, linux-asan]
+    steps:
+      - name: Install build dependencies
+        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+  windows-msvc:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Configure
+        run: cmake --preset windows-msvc-release
+      - name: Build
+        run: cmake --build --preset windows-msvc-release
+      - name: Test
+        run: ctest --preset windows-msvc-release
+
+  python-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Upstream reference decoder tests
+        run: python -m unittest discover -s tests/tools
+      - name: Upstream fixture replay
+        run: python tests/check_fixtures.py
+      - name: Port consistency checks
+        run: |
+          python tests/port/palette_digests.py --check
+          python tests/port/check_camera_table.py
+          python tools/port/ui_inventory.py --check
+      - name: Upstream source consistency (known failing upstream, docs/DEFECTS.md D13)
+        continue-on-error: true
+        run: python tests/static/check_source.py
+
+  fedora-package-names:
+    # The owner installs these at HC-0 (HARDWARE_TEST_REQUEST.md); prove every name exists on Fedora 42.
+    runs-on: ubuntu-latest
+    container: fedora:42
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check HC-0 package names
+        run: |
+          pkgs=$(sed -n '/^sudo dnf install -y/,/^```/p' HARDWARE_TEST_REQUEST.md | sed 's/sudo dnf install -y//; s/\\//g; s/```//g' | tr -s ' \n' '\n' | grep -v '^$')
+          echo "$pkgs" | sort -u > wanted.txt
+          dnf -q repoquery --qf '%{name}\n' $(cat wanted.txt) | sort -u > found.txt
+          missing=$(comm -23 wanted.txt found.txt)
+          if [ -n "$missing" ]; then echo "Not in Fedora 42: $missing"; exit 1; fi
+          echo "All $(wc -l < wanted.txt) HC-0 package names exist in Fedora 42"

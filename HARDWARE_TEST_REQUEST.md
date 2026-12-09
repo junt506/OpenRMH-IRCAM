@@ -15,7 +15,7 @@ sudo dnf install -y git gh cmake ninja-build gcc-c++ clang clang-tools-extra cca
   mesa-libGL-devel mesa-libEGL-devel glfw-devel glew-devel \
   python3-pip python3-numpy python3-pytest \
   rpm-build rpmdevtools rpmlint appstream desktop-file-utils \
-  usbutils systemd-devel libcanberra-devel xorg-x11-server-Xvfb
+  usbutils systemd-devel libcanberra-devel xorg-x11-server-Xvfb libasan libubsan
 ```
 
 If dnf says a package name is unknown, drop that one name, re-run, and paste the message back.
