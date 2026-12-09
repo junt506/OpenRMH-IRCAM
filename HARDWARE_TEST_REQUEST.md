@@ -109,6 +109,12 @@ Then hold your **open hand** about 30 cm in front of the lens, filling most of t
 build/linux-gcc-release/tools/ircam-capture --frames 50 --raw-snapshot --out hc1/hand 2>&1 | tee hc1/hand.txt
 ```
 
+Last, the replug check. Run this, and within its 20 seconds **unplug the P2, wait 3 seconds, plug it back in**:
+
+```bash
+build/linux-gcc-release/tools/ircam-doctor --no-grab --watch 20 2>&1 | tee hc1/replug.txt
+```
+
 ## 9. What to look for (pass / fail)
 
 | Check | Where | Pass |
@@ -119,12 +125,13 @@ build/linux-gcc-release/tools/ircam-capture --frames 50 --raw-snapshot --out hc1
 | Frame layout | same | `row 193 marker: found` |
 | Room temperature | `capture.txt` | `firmware temperature ... mean` between 15 and 35 °C |
 | Hand | `hand.txt` | `max` between 30 and 36 °C |
+| Replug | `replug.txt` | one `REMOVED` and one `ADDED` line for `3474:4281` |
 
 A fail is useful too: send it back exactly as it is. Don't retry until it passes.
 
 ## 10. What to send back
 
 Say **"HC-1 done"**. Everything is in `hc1/` in the working folder, which I can read: `doctor.txt`, `capture.txt`,
-`hand.txt`, the `SnapShotRAW_*.png` files and the `RAWRecording_*.avi`. If you can, also tell me the room
+`hand.txt`, `replug.txt`, the `SnapShotRAW_*.png` files and the `RAWRecording_*.avi`. If you can, also tell me the room
 temperature from any thermometer. The room snapshot becomes the first P2 test fixture (`tests/fixtures/`, following
 `docs/HARDWARE-VALIDATION.md`); nothing leaves your machine unless you agree to commit it.

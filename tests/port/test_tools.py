@@ -53,6 +53,11 @@ class Tools(unittest.TestCase):
         self.assertIn("no supported camera found", out.stdout)
         self.assertIn("No camera to grab from.", out.stdout)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "hot-plug watch is V4L2-only so far")
+    def test_doctor_watch_ends_on_time(self):
+        out = run(TOOLS / "ircam-doctor", "--sys", self.sys, "--no-grab", "--watch", "1")
+        self.assertIn("Hot-plug events seen:", out.stdout)
+
     def test_doctor_grabs_from_the_synthetic_camera(self):
         out = run(TOOLS / "ircam-doctor", "--sys", self.sys, "--synthetic", "--frames", "10")
         self.assertIn("10 frames", out.stdout)

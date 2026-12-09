@@ -5,7 +5,9 @@
 // formats), checks access, the udev rule and USB autosuspend, grabs frames and reports the frame rate, jitter, lost
 // frames and the raw minimum/maximum/mean. Without a camera it says so and exits 0.
 //
-//   ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--sys DIR] [--dev DIR]
+//   ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--watch SECONDS] [--sys DIR] [--dev DIR]
+//
+// --watch prints camera hot-plug events (unplug/replug) for SECONDS after the other checks.
 
 #include <atomic>
 #include <chrono>
@@ -39,6 +41,7 @@ namespace {
 struct Args {
     unsigned frames = 100;
     bool all = false, grab = true, synthetic = false;
+    unsigned watch = 0;
     std::string sys = "/sys", dev = "/dev";
 };
 
@@ -199,6 +202,34 @@ int run(const Args& a) {
         }
     }
     if (grabs.empty()) std::printf("\nNo camera to grab from.\n");
+
+    if (a.watch > 0) {
+#ifdef __linux__
+        V4l2Backend::Options o;
+        o.sysRoot = a.sys;
+        o.devRoot = a.dev;
+        o.allDevices = a.all;
+        V4l2Backend watcher(o);
+        std::mutex printMutex;
+        std::atomic<unsigned> events{0};
+        watcher.setHotplugCallback([&](const HotplugEvent& e) {
+            std::lock_guard<std::mutex> lock(printMutex);
+            events++;
+            // Short line only: a removed device has no sysfs left, and udev may not have set an added node's ACL yet.
+            std::printf("  %-7s %s  %s:%s  %s%s\n", e.kind == HotplugEvent::Kind::Added ? "ADDED" : "REMOVED", e.device.node.c_str(),
+                        hex4(e.device.usb.vid).c_str(), hex4(e.device.usb.pid).c_str(), e.device.name.c_str(),
+                        e.device.models.empty() ? "" : "  (supported)");
+            std::fflush(stdout);
+        });
+        std::printf("\nWatching for camera hot-plug for %u s (unplug and replug the camera now)...\n", a.watch);
+        std::fflush(stdout);
+        std::this_thread::sleep_for(std::chrono::seconds(a.watch));
+        watcher.setHotplugCallback(nullptr);
+        std::printf("Hot-plug events seen: %u\n", events.load());
+#else
+        std::printf("\n--watch is not available on this platform yet.\n");
+#endif
+    }
     return ok ? 0 : 1;
 }
 
@@ -212,10 +243,11 @@ int main(int argc, char** argv) {
         else if (s == "--all") a.all = true;
         else if (s == "--no-grab") a.grab = false;
         else if (s == "--synthetic") a.synthetic = true;
+        else if (s == "--watch" && i + 1 < argc) a.watch = static_cast<unsigned>(std::strtoul(argv[++i], nullptr, 10));
         else if (s == "--sys" && i + 1 < argc) a.sys = argv[++i];
         else if (s == "--dev" && i + 1 < argc) a.dev = argv[++i];
         else {
-            std::fprintf(stderr, "usage: ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--sys DIR] [--dev DIR]\n");
+            std::fprintf(stderr, "usage: ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--watch SECONDS] [--sys DIR] [--dev DIR]\n");
             return 2;
         }
     }
