@@ -12,7 +12,7 @@ python tests/check_fixtures.py                           # replay hardware captu
 | Path | What |
 |---|---|
 | `static/check_source.py` | Camera table is consistent; every pool is used by a camera, listed in the docs, and does something no other pool does (see below); every `switch` on a camera pool or camera index covers every pool/camera; the snapshot loader accepts every pool; every `.cpp` is in the project; no binaries; and, against `--base`: no encoding damage (U+FFFD), no Windows-1252 → UTF-8 conversions, SPDX headers on new files, size limits. |
-| `tools/ircam_raw.py` | Reference decoder for RAW snapshots, written from the C++ decode path (pools 1–4). |
+| `tools/ircam_raw.py` | Reference decoder for RAW snapshots, written from the C++ decode path (pools 1–6; 5/6 added by the port, D15). |
 | `tools/test_*.py` | Unit tests for the decoder and the fixture checker, on synthetic snapshots. |
 | `check_fixtures.py` | Decodes every capture in `fixtures/` and compares with its pinned `expected.json`, the program's own CSV export, and any reference-thermometer readings. |
 | `fixtures/` | Captures from real cameras. How to make one: [`docs/HARDWARE-VALIDATION.md`](../docs/HARDWARE-VALIDATION.md). |

@@ -12,17 +12,17 @@ import unittest
 import ircam_raw as raw
 
 
-def build_snapshot(width, height, pool, metadata_rows, pixels, height_offset=0, settings=None, fill=None):
+def build_snapshot(width, height, pool, metadata_rows, pixels, height_offset=0, settings=None, fill=None, width_offset=0):
     """A RAW snapshot PNG: `pixels` (16-bit values) at the pool's offset in the buffer, metadata row last."""
     s = dict(temperature_correction=0.0, ambient=25.0, reflected=25.0, humidity=0.45, emissivity=0.95, distance=1)
     s.update(settings or {})
     buffer = bytearray(width * height * 3)
-    start = height_offset * width * 2
+    start = (height_offset * width + width_offset) * 2
     for i, value in enumerate(pixels):
         struct.pack_into("<H", buffer, start + 2 * i, value)
     for index, value in (fill or {}).items():
         struct.pack_into("<H", buffer, start + 2 * index, value)
-    row = raw.metadata_row_bytes(width, pool, metadata_rows, 0, height_offset, **s)
+    row = raw.metadata_row_bytes(width, pool, metadata_rows, width_offset, height_offset, **s)
     buffer[(height - 1) * width * 3:] = row
     return raw.write_png_rgb(width, height, bytes(buffer))
 
@@ -48,8 +48,11 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(raw.metadata_problems(meta, 256, 384), [])
 
     def test_pool_outside_range_is_refused(self):
-        meta = raw.read_metadata_row(256, 1, raw.metadata_row_bytes(256, 5, 2, 0, 0, 0, 25, 25, 0.45, 0.95, 1))
-        self.assertTrue(any("pool 5" in p for p in raw.metadata_problems(meta, 256, 194)))
+        meta = raw.read_metadata_row(256, 1, raw.metadata_row_bytes(256, 7, 2, 0, 0, 0, 25, 25, 0.45, 0.95, 1))
+        self.assertTrue(any("pool 7" in p for p in raw.metadata_problems(meta, 256, 194)))
+        for pool in (5, 6):  # accepted since upstream PR #4 (D15)
+            meta = raw.read_metadata_row(256, 1, raw.metadata_row_bytes(256, pool, 2, 0, 0, 0, 25, 25, 0.45, 0.95, 1))
+            self.assertEqual(raw.metadata_problems(meta, 256, 194), [])
 
     def test_bang_byte_in_a_setting_truncates_like_the_program(self):
         # 0x21 inside the ambient float stops the C++ parse; every later field keeps its default of 0
@@ -140,6 +143,51 @@ class Pool1Tests(unittest.TestCase):
         png = build_snapshot(200, 154, 1, 4, [7000] * (200 * 150))
         with self.assertRaises(raw.SnapshotError):
             raw.decode_snapshot(png)
+
+
+
+def build_pool5_snapshot(pixels, width=256, image_height=192, settings=None):
+    """A pool 5 (Thermal Master P3) RAW snapshot as the program saves it: 3 bytes per pixel, one metadata row."""
+    s = dict(temperature_correction=0.0, ambient=25.0, reflected=25.0, humidity=0.45, emissivity=0.95, distance=1)
+    s.update(settings or {})
+    buffer = raw.pool5_snapshot_buffer(width, image_height, pixels)
+    buffer[image_height * width * 3:] = raw.metadata_row_bytes(width, 5, 1, 0, 0, **s)
+    return raw.write_png_rgb(width, image_height + 1, bytes(buffer))
+
+
+def kelvin64(celsius):
+    return int(round((celsius + 273.15) * 64))
+
+
+class Pool5And6Tests(unittest.TestCase):
+    def test_pool5_deinterleave_and_kelvin64(self):
+        w, h = 16, 12
+        pixels = [kelvin64(20.0 + i % 7) for i in range(w * h)]
+        pixels[5 * w + 3] = kelvin64(60.0)
+        s = raw.decode_snapshot(build_pool5_snapshot(pixels, w, h, {"emissivity": 1.0, "distance": 0}))
+        self.assertEqual(s["pool"], 5)
+        self.assertEqual(s["frame"]["image_height"], h)
+        self.assertEqual((s["maximum"]["x"], s["maximum"]["y"], s["maximum"]["raw"]), (3, 5, kelvin64(60.0)))
+        # Emissivity 1 at distance 0: no reflected/atmospheric part, so T = raw / 64 - 273.15
+        self.assertAlmostEqual(s["maximum"]["temperature"], kelvin64(60.0) / 64 - 273.15, places=9)
+
+    def test_pool5_deinterleave_matches_the_c_loop(self):
+        buf = bytes(range(30))
+        out = raw.deinterleave_pool5(2, 5, buf)  # 10 pixels: bytes 0..19 compacted, 20..29 keep their values
+        self.assertEqual(out[:20], bytes(b for i in range(10) for b in (3 * i, 3 * i + 1)))
+        self.assertEqual(out[20:], buf[20:])
+
+    def test_pool6_deci_kelvin(self):
+        # THOR001: 256 x 192, no metadata rows, raw data 5 pixels into the buffer, T = raw / 10 - 273.15
+        w, h = 256, 192
+        pixels = [2963 + (i % 50) for i in range(w * h)]
+        png = build_snapshot(w, h, 6, 0, pixels, settings={"temperature_correction": 0.5}, width_offset=5)
+        s = raw.decode_snapshot(png)
+        self.assertEqual((s["pool"], s["frame"]["metadata_rows"], s["frame"]["width_offset"]), (6, 0, 5))
+        self.assertEqual(s["calibration"], [0.0] * 6)
+        self.assertEqual(s["maximum"]["raw"], 3012)
+        self.assertAlmostEqual(s["maximum"]["temperature"], 301.2 - 273.15 + 0.5, places=9)
+        self.assertAlmostEqual(s["minimum"]["temperature"], 296.3 - 273.15 + 0.5, places=9)
 
 
 if __name__ == "__main__":
