@@ -384,7 +384,82 @@ TEST_CASE("Recording Analysis refuses an AVI without the IRCAM.RA row") {
     const RAWVideoFileInfo info = reader.open(file.str());
     std::string error;
     CHECK_FALSE(ircam::openRecordingAnalysis(reader, info, &error).has_value());
-    CHECK(error.find("IRCAM.RAM") != std::string::npos);
+    CHECK(error == "The Selected File Is Not A RAW.avi File. Please Select A Correct RAW.avi File!");
+}
+
+namespace {
+using ircam::StatusType;
+using Line = ircam::StatusLog::Line;
+const Line kCouldNotOpen{"Selected Video File Could Not Be Opened, Please Check The Selected File.", StatusType::Error};
+const Line kNotRawAvi{"The Selected File Is Not A RAW.avi File. Please Select A Correct RAW.avi File!", StatusType::Error};
+}  // namespace
+
+TEST_CASE("Recording Analysis open: the legacy status messages on success") {
+    TempFile file("p2_status.avi");
+    writeP2Recording(file.path, 3);
+    ircam::RawRecordingReader reader;
+    ircam::StatusLog log;
+    std::string error;
+    REQUIRE(ircam::openRecordingFile(reader, file.str(), &log, &error).has_value());
+    CHECK(error.empty());
+    const std::vector<Line> expected{
+        {"Selected Video File Is Open.", StatusType::Normal},
+        {"File Extension Is: .avi.", StatusType::Normal},
+        {"File Frame Width: 256 Pixels", StatusType::Normal},
+        {"File Frame Height: 386 Pixels", StatusType::Normal},
+        {"File Number Of Frames: 3 Frames", StatusType::Normal},
+        {"File Frame Rate: 25 FPS", StatusType::Normal},
+        {"File Duration: 0.12000 Sec", StatusType::Normal},
+        {"Recording Analysis Is Now Ready.", StatusType::Success},
+    };
+    CHECK(log.lines == expected);
+}
+
+TEST_CASE("Recording Analysis open: the legacy status messages on each refusal") {
+    ircam::RawRecordingReader reader;
+    SUBCASE("missing file") {
+        ircam::StatusLog log;
+        std::string error;
+        CHECK_FALSE(ircam::openRecordingFile(reader, "/nonexistent/RAWRecording_x.avi", &log, &error).has_value());
+        CHECK(log.lines == std::vector<Line>{{"Selected Video File Could Not Be Opened!", StatusType::Error}, kCouldNotOpen});
+        CHECK(error == "Selected Video File Could Not Be Opened!");
+    }
+    SUBCASE("not .avi") {
+        TempFile file("p2_status.AVI");
+        writeP2Recording(file.path, 2);
+        ircam::StatusLog log;
+        CHECK_FALSE(ircam::openRecordingFile(reader, file.str(), &log).has_value());
+        // The legacy reader returns all-zero info for a wrong extension (IsFileOpenFlag false too), so the "Not An
+        // .avi File" message is never reached: the open check refuses first.
+        CHECK(log.lines == std::vector<Line>{{"Selected Video File Could Not Be Opened!", StatusType::Error}, kCouldNotOpen});
+    }
+    SUBCASE("an AVI without the ID row") {
+        TempFile file("pattern_status.avi");
+        writePatternRecording(file.path, 256, 386, 25, 2);
+        ircam::StatusLog log;
+        CHECK_FALSE(ircam::openRecordingFile(reader, file.str(), &log).has_value());
+        REQUIRE(log.lines.size() == 9);
+        CHECK(log.lines[6] == Line{"File Duration: 0.08000 Sec", StatusType::Normal});
+        CHECK(log.lines[7] == kNotRawAvi);
+        CHECK(log.lines[8] == kCouldNotOpen);
+    }
+    SUBCASE("ID row present, metadata invalid") {
+        TempFile file("p2_badmeta.avi");
+        auto cam = recordingP2();
+        cam->ThermalCameraSupportPool = 0;  // stamped as pool 0: IsRAWMetaDataValid refuses it
+        ircam::RawRecordingWriter writer;
+        REQUIRE(writer.open(file.path, kW, kH, 25));
+        for (unsigned f = 0; f < 2; f++) REQUIRE(writer.write(recordingBuffer(*cam, f)));
+        REQUIRE(writer.close());
+        ircam::StatusLog log;
+        std::string error;
+        CHECK_FALSE(ircam::openRecordingFile(reader, file.str(), &log, &error).has_value());
+        REQUIRE(log.lines.size() == 10);
+        CHECK(log.lines[7] == Line{"Error: The Video File Frame Or Metadata Is Invalid Or Corrupt.", StatusType::Error});
+        CHECK(log.lines[8] == kNotRawAvi);
+        CHECK(log.lines[9] == kCouldNotOpen);
+        CHECK(error == "Error: The Video File Frame Or Metadata Is Invalid Or Corrupt.");
+    }
 }
 
 #ifdef IRCAM_TEST_DATA_DIR

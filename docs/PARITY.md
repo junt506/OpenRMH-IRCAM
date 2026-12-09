@@ -24,7 +24,7 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | CAM-06 | Pool 5: P3 vendor bulk protocol (WinUSB on Windows, libusb on Linux) | `p3_winusb_camera.*` | — | — | |
 | CAM-07 | Pool 6: deci-Kelvin, THOR001 forced frame size | `uvc_camera.cpp` `forceExpectedFrameBufferSize` | — | — | |
 | CAM-08 | Connect / disconnect / disconnection detection | `RMH_IRThermalCamera_ConnectToThermalCamera` | — | — | |
-| CAM-09 | FPS readout; status/info message panel | `MainGUI.h`, `RMH_Winforms_RichTextBox_WriteLine` | — | — | |
+| CAM-09 | FPS readout; status/info message panel | `MainGUI.h`, `RMH_Winforms_RichTextBox_WriteLine` | core (`ircam/status.h`: `ILogSink`, the four `_StatusMessageType_` types; Snapshot/Recording Analysis open messages) | — | `test_snapshot.cpp`, `test_raw_recording.cpp` (exact message text, type and order on success and on each refusal); panel in Phase 4 |
 | CAM-10 | Temperature range switch (where the pool supports it) | `RMH_IRThermalCamera_ChangeThermalCameraTemperatureRange` | — | — | |
 | CAM-11 | Calibrate (NUC) button + hotkey Q | `RMH_IRThermalCamera_CalibrateThermalCamera` | — | — | |
 | CAM-12 | Auto-calibration on a timer | `AutoShutterCalTimerCallbackHandler` | — | — | |

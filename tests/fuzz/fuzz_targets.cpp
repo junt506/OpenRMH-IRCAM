@@ -4,6 +4,7 @@
 #include "fuzz_targets.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -133,8 +134,11 @@ int recording(const std::uint8_t* data, std::size_t size) {
         std::vector<std::uint8_t> frame(std::size_t(info.FrameWidth) * info.FrameHeight * 3);
         for (unsigned long i = 0; i < std::min<unsigned long>(info.NumberOfFrames, 3); i++) (void)reader.readFrame(i, frame);
         (void)reader.readFrame(info.NumberOfFrames, frame);  // out of range
-        g_accepted = ircam::openRecordingAnalysis(reader, info).has_value();
     }
+    // Every file reaches the open flow, so each refusal message path runs too.
+    ircam::StatusLog log;
+    g_accepted = ircam::openRecordingAnalysis(reader, info, nullptr, 1, &log).has_value();
+    if (g_accepted != (!log.lines.empty() && log.lines.back().type == ircam::StatusType::Success)) std::abort();
     return 0;
 }
 

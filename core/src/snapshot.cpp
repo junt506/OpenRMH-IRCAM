@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <limits>
 
 #include <RMH_FrameBufferLimits.h>
@@ -100,6 +103,59 @@ RAWFileIDFormat readRawMetadata(std::span<const std::uint8_t> frame, std::uint32
     return RMH_AnalysisMode_ReadRAWMetaData(width, 1, row.data());
 }
 
+bool hasRawIdString(const RAWFileIDFormat& metadata) {
+    // The legacy loop: every character of the ID string must match.
+    for (unsigned int i = 0; i < _RAWRecordingFileMetaDataIndex_IDStringStop; i++)
+        if (metadata.RAWIDCharData[i] != static_cast<unsigned char>(_RAWFileIDData_FileIDString[i])) return false;
+    return true;
+}
+
+std::optional<SnapshotAnalysis> openSnapshotFile(const std::string& path, ILogSink* log, std::string* error,
+                                                 unsigned char rangeFlag) {
+    // RMH_IRThermalCamera_ConnectToThermalCameraOrAnalysisMode(), Snapshot Analysis branch: its checks in its order,
+    // with its status messages.
+    bool failed = false;
+    auto say = [&](const std::string& text, StatusType type) {
+        if (log) log->writeLine(text, type);
+        if (type == StatusType::Error && !failed) {
+            setError(error, text);
+            failed = true;
+        }
+    };
+    auto fail = [&](const std::string& text) -> std::optional<SnapshotAnalysis> {
+        if (!text.empty()) say(text, StatusType::Error);
+        say("Selected SnapShot File Could Not Be Opened, Please Check The Selected File Or Choose Another File.",
+            StatusType::Error);
+        return std::nullopt;
+    };
+    const std::string notRaw = "The Selected File Is Not A RAW.png File. Please Select A Correct RAW.png File!";
+
+    // RMH_AnalysisMode_ReadAndLoadPNGImage: one message for every way loading can fail.
+    std::optional<RgbImage> image;
+    if (hasLegacySnapshotExtension(path)) {
+        std::ifstream in(std::filesystem::path(std::u8string(path.begin(), path.end())), std::ios::binary);
+        if (in) {
+            const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            image = decodeRgbPng(bytes);
+        }
+    }
+    if (!image) return fail("Could Not Read The Selected SnapShot File, Please Check If The Correct File Was Selected!");
+    say("File Extension Is: .png.", StatusType::Normal);
+    say("File Frame Width: " + std::to_string(image->width) + " Pixels", StatusType::Normal);
+    say("File Frame Height: " + std::to_string(image->height) + " Pixels", StatusType::Normal);
+
+    RAWFileIDFormat metadata = readRawMetadata(image->rgb, image->width, image->height);
+    if (!hasRawIdString(metadata)) return fail(notRaw);
+    if (!RMH_AnalysisMode_IsRAWMetaDataValid(&metadata, image->width, image->height)) {
+        say("Error: The Snapshot File Metadata Is Invalid Or Corrupt.", StatusType::Error);
+        return fail(notRaw);  // the legacy app resets the ID match flag, so the "not a RAW file" branch follows
+    }
+    auto analysis = openSnapshotAnalysis(*image, nullptr, rangeFlag);
+    if (!analysis) return fail(notRaw);  // not reached: the same checks passed above
+    say("SnapShot Analysis Is Now Ready - Open The Live View Stream To Analyse Your Snapshot.", StatusType::Success);
+    return analysis;
+}
+
 std::optional<SnapshotAnalysis> openSnapshotAnalysis(const RgbImage& image, std::string* error, unsigned char rangeFlag) {
     if (image.width == 0 || image.height == 0 || image.rgb.size() != std::size_t(image.width) * image.height * 3) {
         setError(error, "empty or inconsistent image");
@@ -132,15 +188,7 @@ std::optional<SnapshotAnalysis> openRawAnalysis(std::vector<std::uint8_t> frame,
 
     s.metadata = readRawMetadata(s.frame, cam.FrameWidth, cam.FrameHeight);
 
-    bool idMatch = false;
-    for (unsigned int i = 0; i < _RAWRecordingFileMetaDataIndex_IDStringStop; i++) {
-        if (s.metadata.RAWIDCharData[i] == static_cast<unsigned char>(_RAWFileIDData_FileIDString[i])) {
-            idMatch = true;
-        } else {
-            idMatch = false;
-            break;
-        }
-    }
+    const bool idMatch = hasRawIdString(s.metadata);
     const bool snapshot = source == RawAnalysisSource::Snapshot;
     if (!idMatch) {
         setError(error, snapshot ? "identification string is not IRCAM.RAM (not a RAW snapshot)"
