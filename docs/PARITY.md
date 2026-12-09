@@ -46,11 +46,11 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | LV-06 | Mouse-cursor temperature with X/Y (8) | same | — | — | |
 | LV-07 | Dual-palette box (9), movable, resizable | same | — | — | |
 | LV-08 | Split view with zoom window and draggable border | `RMH_LiveView_ZoomWindow.h` | — | — | |
-| LV-09 | ULTRA resolution (U): bilinear upscale on secondary thread | `SecondaryProcessingThread_DoWork` | — | — | |
+| LV-09 | ULTRA resolution (U): bilinear upscale on secondary thread | `SecondaryProcessingThread_DoWork` | core (bilinear routine) | — | `test_image_processing.cpp`; thread in Phase 7 |
 | LV-10 | Enhanced resolution (X): live texture `GL_NEAREST` → `GL_LINEAR` | `RMH_OpenGL_EnableTextureLinearInterpolation` | — | — | |
-| LV-11 | Sharpening (Y): Gaussian unsharp, strength and deviation | `RMH_ImageProcessing_Library.cpp` | — | — | |
+| LV-11 | Sharpening (Y): Gaussian unsharp, strength and deviation | `RMH_ImageProcessing_Library.cpp` | core | — | `test_image_processing.cpp` (kernel, invariants, golden) |
 | LV-12 | Focus assist | same | — | — | |
-| LV-13 | Median, Gaussian 3×3, Laplacian filters | same | — | — | |
+| LV-13 | Median, Gaussian 3×3, Laplacian filters | same | core | — | `test_image_processing.cpp` (median fixed, D16) |
 | LV-14 | Fixed aspect ratio (A) | `LiveViewTools.h` | — | — | |
 | LV-15 | Rotate CW (R) / CCW, rotation by mouse wheel | `RMH_OpenGL_RotateLiveViewCW` | — | — | |
 | LV-16 | Palette inversion | `LiveViewTools.h` | — | — | |
