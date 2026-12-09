@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 
 #include <RMH_FrameBufferLimits.h>
 #include <RMH_SupportedIRCameras_Resources.h>
@@ -173,9 +174,13 @@ std::optional<SnapshotAnalysis> openRawAnalysis(std::vector<std::uint8_t> frame,
 
     // Thermal buffer: every pixel group the decoder writes, plus room for every metadata index the readers touch
     // (the legacy global buffer is MaximumFrameDataArraySize long and zero past the frame).
-    std::size_t thermalSize = ceil4(pixels);
+    // The readers add their offsets (at most +140) to the index in unsigned int arithmetic, as here. D24: a pool 1/3
+    // frame width the legacy table does not list leaves MetaData2Index at 0 - 1 = UINT_MAX, every read on it has an
+    // offset of at least +1, so the reads wrap to the start of the buffer (the legacy app reads the same values).
+    std::size_t thermalSize = std::max<std::size_t>(ceil4(pixels), 160);
     for (unsigned int idx : {cam.MetaData1Index, cam.MetaData2Index, cam.MetaData3Index})
-        thermalSize = std::max<std::size_t>(thermalSize, std::size_t(idx) + 160);
+        if (idx <= std::numeric_limits<unsigned int>::max() - 160u)
+            thermalSize = std::max<std::size_t>(thermalSize, std::size_t(idx) + 160);
     s.thermal.assign(thermalSize, 0);
 
     s.averageRaw = RMH_IRThermalCamera_ConvertYUY2To14BitThermalDataArray(&cam, s.frame.data(), s.thermal.data(), nullptr);

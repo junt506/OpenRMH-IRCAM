@@ -8,6 +8,8 @@
 #include "doctest.h"
 #include "ircam/snapshot.h"
 
+#include <RMH_MathConversions_Core.h>
+
 namespace {
 ircam::RgbImage randomImage(std::uint32_t w, std::uint32_t h, unsigned seed) {
     ircam::RgbImage img{w, h, std::vector<std::uint8_t>(std::size_t(w) * h * 3)};
@@ -88,4 +90,28 @@ TEST_CASE("openSnapshotAnalysis rejects a PNG without the IRCAM.RA row") {
     std::string error;
     CHECK_FALSE(ircam::openSnapshotAnalysis(randomImage(256, 386, 7), &error).has_value());
     CHECK(error.find("IRCAM.RAM") != std::string::npos);
+}
+
+TEST_CASE("PIN D24: pool 1 with a width the legacy table does not list reads its calibration from the buffer start") {
+    // MetaData2Index is never set for this width, so InitIRCameraConstants leaves it at 0 - 1 = UINT_MAX; the legacy
+    // readers add their offsets in unsigned int arithmetic and read thermal[1], thermal[2], ... (fuzzer finding:
+    // the port used to size the thermal buffer from UINT_MAX + 160 and allocate 8 GiB).
+    auto cam = std::make_unique<ThermalCameraDevice::IRCameraDeviceFormat>();
+    cam->FrameWidth = 16;
+    cam->FrameHeight = 13;
+    cam->FrameMetadataSize = 2;
+    cam->ThermalCameraSupportPool = 1;
+    cam->EmissivitySetting = 0.95f;
+    cam->DistanceSetting = 1.0f;
+    std::vector<std::uint8_t> frame = randomImage(16, 13, 24).rgb;
+    std::string error;
+    auto s = ircam::openSnapshotAnalysis(ircam::makeRawSnapshot(*cam, frame), &error);
+    REQUIRE_MESSAGE(s.has_value(), error);
+    const auto& c = *s->camera;
+    REQUIRE(c.MetaData2Index == 0xFFFFFFFFu);
+    CHECK(s->thermal.size() >= 160);
+    CHECK(c.temp_shutter_Raw == s->thermal[1]);
+    CHECK(c.temp_core_Raw == s->thermal[2]);
+    CHECK(c.CalValue1 == RMH_Conversion_uint16x2ToSinglePrecisionFloat(s->thermal[4], s->thermal[5]));
+    CHECK((s->thermal[1] | s->thermal[2] | s->thermal[4]) != 0);  // the pin is not vacuous
 }

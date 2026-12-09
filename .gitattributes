@@ -18,3 +18,4 @@
 
 # Test fixtures whose line ends are the point of the test (port): keep bytes as committed.
 tests/**/*_crlf.*  -text
+*.fuzz  binary

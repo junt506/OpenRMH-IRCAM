@@ -13,7 +13,9 @@ target_link_libraries(ircam_fuzz_replay PRIVATE ircam_fuzz_targets)
 ircam_set_warnings(ircam_fuzz_replay)
 
 foreach(_target snapshot snapshot_frame recording session)
-    add_test(NAME fuzz.replay.${_target} COMMAND ircam_fuzz_replay ${_target} --iterations 150)
+    # Inputs the fuzzers have found (regressions/<target>/*.fuzz) run before the mutated seeds.
+    file(GLOB _regressions CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/regressions/${_target}/*.fuzz")
+    add_test(NAME fuzz.replay.${_target} COMMAND ircam_fuzz_replay ${_target} --iterations 150 ${_regressions})
 endforeach()
 
 if(IRCAM_FUZZ)
