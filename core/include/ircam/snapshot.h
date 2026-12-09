@@ -38,6 +38,11 @@ std::string rawSnapshotFileName(const std::tm& localTime, int milliseconds);
 // The legacy loader only accepts the extension "png" exactly (lower case).
 bool hasLegacySnapshotExtension(const std::string& path);
 
+// RMH_AnalysisMode_ReadRAWMetaData on row height - 1 of a width x height x 3 frame. D25: for a row shorter than
+// the metadata, the legacy reader reads up to 3 bytes past the row; the legacy buffer is zero there, so it reads
+// from a zero-padded copy of the row.
+RAWFileIDFormat readRawMetadata(std::span<const std::uint8_t> frame, std::uint32_t width, std::uint32_t height);
+
 // Everything Snapshot Analysis mode holds after opening a RAW snapshot.
 struct SnapshotAnalysis {
     std::unique_ptr<ThermalCameraDevice::IRCameraDeviceFormat> camera;  // large (holds the 16384-entry LUT)

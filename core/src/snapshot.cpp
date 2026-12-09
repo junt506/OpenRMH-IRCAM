@@ -92,6 +92,14 @@ bool hasLegacySnapshotExtension(const std::string& path) {
     return dot != std::string::npos && path.substr(dot + 1) == "png";
 }
 
+RAWFileIDFormat readRawMetadata(std::span<const std::uint8_t> frame, std::uint32_t width, std::uint32_t height) {
+    const std::size_t line = std::size_t(width) * 3;
+    std::vector<std::uint8_t> row(line + 4, 0);  // the reader reads at most 3 bytes past the row
+    if (height > 0 && frame.size() >= line * height)
+        std::copy_n(frame.begin() + std::ptrdiff_t(line * (height - 1)), line, row.begin());
+    return RMH_AnalysisMode_ReadRAWMetaData(width, 1, row.data());
+}
+
 std::optional<SnapshotAnalysis> openSnapshotAnalysis(const RgbImage& image, std::string* error, unsigned char rangeFlag) {
     if (image.width == 0 || image.height == 0 || image.rgb.size() != std::size_t(image.width) * image.height * 3) {
         setError(error, "empty or inconsistent image");
@@ -122,7 +130,7 @@ std::optional<SnapshotAnalysis> openRawAnalysis(std::vector<std::uint8_t> frame,
     cam.FrameHeight = height;
     cam.FrameRate = frameRate;
 
-    s.metadata = RMH_AnalysisMode_ReadRAWMetaData(cam.FrameWidth, cam.FrameHeight, s.frame.data());
+    s.metadata = readRawMetadata(s.frame, cam.FrameWidth, cam.FrameHeight);
 
     bool idMatch = false;
     for (unsigned int i = 0; i < _RAWRecordingFileMetaDataIndex_IDStringStop; i++) {

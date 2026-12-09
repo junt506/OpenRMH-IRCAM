@@ -115,3 +115,33 @@ TEST_CASE("PIN D24: pool 1 with a width the legacy table does not list reads its
     CHECK(c.CalValue1 == RMH_Conversion_uint16x2ToSinglePrecisionFloat(s->thermal[4], s->thermal[5]));
     CHECK((s->thermal[1] | s->thermal[2] | s->thermal[4]) != 0);  // the pin is not vacuous
 }
+
+TEST_CASE("PIN D25: a metadata row shorter than the metadata reads zeros past the row") {
+    // Width 6: the row is 18 bytes, the temperature correction float starts at byte 16. The legacy reader reads bytes
+    // 18 and 19 past the row (zero in the legacy buffer); fields starting past the row keep their defaults.
+    std::vector<std::uint8_t> frame(6 * 16 * 3, 0x55);
+    std::uint8_t* row = frame.data() + 15 * 18;
+    std::memcpy(row, "IRCAM.RA", 8);
+    row[8] = 0;
+    row[9] = 4;           // pool
+    row[16] = 0x3F;       // temperature correction MSB
+    row[17] = 0x80;
+    const RAWFileIDFormat md = ircam::readRawMetadata(frame, 6, 16);
+    CHECK(std::memcmp(md.RAWIDCharData, "IRCAM.RA", 8) == 0);
+    CHECK(md.CameraPoolID == 4);
+    CHECK(md.RecordingTempCorrectionSetting == RMH_Conversion_UnsignedCharToSinglePrecisionFloat2(0x3F, 0x80, 0, 0));
+    CHECK(md.RecordingAmbientTempSetting == 0.0f);
+    CHECK(md.RecordingDistanceSetting == 0u);
+    // A full-width row reads exactly what the legacy reader reads from the frame itself.
+    auto wide = randomImage(256, 4, 3).rgb;
+    std::memcpy(wide.data() + 3 * 768, "IRCAM.RA", 8);
+    const RAWFileIDFormat a = ircam::readRawMetadata(wide, 256, 4);
+    const RAWFileIDFormat b = RMH_AnalysisMode_ReadRAWMetaData(256, 4, wide.data());
+    CHECK(std::memcmp(a.RAWIDCharData, b.RAWIDCharData, sizeof a.RAWIDCharData) == 0);
+    CHECK(a.CameraPoolID == b.CameraPoolID);
+    CHECK(a.FileMetaDataSizeID == b.FileMetaDataSizeID);
+    CHECK(a.FileFrameWidthPixelOffsetID == b.FileFrameWidthPixelOffsetID);
+    CHECK(a.FileFrameHeightPixelOffsetID == b.FileFrameHeightPixelOffsetID);
+    CHECK(std::memcmp(&a.RecordingTempCorrectionSetting, &b.RecordingTempCorrectionSetting, 5 * sizeof(float)) == 0);
+    CHECK(a.RecordingDistanceSetting == b.RecordingDistanceSetting);
+}
