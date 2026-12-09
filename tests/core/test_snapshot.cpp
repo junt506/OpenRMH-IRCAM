@@ -3,6 +3,8 @@
 // AN-03: RAW snapshot PNG round trip and metadata row compatibility.
 
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <random>
 
 #include "doctest.h"
@@ -17,7 +19,103 @@ ircam::RgbImage randomImage(std::uint32_t w, std::uint32_t h, unsigned seed) {
     for (auto& b : img.rgb) b = static_cast<std::uint8_t>(rng());
     return img;
 }
+
+struct TempPath {
+    std::filesystem::path path;
+    explicit TempPath(const std::string& name)
+        : path(std::filesystem::temp_directory_path() / ("ircam_test_" + std::to_string(std::random_device{}()) + "_" + name)) {}
+    ~TempPath() {
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+    }
+    std::string str() const { return path.string(); }
+    void write(const std::vector<std::uint8_t>& bytes) const {
+        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    }
+};
+
+ircam::RgbImage p2Snapshot(unsigned char pool = 4) {
+    auto cam = std::make_unique<ThermalCameraDevice::IRCameraDeviceFormat>();
+    cam->FrameWidth = 256;
+    cam->FrameHeight = 386;
+    cam->FrameMetadataSize = 194;
+    cam->FrameHeightPixelOffset = 194;
+    cam->ThermalCameraSupportPool = pool;
+    cam->EmissivitySetting = 0.95f;
+    cam->DistanceSetting = 1.0f;
+    std::vector<std::uint8_t> frame(256 * 386 * 3, 0);
+    for (std::size_t i = 0; i < std::size_t(256) * 192; i++) {  // 25 degC everywhere
+        frame[(194 * 256 + i) * 2 + 0] = static_cast<std::uint8_t>(19077 & 0xFF);
+        frame[(194 * 256 + i) * 2 + 1] = static_cast<std::uint8_t>(19077 >> 8);
+    }
+    return ircam::makeRawSnapshot(*cam, frame);
+}
+
+using ircam::StatusType;
+using Line = ircam::StatusLog::Line;
+const Line kSnapCouldNotOpen{
+    "Selected SnapShot File Could Not Be Opened, Please Check The Selected File Or Choose Another File.", StatusType::Error};
+const Line kNotRawPng{"The Selected File Is Not A RAW.png File. Please Select A Correct RAW.png File!", StatusType::Error};
+const Line kCouldNotRead{"Could Not Read The Selected SnapShot File, Please Check If The Correct File Was Selected!",
+                         StatusType::Error};
+const std::vector<Line> kSnapHeader{{"File Extension Is: .png.", StatusType::Normal},
+                                    {"File Frame Width: 256 Pixels", StatusType::Normal},
+                                    {"File Frame Height: 386 Pixels", StatusType::Normal}};
 }  // namespace
+
+TEST_CASE("Snapshot Analysis open: the legacy status messages on success") {
+    TempPath file("SnapShotRAW_status.png");
+    file.write(ircam::encodeRgbPng(p2Snapshot()));
+    ircam::StatusLog log;
+    std::string error;
+    REQUIRE(ircam::openSnapshotFile(file.str(), &log, &error).has_value());
+    CHECK(error.empty());
+    auto expected = kSnapHeader;
+    expected.push_back({"SnapShot Analysis Is Now Ready - Open The Live View Stream To Analyse Your Snapshot.", StatusType::Success});
+    CHECK(log.lines == expected);
+}
+
+TEST_CASE("Snapshot Analysis open: the legacy status messages on each refusal") {
+    ircam::StatusLog log;
+    std::string error;
+    SUBCASE("missing file") {
+        CHECK_FALSE(ircam::openSnapshotFile("/nonexistent/SnapShotRAW_x.png", &log, &error).has_value());
+        CHECK(log.lines == std::vector<Line>{kCouldNotRead, kSnapCouldNotOpen});
+        CHECK(error == kCouldNotRead.text);
+    }
+    SUBCASE("wrong extension") {
+        TempPath file("SnapShotRAW_status.PNG");
+        file.write(ircam::encodeRgbPng(p2Snapshot()));
+        CHECK_FALSE(ircam::openSnapshotFile(file.str(), &log, &error).has_value());
+        CHECK(log.lines == std::vector<Line>{kCouldNotRead, kSnapCouldNotOpen});
+    }
+    SUBCASE("not a PNG") {
+        TempPath file("SnapShotRAW_status.png");
+        file.write({'n', 'o', 't', ' ', 'p', 'n', 'g'});
+        CHECK_FALSE(ircam::openSnapshotFile(file.str(), &log, &error).has_value());
+        CHECK(log.lines == std::vector<Line>{kCouldNotRead, kSnapCouldNotOpen});
+    }
+    SUBCASE("a PNG without the ID row") {
+        TempPath file("SnapShotRAW_status.png");
+        file.write(ircam::encodeRgbPng(randomImage(256, 386, 7)));
+        CHECK_FALSE(ircam::openSnapshotFile(file.str(), &log, &error).has_value());
+        auto expected = kSnapHeader;
+        expected.push_back(kNotRawPng);
+        expected.push_back(kSnapCouldNotOpen);
+        CHECK(log.lines == expected);
+        CHECK(error == kNotRawPng.text);
+    }
+    SUBCASE("ID row present, metadata invalid") {
+        TempPath file("SnapShotRAW_status.png");
+        file.write(ircam::encodeRgbPng(p2Snapshot(0)));
+        CHECK_FALSE(ircam::openSnapshotFile(file.str(), &log, &error).has_value());
+        auto expected = kSnapHeader;
+        expected.push_back({"Error: The Snapshot File Metadata Is Invalid Or Corrupt.", StatusType::Error});
+        expected.push_back(kNotRawPng);
+        expected.push_back(kSnapCouldNotOpen);
+        CHECK(log.lines == expected);
+    }
+}
 
 TEST_CASE("RGB PNG round trip is byte-identical") {
     for (auto [w, h] : {std::pair{256u, 386u}, std::pair{256u, 384u}, std::pair{4u, 1u}, std::pair{640u, 516u}}) {

@@ -4,16 +4,16 @@
 Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file after every commit.
 
 ## Current
-- **Phase:** 1 — Core library extraction
-- **Step:** 1.7 Phase 1 verification and close-out (then Phase 2: camera backends + replay) — 1.6 in PR #7
-- **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Does not block Phase 1.
+- **Phase:** 2 — Camera backends + replay
+- **Step:** 2.1 `ICameraBackend` + Synthetic/Replay backends (Phase 1 closes with PR for 1.7)
+- **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Blocks HC-1 only; Phase 2 code continues meanwhile.
 
 ## Phase status
 
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 pending) | see below |
-| 1 Core extraction | in progress | 1.1–1.6 done (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing) |
+| 1 Core extraction | ✔ done | 1.1–1.7 (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing, status messages); exit check in 1.7 |
 | 2 Camera backends + replay | — | HC-1 |
 | 3 Renderer | — | |
 | 4 Qt parity | — | HC-2 |
@@ -102,13 +102,38 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - Not done here: the processed MJPG recording (AN-04) — encoder choice in Phase 4.
 
 ### 1.6 Reference decoder pools 5/6, fuzz targets (2026-12-08, branch `port/1-decoder-pools56`)
-- PR #6 merged (CI logs checked: the Windows job read and wrote through the app's own OpenCV DLLs, incl. the
+- PR #7 merged after the CI fixes and D24/D25 listed under 1.7. PR #6 merged (CI logs checked: the Windows job read and wrote through the app's own OpenCV DLLs, incl. the
   1.1 GB OpenDML file; Fedora's cv2 ran in ctest).
 - D15 fixed: `tests/tools/ircam_raw.py` decodes pool 5 (3-byte snapshot, de-interleave) and pool 6 (deci-kelvin);
   the C++ core and the Python decoder agree on both (`test_core_vs_reference.py`, mutation-checked).
 - `tests/fuzz`: targets `snapshot`, `snapshot_frame`, `recording`, `session`; replay driver in ctest (every build,
   ASan/UBSan in CI); libFuzzer binaries with the new `linux-clang-fuzz` preset, CI job `fuzz` (60 s per target).
   This is also the first clang build of the core and tests (`-Wshadow=local` is now GCC-only).
+
+### 1.7 Status messages, Phase 1 close-out (2026-12-08, branch `port/1-status-log`)
+- PR #7 CI fixes: clang flagged libstdc++'s `<ciso646>` `#warning` through doctest (silenced for the doctest
+  target only), MSVC C4244 in the fuzz targets, and clang's UBSan found a test that indexed past a palette row.
+- First libFuzzer run found D24 (pool 1/3, unlisted width: `MetaData2Index` = `UINT_MAX`, legacy reads wrap to the
+  buffer start; the core asked for 8 GiB). Pinned, fixed in the buffer sizing; input kept in `tests/fuzz/regressions/`.
+  The next run found D25 (frames narrower than 13 px: the legacy metadata reader reads up to 3 bytes past the
+  row, harmless in the legacy buffer, an overflow in the port). Pinned; `readRawMetadata` reads a zero-padded row.
+- `ircam/status.h`: `ILogSink`, `StatusType` (the legacy Normal/Success/Warning/Error), `StatusLog` (collects lines).
+- `openSnapshotFile` / `openRecordingFile` replay the legacy open actions with the legacy status messages, word
+  for word and in order (`RMH_IRThermalCamera_ConnectToThermalCameraOrAnalysisMode`); the error string is the first
+  error line. The legacy "Not An .avi File" message is unreachable (a wrong extension gives all-zero info first);
+  kept for fidelity, and the test pins what the user actually sees.
+- Phase 1 exit check (handover §13 Phase 1):
+  - item 2, everything listed moved into `core/` without changing results: palettes (`test_palettes.cpp`, digests
+    from the header), camera table (`test_cameras.cpp`), decode/metadata/calibration/LUT/per-pixel temperature
+    (`test_camera_core.cpp`, `test_core_vs_reference.py`), AGC and filters (`test_image_processing.cpp`), ROI/line
+    statistics, histogram, alarms, triggers, data logging (`test_live_logic.cpp`), CSV and session formats
+    (`test_formats.cpp`), RAW PNG and RAW AVI (`test_snapshot.cpp`, `test_raw_recording.cpp`);
+  - item 3, plain C++ types and `ILogSink` (this step); the `RMH_IRThermalCamera_…` names are the legacy functions
+    themselves (ADR-007);
+  - item 4 tests: palettes bit-exact, decode and temperature equal `ircam_raw.py` for pools 1–6, RAW PNG round
+    trip byte-identical, session round trip;
+  - verify: ctest green on Linux (gcc debug, ASan, clang ASan/UBSan + fuzz), core on Windows CI (MSVC, no `/clr`),
+    legacy `windows-release-x64` green.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

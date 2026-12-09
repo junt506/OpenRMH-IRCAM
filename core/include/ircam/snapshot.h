@@ -17,6 +17,8 @@
 #include <RMH_AnalysisMode_Core.h>
 #include <RMH_ThermalCameraSupport_Core.h>
 
+#include "ircam/status.h"
+
 namespace ircam {
 
 struct RgbImage {
@@ -38,6 +40,9 @@ std::string rawSnapshotFileName(const std::tm& localTime, int milliseconds);
 // The legacy loader only accepts the extension "png" exactly (lower case).
 bool hasLegacySnapshotExtension(const std::string& path);
 
+// The legacy ID check: every character of "IRCAM.RA" (_RAWFileIDData_FileIDString up to IDStringStop) matches.
+bool hasRawIdString(const RAWFileIDFormat& metadata);
+
 // RMH_AnalysisMode_ReadRAWMetaData on row height - 1 of a width x height x 3 frame. D25: for a row shorter than
 // the metadata, the legacy reader reads up to 3 bytes past the row; the legacy buffer is zero there, so it reads
 // from a zero-padded copy of the row.
@@ -58,6 +63,12 @@ struct SnapshotAnalysis {
 // rangeFlag is IRCamera.CurrentIRTempRangeFlag carried over from the session (1 = low range, the default).
 std::optional<SnapshotAnalysis> openSnapshotAnalysis(const RgbImage& image, std::string* error = nullptr,
                                                      unsigned char rangeFlag = 1);
+
+// The whole "open a RAW snapshot" action of the legacy app: load the file (extension "png", 24-bit RGB, supported
+// size), then openSnapshotAnalysis, writing the legacy status messages (text and type) to `log` if given.
+// `error` gets the first error line.
+std::optional<SnapshotAnalysis> openSnapshotFile(const std::string& path, ILogSink* log = nullptr,
+                                                 std::string* error = nullptr, unsigned char rangeFlag = 1);
 
 // The analysis-mode setup shared by Snapshot and Recording Analysis, on a frame buffer (at least width*height*3
 // bytes) whose metadata row is row height - 1. Snapshots de-interleave pool 5; recordings never do.

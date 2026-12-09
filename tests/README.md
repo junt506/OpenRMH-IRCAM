@@ -1,7 +1,7 @@
 # Tests
 
-Everything here runs on any machine with Python 3.9+ and no extra packages. None of it is wired into CI yet; run it
-by hand.
+The Python checks below run on any machine with Python 3.9+ and no extra packages; CI runs them in the
+`python-tests` job of `.github/workflows/port.yml`. The C++ tests are described under "Port tests (C++)".
 
 ```
 python tests/static/check_source.py --base origin/main   # source consistency

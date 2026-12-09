@@ -17,13 +17,6 @@ void setError(std::string* error, const std::string& message) {
     if (error) *error = message;
 }
 
-bool idStringMatches(const RAWFileIDFormat& m) {
-    // The legacy loop: every character of the ID string must match.
-    for (unsigned int i = 0; i < _RAWRecordingFileMetaDataIndex_IDStringStop; i++)
-        if (m.RAWIDCharData[i] != static_cast<unsigned char>(_RAWFileIDData_FileIDString[i])) return false;
-    return true;
-}
-
 }  // namespace
 
 RecordingGeometry rawRecordingGeometry(std::uint32_t frameWidth, std::uint32_t frameHeight) {
@@ -141,45 +134,77 @@ unsigned RawRecordingReader::readFrame(std::uint64_t index, std::span<std::uint8
 // ------------------------------------------------------------------------------------------------ analysis setup
 
 std::optional<RecordingAnalysis> openRecordingAnalysis(RawRecordingReader& reader, const RAWVideoFileInfo& info,
-                                                       std::string* error, unsigned char rangeFlag) {
-    // The checks of RMH_IRThermalCamera_ConnectToThermalCameraOrAnalysisMode(), in its order.
-    if (!info.IsFileOpenFlag) {
-        setError(error, "Error: The Selected Video File Could Not Be Opened.");
+                                                       std::string* error, unsigned char rangeFlag, ILogSink* log) {
+    // RMH_IRThermalCamera_ConnectToThermalCameraOrAnalysisMode(), Recording Analysis branch: its checks in its order,
+    // with its status messages.
+    bool failed = false;
+    auto say = [&](const std::string& text, StatusType type) {
+        if (log) log->writeLine(text, type);
+        if (type == StatusType::Error && !failed) {
+            setError(error, text);
+            failed = true;
+        }
+    };
+    auto fail = [&](const std::string& text) -> std::optional<RecordingAnalysis> {
+        say(text, StatusType::Error);
+        say("Selected Video File Could Not Be Opened, Please Check The Selected File.", StatusType::Error);
         return std::nullopt;
-    }
-    if (!info.IsAVIFileFlag) {
-        setError(error, "Error: The Selected File Is Not An .avi File.");
-        return std::nullopt;
-    }
-    if (!(info.FrameWidth > 0 && info.FrameWidth <= _MaximumSupportedFrameDimension) ||
-        !RMH_FrameBuffer_IsFrameSizeSupported(info.FrameWidth, info.FrameHeight)) {
-        setError(error, "Error: The Video File Frame Size Is Not Supported.");
-        return std::nullopt;
-    }
-    if (!(info.NumberOfFrames > 0) || !(info.FrameRate > 0) || !(info.DurationTime > 0.0)) {
-        setError(error, "Error: The Video File Has No Frames, Frame Rate Or Duration.");
-        return std::nullopt;
-    }
+    };
+    const std::string notRaw = "The Selected File Is Not A RAW.avi File. Please Select A Correct RAW.avi File!";
+
+    if (!info.IsFileOpenFlag) return fail("Selected Video File Could Not Be Opened!");
+    say("Selected Video File Is Open.", StatusType::Normal);
+    if (!info.IsAVIFileFlag) return fail("Selected File Is Not An .avi File!");
+    say("File Extension Is: .avi.", StatusType::Normal);
+    if (!(info.FrameWidth > 0 && info.FrameWidth <= _MaximumSupportedFrameDimension))
+        return fail("Selected File Error: File Has '0' Pixel Width!");
+    say("File Frame Width: " + std::to_string(info.FrameWidth) + " Pixels", StatusType::Normal);
+    if (!RMH_FrameBuffer_IsFrameSizeSupported(info.FrameWidth, info.FrameHeight))
+        return fail("Selected File Error: File Has '0' Pixel Height!");
+    say("File Frame Height: " + std::to_string(info.FrameHeight) + " Pixels", StatusType::Normal);
+    if (!(info.NumberOfFrames > 0)) return fail("Selected File Error: File Has '0' Total Frames!");
+    say("File Number Of Frames: " + std::to_string(static_cast<unsigned int>(info.NumberOfFrames)) + " Frames", StatusType::Normal);
+    if (!(info.FrameRate > 0)) return fail("Selected File Error: Frame Rate Is '0' FPS!");
+    say("File Frame Rate: " + std::to_string(static_cast<unsigned int>(info.FrameRate)) + " FPS", StatusType::Normal);
+    if (!(info.DurationTime > 0.0)) return fail("Selected File Error: Duration Is 0 Sec!");
+    say("File Duration: " + formatCppFixed(static_cast<float>(info.DurationTime), 5) + " Sec", StatusType::Normal);
 
     // The legacy app reads frame 1 (the second frame) to set up; D23: frame 0 when it is the only one.
     const std::uint64_t setupFrame = info.NumberOfFrames >= 2 ? 1 : 0;
     std::vector<std::uint8_t> frame(std::size_t(info.FrameWidth) * info.FrameHeight * 3, 0);
     if (reader.readFrame(setupFrame, frame) != _ReadAVIFile_StatusCode_FrameReadOK) {
-        setError(error, "Error: The Video File Frame Or Metadata Is Invalid Or Corrupt.");
-        return std::nullopt;
+        say("Error: The Video File Frame Or Metadata Is Invalid Or Corrupt.", StatusType::Error);
+        return fail(notRaw);
     }
 
     // Metadata in the last stored row (the legacy reader's only choice); D22: else the row above it.
     std::uint32_t frameHeight = info.FrameHeight;
-    if (!idStringMatches(readRawMetadata(frame, info.FrameWidth, frameHeight)) && frameHeight >= 2 &&
-        idStringMatches(readRawMetadata(frame, info.FrameWidth, frameHeight - 1)))
-        frameHeight--;
+    RAWFileIDFormat metadata = readRawMetadata(frame, info.FrameWidth, frameHeight);
+    if (!hasRawIdString(metadata) && frameHeight >= 2) {
+        const RAWFileIDFormat above = readRawMetadata(frame, info.FrameWidth, frameHeight - 1);
+        if (hasRawIdString(above)) {
+            metadata = above;
+            frameHeight--;
+        }
+    }
+    if (!hasRawIdString(metadata)) return fail(notRaw);
+    if (!RMH_AnalysisMode_IsRAWMetaDataValid(&metadata, info.FrameWidth, frameHeight)) {
+        say("Error: The Video File Frame Or Metadata Is Invalid Or Corrupt.", StatusType::Error);
+        return fail(notRaw);  // the legacy app resets the ID match flag, so the "not a RAW file" branch follows
+    }
 
     auto analysis = openRawAnalysis(std::move(frame), info.FrameWidth, frameHeight, info.FrameRate,
-                                    RawAnalysisSource::Recording, error, rangeFlag);
-    if (!analysis) return std::nullopt;
+                                    RawAnalysisSource::Recording, nullptr, rangeFlag);
+    if (!analysis) return fail(notRaw);  // not reached: the same checks passed above
+    say("Recording Analysis Is Now Ready.", StatusType::Success);
     RecordingAnalysis r{std::move(*analysis), info, setupFrame};
     return r;
+}
+
+std::optional<RecordingAnalysis> openRecordingFile(RawRecordingReader& reader, const std::string& path, ILogSink* log,
+                                                   std::string* error, unsigned char rangeFlag) {
+    const RAWVideoFileInfo info = reader.open(path);
+    return openRecordingAnalysis(reader, info, error, rangeFlag, log);
 }
 
 }  // namespace ircam

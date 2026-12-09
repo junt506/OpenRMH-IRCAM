@@ -22,6 +22,7 @@
 
 #include "ircam/avi.h"
 #include "ircam/snapshot.h"
+#include "ircam/status.h"
 #include "ircam/text_format.h"
 
 namespace ircam {
@@ -98,7 +99,13 @@ struct RecordingAnalysis {
     RAWVideoFileInfo info;
     std::uint64_t setupFrame = 0;
 };
+// Status messages: the legacy text and types, written to `log` if given; `error` gets the first error line.
 std::optional<RecordingAnalysis> openRecordingAnalysis(RawRecordingReader& reader, const RAWVideoFileInfo& info,
-                                                       std::string* error = nullptr, unsigned char rangeFlag = 1);
+                                                       std::string* error = nullptr, unsigned char rangeFlag = 1,
+                                                       ILogSink* log = nullptr);
+
+// The whole "open a RAW recording" action: RawRecordingReader::open, then openRecordingAnalysis.
+std::optional<RecordingAnalysis> openRecordingFile(RawRecordingReader& reader, const std::string& path, ILogSink* log = nullptr,
+                                                   std::string* error = nullptr, unsigned char rangeFlag = 1);
 
 }  // namespace ircam
