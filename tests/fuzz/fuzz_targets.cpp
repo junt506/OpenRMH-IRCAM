@@ -99,7 +99,8 @@ int snapshot(const std::uint8_t* data, std::size_t size) {
     g_accepted = false;
     auto image = ircam::decodeRgbPng({data, size});
     if (!image) return 0;
-    for (unsigned char range : {1, 2}) g_accepted = ircam::openSnapshotAnalysis(*image, nullptr, range).has_value();
+    for (int range : {1, 2})
+        g_accepted = ircam::openSnapshotAnalysis(*image, nullptr, static_cast<unsigned char>(range)).has_value();
     return 0;
 }
 
