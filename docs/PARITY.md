@@ -87,18 +87,18 @@ Nothing is removed; a feature may only be replaced by something that does strict
 |---|---|---|---|---|---|
 | PL-01 | 3D surface plot: polygons / points / lines, point/line size, Z scale, reset view, snapshot, mouse + touch | `RMH_OpenGL_SurfacePlot.h`, `SurfacePlotGUI.h` | — | — | |
 | PL-02 | 2D measurement plot: 10 data sets (max, min, avg, centre, TM1–10, line 1–5 max/min/avg, ROI 1–10 max/min/avg, cursor, camera drift), line width/colour, ticks, grid, border, cursor label, clear | `RMH_OpenGL_2DPlot.h`, `RMH_2DPlotDataSetSources_Resources.h` | — | — | |
-| AN-01 | Emissivity table; double-click applies the value | `RMH_EmissivityTable_Resources.h`, `EmissivityTableGUI.*` | — | — | |
+| AN-01 | Emissivity table; double-click applies the value | `RMH_EmissivityTable_Resources.h`, `EmissivityTableGUI.*` | core (table) | — | `test_formats.cpp` (77 entries, dialog values); dialog in Phase 4 |
 | AN-02 | Snapshot PNG of the panel (optional whole panel) | `SnapshotButton_Click` | — | — | |
 | AN-03 | RAW snapshot PNG (`SnapShotRAW_*.png`, `IRCAM.RA` metadata row) — **byte-compatible both ways** | `RMH_AnalysisMode_Routines.cpp` | core | — | `test_snapshot.cpp`; a Windows-made file is still needed (HC-1 fixture) |
 | AN-04 | Processed recording (MJPG AVI) + recording frame rate | `RMH_AnalysisMode_Routines.cpp:246` | — | — | |
 | AN-05 | RAW recording (`RAWRecording_*` AVI, FOURCC `RGBA`, +1 metadata row) — byte-compatible; native RIFF reader/writer (D9) | `RMH_AnalysisMode_Routines.cpp:215` | — | — | |
 | AN-06 | Recording Analysis with playback controls | `VideoPlayBackTools.h` | — | — | |
 | AN-07 | Snapshot Analysis | `RMH_AnalysisMode_Routines.cpp` | — | — | |
-| AN-08 | Full-frame temperature CSV with delimiter choice; MATLAB examples still read it | `RMH_FullFrameTempData_Resources.h`, `examples/matlab/` | — | — | |
-| AN-09 | Data logging: interval, duration, delimiter, start/stop, hotkeys M/N | `RMH_DataLoggingFeature_Resources.h` | — | — | |
+| AN-08 | Full-frame temperature CSV with delimiter choice; MATLAB examples still read it | `RMH_FullFrameTempData_Resources.h`, `examples/matlab/` | core (format) | — | `test_formats.cpp` (matrix text, F5, D18); MATLAB `readtable` format unchanged |
+| AN-09 | Data logging: interval, duration, delimiter, start/stop, hotkeys M/N | `RMH_DataLoggingFeature_Resources.h` | core (format) | — | `test_formats.cpp` (header/row text, file name); timer in the next step |
 | AN-10 | Temperature alarms ×5: source, Above/Below/Window, thresholds, trigger events, interval, per-alarm "Trigger Event Reset", trigger sound (Win `SystemSounds::Hand`; Linux `QSoundEffect`/libcanberra), status. *(found)* The UI lives in `ThermalCameraGUI.h`; `TempAlarmsGUI.cpp` is a dead one-line file | `RMH_TemperatureAlarms_Resources.h`, `ThermalCameraGUI.h` | — | — | |
 | AN-11 | General/periodic triggers ×5: none, start/stop logging, start/stop recording, snapshot, frame CSV; disable after first trigger | `RMH_GeneralTriggerEvent_Resources.h` | — | — | |
-| AN-12 | Save/restore session: 81-line CSV (`_SavedSessionCSVFileLineLength`), camera index, colours, settings. Loads Windows-saved sessions. Linux path `$XDG_CONFIG_HOME/OpenRMH-IRCAM/` + "Import Windows session" | `RMH_Application_SaveSession.cpp` | — | — | |
+| AN-12 | Save/restore session: 81-line CSV (`_SavedSessionCSVFileLineLength`), camera index, colours, settings. Loads Windows-saved sessions. Linux path `$XDG_CONFIG_HOME/OpenRMH-IRCAM/` + "Import Windows session" | `RMH_Application_SaveSession.cpp` | core (format) | — | `test_formats.cpp` (Windows CRLF fixture, round trip, length/format errors) |
 | AN-13 | Screen-capture button (Win: Snipping Tool by package family name; Linux: xdg-desktop-portal Screenshot) | `_MicrosoftStore_SnippingTool` | — | — | |
 | AN-14 | User Guide button (PDF), Welcome screen, Splash screen, About information | `UserGuideViewerGUI.h`, `WelcomeScreen.h`, `SplashScreen.h`, `RMH_Application_Information.h` | — | — | |
 

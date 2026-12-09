@@ -14,3 +14,6 @@
 *.png   binary
 *.jpg   binary
 *.pdf   binary
+
+# Test fixtures whose line ends are the point of the test (port): keep bytes as committed.
+tests/**/*_crlf.*  -text
