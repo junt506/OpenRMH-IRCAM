@@ -27,7 +27,7 @@ jobs:
         preset: [linux-gcc-debug, linux-asan]
     steps:
       - name: Install build dependencies
-        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan
+        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan python3-opencv python3-numpy
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
@@ -53,6 +53,67 @@ jobs:
         run: cmake --build --preset windows-msvc-release
       - name: Test
         run: ctest --preset windows-msvc-release
+
+  opencv490-avi:
+    # RAW recordings against the legacy app's OpenCV version (4.9.0, FFmpeg back end), both directions, including
+    # a >1 GiB file that FFmpeg writes as OpenDML (docs/DEFECTS.md D9).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install tools
+        run: python -m pip install --disable-pip-version-check cmake ninja "opencv-python-headless==4.9.0.80" "numpy<2"
+      - name: Build ircam_avi_tool
+        run: |
+          cmake --preset linux-gcc-release
+          cmake --build --preset linux-gcc-release --target ircam_avi_tool
+      - name: Cross-check with OpenCV 4.9.0
+        run: python tests/tools/opencv_avi_crosscheck.py --tool build/linux-gcc-release/tests/core/ircam_avi_tool --workdir "$RUNNER_TEMP/avi" --big
+
+  legacy-opencv-avi:
+    # The same cross-check against the very OpenCV DLLs the Windows app ships (scripts/fetch-deps.ps1), driven by
+    # tests/tools/legacy_opencv_avi.cpp, which makes the legacy app's VideoWriter/VideoCapture calls.
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache third-party dependencies
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            src/packages
+          key: deps-${{ runner.os }}-${{ hashFiles('scripts/fetch-deps.ps1') }}
+      - name: Fetch dependencies
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./scripts/fetch-deps.ps1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build ircam_avi_tool
+        run: |
+          cmake --preset windows-msvc-release
+          cmake --build --preset windows-msvc-release --target ircam_avi_tool
+      - name: Build legacy_opencv_avi against the legacy OpenCV 4.9.0
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/legacy | Out-Null
+          cl /nologo /std:c++17 /EHsc /O2 /MD /W3 tests/tools/legacy_opencv_avi.cpp /Fe:build/legacy/legacy_opencv_avi.exe /Fo:build/legacy/ `
+             /I deps/opencv/build/include /link /LIBPATH:deps/opencv/build/x64/vc16/lib opencv_world490.lib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The two DLLs the legacy app's .vcxproj copies next to its exe
+          Copy-Item deps/opencv/build/x64/vc16/bin/opencv_world490.dll, deps/opencv/build/bin/opencv_videoio_ffmpeg490_64.dll build/legacy/
+      - name: Cross-check with the legacy OpenCV DLLs
+        shell: pwsh
+        run: python tests/tools/opencv_avi_crosscheck.py --tool build/windows-msvc-release/tests/core/ircam_avi_tool.exe --legacy-exe build/legacy/legacy_opencv_avi.exe --workdir "$env:RUNNER_TEMP/avi" --big
 
   python-tests:
     runs-on: ubuntu-latest
