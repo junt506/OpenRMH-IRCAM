@@ -57,3 +57,7 @@ secrets/
 
 # --- Python ---
 __pycache__/
+
+# --- Port: local hardware-checkpoint dumps (archived into docs/port/HC-n.md) ---
+/hc[0-9]*-*.txt
+/out/

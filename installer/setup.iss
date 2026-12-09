@@ -57,6 +57,7 @@ Source: "..\deps\opencv\LICENSE.txt"; DestDir: "{app}\licenses"; DestName: "Open
 Source: "..\deps\opencv\LICENSE_FFMPEG.txt"; DestDir: "{app}\licenses"; DestName: "OpenCV-FFmpeg-LGPL-LICENSE.txt"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\deps\glfw\LICENSE.md"; DestDir: "{app}\licenses"; DestName: "GLFW-LICENSE.md"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\deps\glew\LICENSE.txt"; DestDir: "{app}\licenses"; DestName: "GLEW-LICENSE.txt"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\third_party\directshow_camera\LICENSE"; DestDir: "{app}\licenses"; DestName: "directshow_camera-LICENSE.txt"; Flags: ignoreversion
 #ifndef SkipRedist
 Source: "{#PayloadDir}\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall skipifsourcedoesntexist
 #endif
