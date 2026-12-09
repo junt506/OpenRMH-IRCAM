@@ -18,5 +18,5 @@ target_link_libraries(ircam_camera PUBLIC ircam::core Threads::Threads)
 ircam_set_warnings(ircam_camera)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    target_sources(ircam_camera PRIVATE src/v4l2_backend.cpp)  # kernel UAPI headers only, no libv4l
+    target_sources(ircam_camera PRIVATE src/v4l2_backend.cpp src/uevent.cpp)  # kernel UAPI headers only, no libv4l
 endif()

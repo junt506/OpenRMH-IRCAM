@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 2 — Camera backends + replay
-- **Step:** 2.2 hot-plug (udev netlink), camera profiles, libusb vendor helper; then HC-1 request — 2.1 in its PR
+- **Step:** 2.2 camera profiles (`core/cameras/*.json`), libusb vendor helper (needs HC-0 packages); 2.1 + hot-plug + HC-1 request in PR #9
 - **Waiting on owner:** HC-0 (packages, udev rule; sudo) and HC-1 (first light; no sudo) — both in `HARDWARE_TEST_REQUEST.md`.
 
 ## Phase status
@@ -150,6 +150,9 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   firmware temperature) and `ircam-capture` (RAW snapshot/AVI in the legacy formats; v4l2/synthetic/replay).
   `test_tools.py`: doctor without a camera, synthetic grab, capture files decoded identically by the core and the
   Python reference, replayed recording gives the same snapshot.
+- Hot-plug: kernel uevents on a `NETLINK_KOBJECT_UEVENT` socket (no libudev), `video4linux` add/remove →
+  re-enumerate → `diffDevices` → Added/Removed; a stream that fails (POLLERR/HUP, DQBUF error) reports Removed.
+  Parser unit-tested; the monitor test skips where netlink is unavailable. **Replug is untested until HC-1.**
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

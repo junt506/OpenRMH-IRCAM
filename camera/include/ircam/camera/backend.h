@@ -57,6 +57,9 @@ struct HotplugEvent {
     DeviceInfo device;
 };
 
+// Added/Removed events between two enumerations, matched by backend + id (Removed first, then Added).
+std::vector<HotplugEvent> diffDevices(const std::vector<DeviceInfo>& before, const std::vector<DeviceInfo>& after);
+
 using FrameCallback = std::function<void(const Frame&)>;
 using HotplugCallback = std::function<void(const HotplugEvent&)>;
 
@@ -82,7 +85,8 @@ public:
     virtual ControlResult readConfig(std::vector<std::uint8_t>& /*out*/) { return ControlResult::NotSupported; }
     virtual ControlResult writeConfig(std::span<const std::uint8_t> /*config*/) { return ControlResult::NotSupported; }
 
-    // Optional: Added/Removed events for devices of this backend, on any thread.
+    // Optional: Added/Removed events for devices of this backend, on any thread. A device whose stream fails
+    // (unplugged while streaming) is reported as Removed.
     virtual void setHotplugCallback(HotplugCallback /*callback*/) {}
 };
 

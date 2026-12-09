@@ -130,7 +130,41 @@ std::optional<FrameFormat> preferredFormat(const DeviceInfo& device) {
     }
 }
 
-V4l2Backend::~V4l2Backend() { close(); }
+V4l2Backend::~V4l2Backend() {
+    setHotplugCallback({});
+    close();
+}
+
+void V4l2Backend::emit(const HotplugEvent& event) {
+    HotplugCallback cb;
+    {
+        std::lock_guard lock(hotplugMutex_);
+        cb = hotplug_;
+    }
+    if (cb) cb(event);
+}
+
+void V4l2Backend::setHotplugCallback(HotplugCallback callback) {
+    monitor_.stop();
+    {
+        std::lock_guard lock(hotplugMutex_);
+        hotplug_ = std::move(callback);
+        if (!hotplug_) return;
+        known_ = enumerate();
+    }
+    std::string error;
+    (void)monitor_.start([this](const Uevent& e) {
+        if (e.subsystem != "video4linux" || (e.action != "add" && e.action != "remove")) return;
+        std::vector<HotplugEvent> events;
+        {
+            std::lock_guard lock(hotplugMutex_);
+            auto now = enumerate();
+            events = diffDevices(known_, now);
+            known_ = std::move(now);
+        }
+        for (const HotplugEvent& ev : events) emit(ev);
+    }, &error);
+}
 
 bool V4l2Backend::open(const DeviceInfo& device, std::string* error) {
     close();
@@ -195,6 +229,7 @@ bool V4l2Backend::open(const DeviceInfo& device, std::string* error) {
     if (xioctl(fd_, VIDIOC_G_PARM, &parm) == 0 && parm.parm.capture.timeperframe.numerator > 0)
         fps = double(parm.parm.capture.timeperframe.denominator) / parm.parm.capture.timeperframe.numerator;
     format_ = {fmt.fmt.pix.width, fmt.fmt.pix.height, kFourccYUYV, fps};
+    device_ = device;
 
     wakeFd_ = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     if (wakeFd_ < 0) {
@@ -305,11 +340,15 @@ void V4l2Backend::run(FrameCallback onFrame) {
     frame.format = format_;
     const std::size_t frameBytes = format_.frameBytes();
     std::optional<std::uint32_t> lastSequence;
+    bool failed = false;
     while (streaming_) {
         pollfd fds[2] = {{fd_, POLLIN, 0}, {wakeFd_, POLLIN, 0}};
         const int r = poll(fds, 2, 1000);
         if (r < 0 && errno == EINTR) continue;
-        if (r < 0 || (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL))) break;  // unplugged or failed
+        if (r < 0 || (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL))) {  // unplugged or failed
+            failed = streaming_;
+            break;
+        }
         if (fds[1].revents & POLLIN) break;
         if (!(fds[0].revents & POLLIN)) continue;  // timeout: keep waiting
 
@@ -318,6 +357,7 @@ void V4l2Backend::run(FrameCallback onFrame) {
         buf.memory = V4L2_MEMORY_MMAP;
         if (xioctl(fd_, VIDIOC_DQBUF, &buf) < 0) {
             if (errno == EAGAIN) continue;
+            failed = streaming_;
             break;
         }
         const bool complete = !(buf.flags & V4L2_BUF_FLAG_ERROR) && buf.bytesused >= frameBytes && buf.index < buffers_.size();
@@ -335,6 +375,7 @@ void V4l2Backend::run(FrameCallback onFrame) {
         // An incomplete frame is not delivered; the next good frame's sequence gap counts it as lost.
     }
     streaming_ = false;
+    if (failed) emit({HotplugEvent::Kind::Removed, device_});
 }
 
 std::vector<V4l2FormatOffer> V4l2Backend::listFormats(const std::string& node, std::string* error) {

@@ -9,12 +9,14 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "ircam/camera/backend.h"
+#include "ircam/camera/uevent.h"
 
 namespace ircam::cam {
 
@@ -58,6 +60,9 @@ public:
     FrameFormat format() const override { return format_; }
     bool start(FrameCallback onFrame, std::string* error = nullptr) override;
     void stop() override;
+    // Watches kernel uevents for video4linux nodes and reports devices that appear or disappear; an empty
+    // callback stops watching.
+    void setHotplugCallback(HotplugCallback callback) override;
 
     // The formats a node offers (ircam-doctor).
     static std::vector<V4l2FormatOffer> listFormats(const std::string& node, std::string* error = nullptr);
@@ -70,8 +75,14 @@ private:
     bool setupBuffers(std::string* error);
     void releaseBuffers();
     void run(FrameCallback onFrame);
+    void emit(const HotplugEvent& event);
 
     Options options_;
+    DeviceInfo device_;
+    std::mutex hotplugMutex_;
+    HotplugCallback hotplug_;
+    std::vector<DeviceInfo> known_;
+    UeventMonitor monitor_;
     int fd_ = -1;
     int wakeFd_ = -1;  // eventfd that interrupts poll() on stop()
     FrameFormat format_;

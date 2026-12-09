@@ -101,3 +101,54 @@ TEST_CASE("V4L2 backend: opening a node that is not a camera fails cleanly") {
     CHECK_FALSE(backend.open(d, &error));
     CHECK_FALSE(backend.isOpen());
 }
+
+TEST_CASE("uevent parsing: kernel messages, not udev's re-broadcasts") {
+    const char msg[] = "add@/devices/pci0000:00/usb3/3-2/3-2:1.0/video4linux/video2\0ACTION=add\0"
+                       "DEVPATH=/devices/pci0000:00/usb3/3-2/3-2:1.0/video4linux/video2\0SUBSYSTEM=video4linux\0"
+                       "MAJOR=81\0MINOR=2\0DEVNAME=video2\0SEQNUM=4242";
+    const auto e = ircam::cam::parseUevent({msg, sizeof msg - 1});
+    REQUIRE(e.has_value());
+    CHECK(e->action == "add");
+    CHECK(e->devpath == "/devices/pci0000:00/usb3/3-2/3-2:1.0/video4linux/video2");
+    CHECK(e->subsystem == "video4linux");
+    CHECK(e->vars.at("DEVNAME") == "video2");
+    CHECK(e->vars.at("SEQNUM") == "4242");
+
+    const char udev[] = "libudev\0\xfe\xed\xca\xfe";
+    CHECK_FALSE(ircam::cam::parseUevent({udev, sizeof udev - 1}).has_value());
+    const char junk[] = "no at sign";
+    CHECK_FALSE(ircam::cam::parseUevent({junk, sizeof junk - 1}).has_value());
+    const char mismatch[] = "add@/devices/x\0ACTION=remove\0SUBSYSTEM=usb";
+    CHECK_FALSE(ircam::cam::parseUevent({mismatch, sizeof mismatch - 1}).has_value());
+    CHECK_FALSE(ircam::cam::parseUevent({}).has_value());
+}
+
+TEST_CASE("hot-plug: Removed and Added from two enumerations") {
+    DeviceInfo a, b, c;
+    a.backend = b.backend = c.backend = "v4l2";
+    a.id = "/sys/a";
+    b.id = "/sys/b";
+    c.id = "/sys/c";
+    const auto events = ircam::cam::diffDevices({a, b}, {b, c});
+    REQUIRE(events.size() == 2);
+    CHECK(events[0].kind == ircam::cam::HotplugEvent::Kind::Removed);
+    CHECK(events[0].device.id == "/sys/a");
+    CHECK(events[1].kind == ircam::cam::HotplugEvent::Kind::Added);
+    CHECK(events[1].device.id == "/sys/c");
+    CHECK(ircam::cam::diffDevices({a}, {a}).empty());
+}
+
+TEST_CASE("hot-plug: the uevent monitor starts and stops without privileges") {
+    ircam::cam::UeventMonitor monitor;
+    std::string error;
+    if (!monitor.start([](const ircam::cam::Uevent&) {}, &error)) {
+        MESSAGE("netlink uevents unavailable here (container?): " << error);  // works on a desktop; HC-1 checks replug
+        return;
+    }
+    CHECK(monitor.running());
+    monitor.stop();
+    CHECK_FALSE(monitor.running());
+    ircam::cam::V4l2Backend backend({"/nonexistent/sys", "/dev", false, 4});
+    backend.setHotplugCallback([](const ircam::cam::HotplugEvent&) {});
+    backend.setHotplugCallback({});
+}
