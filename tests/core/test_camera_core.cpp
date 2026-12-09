@@ -7,11 +7,15 @@
 
 #include <cmath>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "doctest.h"
 #include <RMH_MathConversions_Core.h>
 #include <RMH_ThermalCameraSupport_Core.h>
+
+#include "ircam/cameras.h"
+#include "ircam/live_camera.h"
 
 using ThermalCameraDevice::IRCameraDeviceFormat;
 
@@ -210,4 +214,50 @@ TEST_CASE("float helpers are bit-exact") {
     CHECK(RMH_Conversion_UnsignedCharToSinglePrecisionFloat2(b[0], b[1], b[2], b[3]) == -2.5f);
     CHECK(b[0] == 0xC0);
     CHECK(b[1] == 0x20);
+}
+
+TEST_CASE("setupLiveCamera: the P2 as the legacy connect sequence sets it up") {
+    std::string error;
+    auto cam = ircam::setupLiveCamera(ircam::kThermalMasterP2, 256, 386, &error);
+    REQUIRE_MESSAGE(cam.has_value(), error);
+    const auto& c = **cam;
+    CHECK(c.ThermalCameraSupportPool == 4);
+    CHECK(c.FrameWidth == 256);
+    CHECK(c.FrameHeight == 386);
+    CHECK(c.FrameMetadataSize == 194);  // round(386 - 256 / 1.33333333)
+    CHECK(c.FrameWidthPixelOffset == 0);
+    CHECK(c.FrameHeightPixelOffset == 194);
+    CHECK(c.FrameRate == 25.0);
+    CHECK(c.EmissivitySetting == 0.98f);
+    CHECK(c.AmbientTemperatureSetting == 25.1f);
+    // InitIRCameraConstants ran with the same geometry
+    ThermalCameraDevice::IRCameraDeviceFormat reference{};
+    reference.FrameWidth = 256;
+    reference.FrameHeight = 386;
+    reference.FrameMetadataSize = 194;
+    RMH_IRThermalCamera_InitIRCameraConstants(&reference, 4);
+    CHECK(c.MetaData1Index == reference.MetaData1Index);
+    CHECK(c.MetaData2Index == reference.MetaData2Index);
+    CHECK(c.MetaData3Index == reference.MetaData3Index);
+}
+
+TEST_CASE("setupLiveCamera: pool 6 uses its fixed 256 x 192 and the 5-pixel sync header offset") {
+    int thor = -1;
+    for (int i = 0; i < ircam::cameraCount(); i++)
+        if (ircam::camera(i)->pool == 6) thor = i;
+    REQUIRE(thor >= 0);
+    auto cam = ircam::setupLiveCamera(thor, 640, 480);
+    REQUIRE(cam.has_value());
+    CHECK((*cam)->FrameWidth == 256);
+    CHECK((*cam)->FrameHeight == 192);
+    CHECK((*cam)->FrameMetadataSize == 0);
+    CHECK((*cam)->FrameWidthPixelOffset == 5);
+}
+
+TEST_CASE("setupLiveCamera: the legacy refusals") {
+    std::string error;
+    CHECK_FALSE(ircam::setupLiveCamera(ircam::kThermalMasterP2, 10000, 10000, &error).has_value());
+    CHECK(error == "Error: The Selected Camera's Video Format Is Not Supported (10000 x 10000)!");
+    CHECK_FALSE(ircam::setupLiveCamera(ircam::kSnapshotAnalysisMode, 256, 386, &error).has_value());
+    CHECK_FALSE(ircam::setupLiveCamera(999, 256, 386, &error).has_value());
 }

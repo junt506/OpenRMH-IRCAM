@@ -5,16 +5,16 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 2 — Camera backends + replay
-- **Step:** 2.1 `ICameraBackend` + Synthetic/Replay backends (Phase 1 closes with PR for 1.7)
-- **Waiting on owner:** HC-0 (`HARDWARE_TEST_REQUEST.md`) — packages, udev rule, P2 description. Blocks HC-1 only; Phase 2 code continues meanwhile.
+- **Step:** 2.2 camera profiles (`core/cameras/*.json`), libusb vendor helper (needs HC-0 packages); 2.1 + hot-plug + HC-1 request in PR #9
+- **Waiting on owner:** HC-0 (packages, udev rule; sudo) and HC-1 (first light; no sudo) — both in `HARDWARE_TEST_REQUEST.md`.
 
 ## Phase status
 
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 pending) | see below |
-| 1 Core extraction | ✔ done | 1.1–1.7 (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing, status messages); exit check in 1.7 |
-| 2 Camera backends + replay | — | HC-1 |
+| 1 Core extraction | ✔ done (PR #8) | 1.1–1.7 (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing, status messages); exit check in 1.7 |
+| 2 Camera backends + replay | in progress | 2.1 interface, V4L2, synthetic, replay, doctor, capture; HC-1 |
 | 3 Renderer | — | |
 | 4 Qt parity | — | HC-2 |
 | 5 Physics | — | HC-3 |
@@ -134,6 +134,25 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
     trip byte-identical, session round trip;
   - verify: ctest green on Linux (gcc debug, ASan, clang ASan/UBSan + fuzz), core on Windows CI (MSVC, no `/clr`),
     legacy `windows-release-x64` green.
+
+## Phase 2 log
+### 2.1 Camera interface, backends, tools (2026-12-09, branch `port/2-camera-backend`)
+- ADR-011: `libircam_camera` (`camera/`), namespace `ircam::cam` (`ircam::camera()` is the camera-table lookup).
+  `ICameraBackend`; `TripleBuffer` (lock-free, stress-tested); `SyntheticP2Backend` (documented P2 layout,
+  made-up scene, decoded by the core pool 4 path in tests); `ReplayBackend` (RAW .avi/.png as a camera).
+- `V4l2Backend`: sysfs enumeration (index 0 node, VID:PID → camera table; tested on a fake sysfs tree), YUYV at
+  the pool's documented size, mmap buffers, poll/DQBUF thread, lost frames from V4L2 sequence numbers,
+  monotonic timestamps, eventfd stop. Enumeration and format listing checked on this laptop's webcam (no capture:
+  that would switch the owner's webcam on). **Capture is untested until HC-1.**
+- core `setupLiveCamera`: the legacy connect geometry (metadata size `round(H − W/1.33333333)`, pool offsets,
+  constants, default settings).
+- `ircam-doctor` (cameras, access, udev rule, autosuspend, formats, grab: fps/jitter/lost, row-193 marker, raw and
+  firmware temperature) and `ircam-capture` (RAW snapshot/AVI in the legacy formats; v4l2/synthetic/replay).
+  `test_tools.py`: doctor without a camera, synthetic grab, capture files decoded identically by the core and the
+  Python reference, replayed recording gives the same snapshot.
+- Hot-plug: kernel uevents on a `NETLINK_KOBJECT_UEVENT` socket (no libudev), `video4linux` add/remove →
+  re-enumerate → `diffDevices` → Added/Removed; a stream that fails (POLLERR/HUP, DQBUF error) reports Removed.
+  Parser unit-tested; the monitor test skips where netlink is unavailable. **Replug is untested until HC-1.**
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

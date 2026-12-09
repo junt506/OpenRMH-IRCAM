@@ -61,3 +61,7 @@ __pycache__/
 # --- Port: local hardware-checkpoint dumps (archived into docs/port/HC-n.md) ---
 /hc[0-9]*-*.txt
 /out/
+
+# Hardware checkpoint outputs (HARDWARE_TEST_REQUEST.md); archived deliberately under docs/port/ or tests/fixtures/
+hc0-p2-info.txt
+hc1/

@@ -93,3 +93,20 @@ status codes. Compatibility is proven, not assumed: CI writes with OpenCV 4.9.0 
 the Windows app's own `opencv_world490.dll` + `opencv_videoio_ffmpeg490_64.dll` making the legacy calls; it reads each
 file with the core reader, reads core-written files the legacy way, and checks every byte, including >1 GiB files.
 **Consequences.** No OpenCV in the port. The processed MJPG recording (AN-04) needs an encoder; it is decided in Phase 4.
+
+## ADR-011 — Camera backends deliver untouched camera bytes; consumers take the newest frame (2026-12-09)
+**Context.** Handover §7 and §13 Phase 2: one `ICameraBackend` for V4L2, DirectShow/WinUSB, libusb vendor
+controls, replay and a synthetic P2; capture must never block on processing, and the radiometric stream must not
+pass through any converter.
+**Decision.** `camera/` (`libircam_camera`, links `libircam_core`). `ICameraBackend` enumerates `DeviceInfo`
+(backend, id, name, node, VID:PID, matching legacy camera indices), opens one device, and on `start()` calls a
+`FrameCallback` on its own capture thread with a `Frame`: the camera's bytes exactly as delivered (YUYV for the P2;
+the legacy frame-buffer layout), the format, a sequence number counting the camera's frames, a monotonic timestamp
+and the number of frames lost before it. Controls (`calibrate`, `setRange`, `readConfig`, `writeConfig`) return
+`ControlResult::NotSupported` unless a backend implements them, never a fake success. Hot-plug events go to an
+optional callback. Consumers hand frames across threads with `TripleBuffer<T>` (lock-free, single producer, single
+consumer, the reader always gets the newest complete frame, the writer never waits). Synthetic and replay backends
+use the same interface, so every consumer is testable without a camera; the synthetic P2 follows the documented
+frame layout (handover §2.3) and is never presented as a measurement.
+**Consequences.** Decoding stays in the core and is the same for live, replayed and synthetic frames. Frame drops
+are visible to the consumer (`lost`), as the §7 dropped-frame counter needs.
