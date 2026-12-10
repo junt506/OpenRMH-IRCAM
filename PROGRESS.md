@@ -4,8 +4,8 @@
 Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file after every commit.
 
 ## Current
-- **Phase:** 3 — Renderer (Phase 2 complete except hardware-only items)
-- **Step:** 3.4 histogram, 2D plot, surface plot and zoom-window logic into core (drawing in Phase 4). Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
+- **Phase:** 4 — Qt application, parity (Phases 2–3 complete except hardware-only items)
+- **Step:** 4.2 renderer: arbitrary (formatted) palette tables + dual-palette box, bit-exact; then 4.3 the first Qt window (live view on the synthetic/replay camera). Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
@@ -16,8 +16,8 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | 0 Bootstrap | ✔ done (HC-0 passed) | see below |
 | 1 Core extraction | ✔ done (PR #8) | 1.1–1.7 (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing, status messages); exit check in 1.7 |
 | 2 Camera backends + replay | in progress | 2.1 interface, V4L2, synthetic, replay, doctor, capture, hot-plug (PR #9); 2.2 profiles; HC-1 |
-| 3 Renderer | in progress | 3.1 palette path bit-exact on GPU |
-| 4 Qt parity | — | HC-2 |
+| 3 Renderer | ✔ done | palette path bit-exact on GPU, upscalers, colour bar / histogram / 2D plot models; zoom window and surface plot are rebuilt in Phase 4 |
+| 4 Qt parity | in progress | 4.1 live pipeline; HC-2 |
 | 5 Physics | — | HC-3 |
 | 6 P2 vendor controls | — | HC-4 |
 | 7 Smoothness + zoom | — | HC-5 |
@@ -239,6 +239,16 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - `core/plot2d` (`Plot2DModel`): 10 data sets × 1000 samples, render offset revealing data from the right, per-set
   max/min skipping the newest sample, the Y range one plot pass behind (legacy call order kept as separate calls),
   axes-to-pixel mapping. D29 (off-by-one index check, broken rendering-order getter) fixed in the port.
+
+### 4.1 Live pipeline (2026-12-10, branch `port/4-live-pipeline`)
+- `core/live_pipeline` (`LivePipeline`): the CPU half of `RMH_ThermalViewer_ImageProcessingSequence`: frame → thermal
+  data + metadata → max/min/centre/average in the selected unit → colour-bar range per mode → raw AGC (automatic) or
+  temperature AGC (manual modes, with the legacy mix of bar ends and frame extremes) → unsharp mask (on by default,
+  static 3×3 kernel until the sigma changes) → formatted live/dual palettes from the tag positions. Plus
+  `regenerateLookUpTable` (the legacy calibrate sequence, which sets the pool 2/4/5 environment correction) and a
+  CPU lookup (`mapCpu`). D30 pinned (dual palette with range scaling off).
+- Open: the pool 3 NUC map (`ImageCMOSNonUniformityMapData`) is not passed yet (nullptr, as the snapshot path);
+  histogram feeding and label strings come with the window.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
