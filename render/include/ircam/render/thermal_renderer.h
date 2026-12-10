@@ -21,6 +21,8 @@ namespace ircam::render {
 enum class Upscale {
     Nearest,   // pixel-peeping, and the bit-exact path
     Bilinear,  // interpolates the grayscale field, then maps the palette (no colour fringes, §8.2)
+    Bicubic,   // Catmull-Rom (a = -0.5), 4x4 taps; passes through the samples, reproduces linear ramps
+    Lanczos3,  // windowed sinc, 6x6 taps; sharpest, may ring at edges (clamped to 0..16383)
 };
 
 class ThermalRenderer {
@@ -48,6 +50,10 @@ public:
     // Verification path: renders at native size into a 16-bit integer framebuffer and reads it back as RGB16, row 0
     // first; equal to RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData's output. Empty on failure.
     std::vector<std::uint16_t> renderExact(bool invert);
+
+    // Verification path for the upscalers: the interpolated 14-bit index the display shader would look up, for a
+    // viewport of the given size, row 0 at the top. Empty on failure.
+    std::vector<std::uint16_t> renderGray(int viewportWidth, int viewportHeight, Upscale upscale);
 
 private:
     struct Impl;
