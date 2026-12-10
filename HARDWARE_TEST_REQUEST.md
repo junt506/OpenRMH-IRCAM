@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 # HARDWARE CHECKPOINTS HC-0 and HC-1 — packages and permissions, then first light with the P2
 
+> **Done 2026-12-09: both passed.** Results: `docs/port/HC-0.md`, `docs/port/HC-1.md`. Kept for reference until the
+> next checkpoint request replaces this file.
+
 **Goal (one sentence):** install the build dependencies and the camera udev rule (needs root, so only you can do it),
 and capture what the Thermal Master P2 reports about itself so Phase 2 and Phase 6 can be written against facts.
 

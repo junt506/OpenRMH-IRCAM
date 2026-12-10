@@ -16,22 +16,27 @@
 
 namespace ircam::cam {
 
+// The first interval is reported on its own as the start-up delay: the P2 pauses about 2.8 s after its first frame
+// whenever a stream starts (seen at HC-1; probably its shutter calibration), and folding that into the rate would
+// hide a steady 25 fps. Rate, jitter and maximum are measured from the second frame on.
 class CaptureStats {
 public:
     void add(const Frame& frame);
 
     std::uint64_t frames() const { return frames_; }
-    std::uint64_t lost() const { return lost_; }
-    double seconds() const;          // first to last frame
-    double fps() const;              // (frames + lost - 1) / seconds: the camera's rate
-    double meanIntervalMs() const;
-    double jitterMs() const;         // standard deviation of the intervals
+    std::uint64_t lost() const { return lost_; }  // all lost frames, including any before the second frame
+    double startupMs() const { return startupMs_; }  // first to second frame, 0 until two frames arrived
+    double seconds() const;          // second to last frame
+    double fps() const;              // the camera's steady rate from the second frame on, counting lost frames
+    double meanIntervalMs() const;   // intervals from the second frame on
+    double jitterMs() const;         // standard deviation of those intervals
     double maxIntervalMs() const;
     std::string summary() const;     // one line, for the tools
 
 private:
-    std::uint64_t frames_ = 0, lost_ = 0;
-    std::int64_t firstNs_ = 0, lastNs_ = 0;
+    std::uint64_t frames_ = 0, lost_ = 0, steadyLost_ = 0;
+    std::int64_t firstNs_ = 0, secondNs_ = 0, lastNs_ = 0;
+    double startupMs_ = 0.0;
     std::vector<double> intervalsMs_;
 };
 
