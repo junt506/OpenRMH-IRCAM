@@ -192,3 +192,62 @@ TEST_CASE("renderer: the display path shows the same colours at 8 bits, nearest 
     gl->glDeleteTextures(1, &tex);
     r.release();
 }
+
+TEST_CASE("upscalers: every mode passes through the samples and keeps flat areas flat") {
+    if (!haveGl()) return;
+    ThermalRenderer r;
+    REQUIRE(r.initialize());
+    const std::uint32_t w = 8, h = 6, scale = 9;  // odd scale: view-pixel centres land on source-pixel centres
+    std::vector<std::uint16_t> gray(std::size_t(w) * h);
+    std::mt19937 rng(7);
+    for (auto& v : gray) v = static_cast<std::uint16_t>(std::uniform_int_distribution<int>(0, 16383)(rng));
+    r.uploadGray(gray.data(), w, h);
+    for (Upscale mode : {Upscale::Nearest, Upscale::Bilinear, Upscale::Bicubic, Upscale::Lanczos3}) {
+        CAPTURE(int(mode));
+        const auto out = r.renderGray(int(w * scale), int(h * scale), mode);
+        REQUIRE(out.size() == std::size_t(w) * scale * h * scale);
+        for (std::uint32_t y = 0; y < h; y++)
+            for (std::uint32_t x = 0; x < w; x++)
+                CHECK(std::abs(int(out[std::size_t(y * scale + scale / 2) * w * scale + x * scale + scale / 2]) -
+                               int(gray[std::size_t(y) * w + x])) <= 1);
+    }
+    const std::vector<std::uint16_t> flat(std::size_t(w) * h, 9000);
+    r.uploadGray(flat.data(), w, h);
+    for (Upscale mode : {Upscale::Bilinear, Upscale::Bicubic, Upscale::Lanczos3}) {
+        const auto out = r.renderGray(37, 23, mode);  // a non-integer scale
+        for (std::uint16_t v : out) CHECK(v == 9000);
+    }
+    r.release();
+}
+
+TEST_CASE("upscalers: ramps, and ringing kept inside the 14-bit range") {
+    if (!haveGl()) return;
+    ThermalRenderer r;
+    REQUIRE(r.initialize());
+    const std::uint32_t w = 16, h = 4, scale = 8;
+    std::vector<std::uint16_t> ramp(std::size_t(w) * h);
+    for (std::uint32_t y = 0; y < h; y++)
+        for (std::uint32_t x = 0; x < w; x++) ramp[std::size_t(y) * w + x] = static_cast<std::uint16_t>(1000 + 700 * x);
+    r.uploadGray(ramp.data(), w, h);
+    for (Upscale mode : {Upscale::Bilinear, Upscale::Bicubic, Upscale::Lanczos3}) {
+        CAPTURE(int(mode));
+        const auto out = r.renderGray(int(w * scale), int(h * scale), mode);
+        // Away from the edges (3 source pixels: Lanczos' reach), the ramp is linear in view x.
+        for (std::uint32_t vx = 3 * scale; vx < (w - 3) * scale; vx++) {
+            const double sx = (vx + 0.5) / scale - 0.5;  // source-space position of this view pixel
+            const double expect = 1000 + 700 * sx;
+            const int tol = mode == Upscale::Lanczos3 ? 20 : 1;  // Lanczos only approximates linear functions
+            CAPTURE(vx);
+            CHECK(std::abs(int(out[vx]) - int(std::lround(expect))) <= tol);
+        }
+    }
+    std::vector<std::uint16_t> step(std::size_t(w) * h, 0);
+    for (std::uint32_t y = 0; y < h; y++)
+        for (std::uint32_t x = w / 2; x < w; x++) step[std::size_t(y) * w + x] = 16383;
+    r.uploadGray(step.data(), w, h);
+    for (Upscale mode : {Upscale::Bicubic, Upscale::Lanczos3}) {
+        const auto out = r.renderGray(int(w * scale), int(h * scale), mode);
+        for (std::uint16_t v : out) CHECK(v <= 16383);  // the overshoot is clamped, never wrapped
+    }
+    r.release();
+}
