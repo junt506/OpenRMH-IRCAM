@@ -18,6 +18,11 @@ namespace ircam {
 // always writes ".".
 std::string formatDotNetFixed(double value, int decimals);
 
+// System::Single::ToString("F<decimals>") as .NET Framework 4.x formats a float (GLfloat labels in the OpenGL widgets):
+// as formatDotNetFixed, but rounded to 7 significant digits (FLOAT_PRECISION) first, so 1.05f -> "1.1" with F1 where
+// the double path gives "1.0".
+std::string formatDotNetSingleFixed(float value, int decimals);
+
 // RMH_Conversion_FloatToStdString: std::ostringstream << std::fixed << setprecision(p) << value (classic locale).
 std::string formatCppFixed(float value, int precision);
 
