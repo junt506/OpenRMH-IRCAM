@@ -21,6 +21,8 @@ steady 25 fps. Confirmed with `v4l2-ctl --stream-mmap` (100 frames take 6.8 s of
 confirm whether the shutter clicks). It made `ircam-capture` report 19.58 fps; `CaptureStats` now reports the
 start-up delay separately and measures the rate from the second frame (`25.00 fps … start-up 2796 ms`).
 
+The owner confirms the shutter clicks at plug-in, at stream start and at random times while running.
+
 Consequences: the app should show "calibrating…" for the first ~3 s of a stream and must not treat the pause as a
 lost camera; frame 0 should not be used for measurements until the pause is understood.
 
