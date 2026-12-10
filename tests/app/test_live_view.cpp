@@ -10,6 +10,7 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QFile>
+#include <QPushButton>
 #include <QSignalSpy>
 #include <QOpenGLContext>
 #include <QSurfaceFormat>
@@ -19,6 +20,7 @@
 #include "ircam/palettes.h"
 #include "colorbar_widget.h"
 #include "live_view.h"
+#include "live_view_tools.h"
 #include "main_window.h"
 #include "status_panel.h"
 
@@ -49,6 +51,8 @@ private slots:
             QSKIP("no OpenGL context here");
         }
         view.settings().sharpening = false;
+        view.setUpscale(ircam::render::Upscale::Nearest);  // the legacy default is GL_LINEAR (Enhanced Resolution on)
+        view.setFixedAspect(false);  // the image fills the framebuffer (compositors may resize the window by a pixel)
         ircam::cam::SyntheticP2Backend::Options o;
         o.realtime = true;
         auto backend = std::make_unique<ircam::cam::SyntheticP2Backend>(o);
@@ -158,6 +162,101 @@ private slots:
         QCOMPARE(bar.model().minOffset(), -1.0f);
     }
 
+    void toolsPanelHasTheLegacyLayoutAndDefaults() {
+        MainWindow w;
+        w.show();
+        if (!QTest::qWaitForWindowExposed(&w)) QSKIP("no window system");
+        using T = ircam::app::LiveViewTools;
+        T* tools = w.liveViewTools();
+        QVERIFY(tools);
+        QCOMPARE(tools->button(T::RunStop)->geometry(), QRect(9, 12, 134, 48));
+        QCOMPARE(tools->button(T::TempRange)->geometry(), QRect(78, 195, 65, 48));
+        QCOMPARE(tools->button(T::Statistics)->geometry(), QRect(79, 789, 64, 48));
+        QCOMPARE(tools->button(T::UnitF)->toolTip(), QStringLiteral("Change Temperature Unit: Fahrenheit\nHotKey: F"));
+        QVERIFY(tools->button(T::Calibrate)->toolTip().endsWith(QStringLiteral("(not ported yet)")));
+        QVERIFY(!tools->button(T::Calibrate)->isEnabled());
+        QCOMPARE(tools->livePaletteBox()->currentIndex(), ircam::kDefaultLivePalette);
+        QCOMPARE(tools->livePaletteBox()->count(), ircam::kPaletteCount);
+        // GlobalObjectsAndVariables.cpp defaults: sharpening, enhanced resolution, fixed aspect ratio on; Celsius.
+        QCOMPARE(tools->borderColour(T::Sharpen), T::kOn);
+        QCOMPARE(tools->borderColour(T::EnhancedRes), T::kOn);
+        QCOMPARE(tools->borderColour(T::FixedAspect), T::kOn);
+        QCOMPARE(tools->borderColour(T::UnitC), T::kOn);
+        QCOMPARE(tools->borderColour(T::UnitF), T::kIdle);
+        QCOMPARE(tools->borderColour(T::RunStop), T::kStopped);  // nothing connected yet
+        QVERIFY(QFile::exists(QStringLiteral(":/liveviewtools/TempUnitCButton.Image.png")));
+    }
+
+    void hotkeysDriveTheToolsAsTheLegacyKeyPress() {
+        MainWindow w;
+        w.show();
+        if (!QTest::qWaitForWindowExposed(&w)) QSKIP("no window system");
+        using T = ircam::app::LiveViewTools;
+        T* tools = w.liveViewTools();
+        LiveView* view = w.liveView();
+        view->settings().sharpening = false;
+        QString error;
+        QVERIFY2(w.connectSource(0, &error), qPrintable(error));
+        QTRY_VERIFY_WITH_TIMEOUT(view->framesProcessed() >= 2, 5000);
+        QCOMPARE(tools->borderColour(T::RunStop), T::kOn);
+        // H: Run/Stop.
+        QTest::keyClick(&w, Qt::Key_H);
+        QVERIFY(!view->running());
+        QCOMPARE(tools->borderColour(T::RunStop), T::kStopped);
+        // O: single trigger, yellow; exactly one more frame.
+        const auto before = view->framesProcessed();
+        QTest::keyClick(&w, Qt::Key_O);
+        QCOMPARE(tools->borderColour(T::RunStop), T::kSingle);
+        QTRY_VERIFY_WITH_TIMEOUT(view->framesProcessed() == before + 1, 3000);
+        QTest::qWait(200);
+        QCOMPARE(view->framesProcessed(), before + 1);
+        QCOMPARE(tools->borderColour(T::RunStop), T::kSingle);  // stays yellow until H
+        // X / A: enhanced resolution and fixed aspect ratio toggle.
+        QTest::keyClick(&w, Qt::Key_X);
+        QCOMPARE(view->upscale(), ircam::render::Upscale::Nearest);
+        QCOMPARE(tools->borderColour(T::EnhancedRes), T::kIdle);
+        QTest::keyClick(&w, Qt::Key_A);
+        QVERIFY(!view->fixedAspect());
+        // F: Fahrenheit. The frame is re-read in the new unit and the manual range restarts from it.
+        const double celsiusMax = view->lastFrame()->maximum;
+        QTest::keyClick(&w, Qt::Key_F);
+        QCOMPARE(tools->unit(), T::Unit::Fahrenheit);
+        QCOMPARE(view->unit(), QStringLiteral("°F"));
+        QVERIFY(std::abs(view->lastFrame()->maximum - (celsiusMax * 1.8 + 32.0)) < 1e-3);
+        QCOMPARE(view->settings().manualMax, view->lastFrame()->maximum);
+        QVERIFY(w.statusPanel()->toPlainText().contains(QStringLiteral("Temperature Measurement Unit Changed To: Fahrenheit.")));
+        QCOMPARE(tools->borderColour(T::UnitF), T::kOn);
+        QCOMPARE(tools->borderColour(T::UnitC), T::kIdle);
+        // Pressing the selected unit again does nothing (no second message).
+        const QString log = w.statusPanel()->toPlainText();
+        QTest::keyClick(&w, Qt::Key_F);
+        QCOMPARE(w.statusPanel()->toPlainText(), log);
+        // Not on the settings page: the keys are not hotkeys there.
+        w.showPage(MainWindow::SettingsPage);
+        QTest::keyClick(&w, Qt::Key_K);
+        QCOMPARE(tools->unit(), T::Unit::Fahrenheit);
+        view->closeCamera();
+    }
+
+    void fixedAspectRatioCentresTheImage() {
+        LiveView view;
+        QCOMPARE(view.imageRect(QSize(800, 300)), QRect(0, 0, 800, 300));  // no frame yet: the whole panel
+        view.settings().sharpening = false;
+        ircam::cam::SyntheticP2Backend::Options o;
+        auto backend = std::make_unique<ircam::cam::SyntheticP2Backend>(o);
+        const auto device = backend->enumerate().front();
+        QString error;
+        QVERIFY2(view.openCamera(std::move(backend), device, &error), qPrintable(error));
+        QTRY_VERIFY_WITH_TIMEOUT(view.processPendingFrame() || view.lastFrame(), 3000);
+        QVERIFY(view.lastFrame());
+        // 256 x 192 (4:3): pillarbox in a wide panel, letterbox in a tall one, centred.
+        QCOMPARE(view.imageRect(QSize(800, 300)), QRect(200, 0, 400, 300));
+        QCOMPARE(view.imageRect(QSize(400, 900)), QRect(0, 300, 400, 300));
+        view.setFixedAspect(false);
+        QCOMPARE(view.imageRect(QSize(800, 300)), QRect(0, 0, 800, 300));
+        view.closeCamera();
+    }
+
     void mainWindowConnectsTheSyntheticSource() {
         MainWindow w;
         w.show();
@@ -168,7 +267,7 @@ private slots:
         QString error;
         QVERIFY2(w.connectSource(0, &error), qPrintable(error));
         QTRY_VERIFY_WITH_TIMEOUT(w.liveView()->framesProcessed() >= 2, 5000);
-        auto* palettes = w.findChild<QComboBox*>(QStringLiteral("palettes"));
+        auto* palettes = w.findChild<QComboBox*>(QStringLiteral("ColorPaletteComboBox"));
         QVERIFY(palettes);
         QCOMPARE(palettes->count(), ircam::kPaletteCount);
         palettes->setCurrentIndex(0);

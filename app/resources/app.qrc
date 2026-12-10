@@ -14,4 +14,31 @@
     <file alias="TopLeftGUIPanel.BackgroundImage.png">maingui/TopLeftGUIPanel.BackgroundImage.png</file>
     <file alias="UserGuideButton.Image.png">maingui/UserGuideButton.Image.png</file>
 </qresource>
+<qresource prefix="/liveviewtools">
+    <file alias="AddROIMeasButton.Image.png">liveviewtools/AddROIMeasButton.Image.png</file>
+    <file alias="AddTempMeasButton.Image.png">liveviewtools/AddTempMeasButton.Image.png</file>
+    <file alias="AddTempSpecLineButton.Image.png">liveviewtools/AddTempSpecLineButton.Image.png</file>
+    <file alias="CalibrateCameraButton.Image.png">liveviewtools/CalibrateCameraButton.Image.png</file>
+    <file alias="CenterTempTrackButton.Image.png">liveviewtools/CenterTempTrackButton.Image.png</file>
+    <file alias="CursorTempTrackButton.Image.png">liveviewtools/CursorTempTrackButton.Image.png</file>
+    <file alias="DualColorPaletteButton.Image.png">liveviewtools/DualColorPaletteButton.Image.png</file>
+    <file alias="EnhancedResButton.Image.png">liveviewtools/EnhancedResButton.Image.png</file>
+    <file alias="FixedAspectRatioButton.Image.png">liveviewtools/FixedAspectRatioButton.Image.png</file>
+    <file alias="ImageSharpButton.Image.png">liveviewtools/ImageSharpButton.Image.png</file>
+    <file alias="LiveViewRunStopButton.Image.png">liveviewtools/LiveViewRunStopButton.Image.png</file>
+    <file alias="MaxTempTrackButton.Image.png">liveviewtools/MaxTempTrackButton.Image.png</file>
+    <file alias="MinTempTrackButton.Image.png">liveviewtools/MinTempTrackButton.Image.png</file>
+    <file alias="PeriodicTimerTriggerButton.Image.png">liveviewtools/PeriodicTimerTriggerButton.Image.png</file>
+    <file alias="RecordButton.Image.png">liveviewtools/RecordButton.Image.png</file>
+    <file alias="RecordingButton.Image.png">liveviewtools/RecordingButton.Image.png</file>
+    <file alias="SaveTempFrameDataButton.Image.png">liveviewtools/SaveTempFrameDataButton.Image.png</file>
+    <file alias="ShowLineHistButton.Image.png">liveviewtools/ShowLineHistButton.Image.png</file>
+    <file alias="ShowLiveViewStatisticsButton.Image.png">liveviewtools/ShowLiveViewStatisticsButton.Image.png</file>
+    <file alias="SnapshotButton.Image.png">liveviewtools/SnapshotButton.Image.png</file>
+    <file alias="TempRangeButton.Image.png">liveviewtools/TempRangeButton.Image.png</file>
+    <file alias="TempUnitCButton.Image.png">liveviewtools/TempUnitCButton.Image.png</file>
+    <file alias="TempUnitFButton.Image.png">liveviewtools/TempUnitFButton.Image.png</file>
+    <file alias="TempUnitKButton.Image.png">liveviewtools/TempUnitKButton.Image.png</file>
+    <file alias="UltraResolutionButton.Image.png">liveviewtools/UltraResolutionButton.Image.png</file>
+</qresource>
 </RCC>

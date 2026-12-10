@@ -9,6 +9,7 @@
 #include <memory>
 
 #include <QOpenGLWidget>
+#include <QRect>
 #include <QString>
 #include <QTimer>
 
@@ -33,9 +34,22 @@ public:
 
     bool running() const { return running_; }
     void setRunning(bool run);  // Run/Stop: when stopped, frames are dropped and the last one stays on screen
+    void triggerSingleFrame();  // RMH_ThermalViewer_TriggerLiveViewSingleFrameCapture: stop after the next frame
+    bool singleFramePending() const { return singleTrigger_; }
+
+    // FixedLiveViewAspectRatio (default on): the image keeps its aspect ratio, centred, as RMH_OpenGL_Winforms.
+    bool fixedAspect() const { return fixedAspect_; }
+    void setFixedAspect(bool fixed);
+    // The image's rectangle in a framebuffer of the given size (top-left origin).
+    QRect imageRect(QSize framebuffer) const;
+
+    // Temperature unit (TemperatureUnitScaleFactor / OffsetFactor, DefaultTempUnitString).
+    void setUnit(const QString& unit, float scale, float offset);
+    const QString& unit() const { return unit_; }
 
     LiveViewSettings& settings() { return settings_; }
     void setUpscale(render::Upscale upscale);
+    render::Upscale upscale() const { return upscale_; }
 
     // Takes the newest frame, if any, through the pipeline; true if a new frame was processed. Driven by a timer;
     // public so that tests can step it.
@@ -62,10 +76,12 @@ private:
     std::unique_ptr<LivePipeline> pipeline_;
     cam::TripleBuffer<cam::Frame> buffer_;
     render::ThermalRenderer renderer_;
-    render::Upscale upscale_ = render::Upscale::Nearest;
+    render::Upscale upscale_ = render::Upscale::Bilinear;  // EnhancedResEnableFlag is on by default (GL_LINEAR)
     LiveViewSettings settings_;
     QTimer timer_;
-    bool running_ = false, haveFrame_ = false, uploadPending_ = false, lutPending_ = false;
+    bool running_ = false, haveFrame_ = false, uploadPending_ = false, lutPending_ = false, singleTrigger_ = false;
+    bool fixedAspect_ = true;
+    QString unit_ = QStringLiteral("°C");
     std::uint64_t processed_ = 0;
 };
 

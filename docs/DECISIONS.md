@@ -162,3 +162,12 @@ requires — a deliberate, display-only difference. Windows CI builds without th
 maps the sharpened frame bit-exactly. GPU sharpening is limited to new, display-only options after upscaling
 (RCAS/EASU, Phase 7).
 
+
+## ADR-015 — Live-view hotkeys skip text fields (2026-12-10)
+
+**Context.** The legacy main form sets `KeyPreview` and passes every key press to `HandleLiveViewButtonsHotKeyFunctions`
+while the stream, 3D surface or plots form is open, so typing "f" in any box also switches the unit to Fahrenheit.
+**Decision.** The Qt window filters key presses the same way (same keys, same pages, docked or undocked), but leaves
+them to the focused widget when it is a line edit, spin box or editable text box. Hotkeys of features not ported yet are
+consumed, so they never reach another widget either.
+**Consequences.** No behaviour change except that typing works; reversible in `MainWindow::eventFilter`.

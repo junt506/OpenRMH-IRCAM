@@ -286,6 +286,20 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - Fixed: the author's icons were missing from the window (resources in the static `ircam_app` library were never
   registered; `Q_INIT_RESOURCE`), now tested.
 
+### 4.6 LiveViewTools panel (2026-12-10, branch `port/4-liveviewtools`)
+- The tool panel on the stream page's left: the author's 25 icons (`app/resources/liveviewtools/`), designer
+  positions and sizes, legacy tooltips, flat grey 40 buttons with a lime border while on (Run/Stop red when stopped,
+  yellow after a single trigger), and the three palette boxes. Ported: Run/Stop (H), single trigger (O), sharpening (Y),
+  enhanced resolution (X), fixed aspect ratio (A), units C/F/K with the legacy messages and the manual-range restart
+  (`LivePipeline::readTemperatures`), live/dual/background palettes. The rest are disabled and say "(not ported yet)";
+  their hotkeys are taken so they do nothing else.
+- Hotkeys as `MainGUI_KeyPress` with KeyPreview (stream, 3D surface or plots open, docked or not), except that typing
+  into a text field is left alone.
+- Legacy defaults now apply: enhanced resolution (bilinear) and fixed aspect ratio on; the live view clears to grey 0.1.
+  Invert moved to the live view's context menu ("Invert Color Palette"), where the original has it.
+- Fixed: `ThermalRenderer::draw` now sets its own GL state; blending left on by the previous paint's QPainter overlay
+  mixed the image with the clear colour (invisible while that was black; caught by the colour test under Xvfb).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

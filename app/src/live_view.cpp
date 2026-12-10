@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "live_view.h"
 
+#include <cmath>
+
 #include <QOpenGLContext>
 #include <QOpenGLFunctions>
 #include <QPainter>
@@ -75,7 +77,40 @@ void LiveView::closeCamera() {
     running_ = false;
 }
 
-void LiveView::setRunning(bool run) { running_ = run; }
+void LiveView::setRunning(bool run) {
+    running_ = run;
+    singleTrigger_ = false;
+}
+
+void LiveView::triggerSingleFrame() {
+    running_ = false;
+    singleTrigger_ = true;
+}
+
+void LiveView::setFixedAspect(bool fixed) {
+    fixedAspect_ = fixed;
+    update();
+}
+
+QRect LiveView::imageRect(QSize fb) const {
+    const LiveFrame* f = lastFrame();
+    if (!fixedAspect_ || !f || f->width == 0 || f->height == 0) return {QPoint(0, 0), fb};
+    // CurrentPanelWidth/HeightFixedAspect: pillarbox when the panel is wider than the image, else letterbox.
+    const double w = f->width, h = f->height;
+    const double fitWidth = w * fb.height() / h;
+    if (fitWidth <= fb.width()) {
+        const int iw = int(std::lround(fitWidth));
+        return {(fb.width() - iw) / 2, 0, iw, fb.height()};
+    }
+    const int ih = int(std::lround(h * fb.width() / w));
+    return {0, (fb.height() - ih) / 2, fb.width(), ih};
+}
+
+void LiveView::setUnit(const QString& unit, float scale, float offset) {
+    unit_ = unit;
+    settings_.unitScale = scale;
+    settings_.unitOffset = offset;
+}
 
 void LiveView::setUpscale(render::Upscale upscale) {
     upscale_ = upscale;
@@ -84,7 +119,8 @@ void LiveView::setUpscale(render::Upscale upscale) {
 
 bool LiveView::processPendingFrame() {
     if (!pipeline_ || !buffer_.update()) return false;
-    if (!running_) return false;  // Stop: the newest frame is taken and dropped
+    if (!running_ && !singleTrigger_) return false;  // Stop: the newest frame is taken and dropped
+    singleTrigger_ = false;
     const cam::Frame& frame = buffer_.front();
     if (lutPending_) {
         pipeline_->regenerateLookUpTable(frame.data);
@@ -105,7 +141,7 @@ void LiveView::initializeGL() {
 
 void LiveView::paintGL() {
     auto* f = context()->functions();
-    f->glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    f->glClearColor(0.1f, 0.1f, 0.1f, 1.0f);  // RMH_OpenGL_Winforms: the area around a fixed-aspect image
     f->glClear(GL_COLOR_BUFFER_BIT);
     const LiveFrame* frame = lastFrame();
     if (!frame || !renderer_.initialized()) return;
@@ -118,11 +154,12 @@ void LiveView::paintGL() {
     // Cover the whole framebuffer. Qt sizes it as QSize * devicePixelRatio (rounded: 512 * 1.15 -> 589) but sets the
     // paintGL viewport with truncation (588), so on fractionally scaled displays its viewport is one pixel short.
     const QSize fb = size() * devicePixelRatioF();
-    renderer_.draw(fb.width(), fb.height(), frame->invertLive, upscale_);
+    const QRect r = imageRect(fb);
+    renderer_.draw(r.x(), fb.height() - r.y() - r.height(), r.width(), r.height(), frame->invertLive, upscale_);
 
     QPainter p(this);
     p.setPen(Qt::white);
-    const QString unit = QStringLiteral("°C");
+    const QString& unit = unit_;
     p.drawText(QPointF(8, 18), temperatureLabel("Max", frame->maximum, unit));
     p.drawText(QPointF(8, 36), temperatureLabel("Min", frame->minimum, unit));
     p.drawText(QPointF(8, 54), temperatureLabel("Center", frame->centre, unit));
