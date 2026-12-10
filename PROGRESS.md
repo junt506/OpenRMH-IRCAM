@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 4 — Qt application, parity (Phases 2–3 complete except hardware-only items)
-- **Step:** 4.3 the first Qt window: live view on the synthetic/replay camera (LivePipeline + ThermalRenderer in a QOpenGLWidget), max/min/centre labels, run/stop. Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
+- **Step:** 4.4 MainGUI layout + LiveViewStream elements (spots/lines/ROIs, colour bar widget, crosshairs), per PARITY. Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
@@ -255,6 +255,15 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   box (`setDualPalette`, `setDualBox`), on the flattened pixel index as the legacy overlay routine. Bit-exact to
   `RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData` for boxes inside, wrapping past the right edge,
   running off the bottom and of zero width, with every inversion combination (Radeon and llvmpipe). D31 pinned.
+
+### 4.3 First Qt window (2026-12-10, branch `port/4-app-skeleton`)
+- `app/` (`ircam-viewer`): `LiveView` (QOpenGLWidget; camera thread → TripleBuffer → `LivePipeline` → `ThermalRenderer`;
+  Max/Min/Center labels as the legacy "F3" strings) and a first `MainWindow` (source box: synthetic P2, V4L2/DirectShow
+  cameras, RAW snapshot/recording files; Run/Stop on R; palette; invert). `V4l2Backend::emit` renamed (Qt macro).
+- Qt Test `app.live_view`: the synthetic P2 reaches the screen with the legacy CPU colours (8-bit ±1, nearest), on the
+  owner's Radeon (Wayland) and under Xvfb + llvmpipe (CI). QOpenGLWidget needs a window system, not `offscreen`.
+- Next: the MainGUI layout and the rest of LiveViewStream (spots, lines, ROIs, colour bar widget, zoom window), then
+  the remaining windows, per `docs/PARITY.md`.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

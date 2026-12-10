@@ -125,7 +125,7 @@ V4l2Backend::~V4l2Backend() {
     close();
 }
 
-void V4l2Backend::emit(const HotplugEvent& event) {
+void V4l2Backend::emitHotplug(const HotplugEvent& event) {
     HotplugCallback cb;
     {
         std::lock_guard lock(hotplugMutex_);
@@ -152,7 +152,7 @@ void V4l2Backend::setHotplugCallback(HotplugCallback callback) {
             events = diffDevices(known_, now);
             known_ = std::move(now);
         }
-        for (const HotplugEvent& ev : events) emit(ev);
+        for (const HotplugEvent& ev : events) emitHotplug(ev);
     }, &error);
 }
 
@@ -373,7 +373,7 @@ void V4l2Backend::run(FrameCallback onFrame) {
         // An incomplete frame is not delivered; the next good frame's sequence gap counts it as lost.
     }
     streaming_ = false;
-    if (failed) emit({HotplugEvent::Kind::Removed, device_});
+    if (failed) emitHotplug({HotplugEvent::Kind::Removed, device_});
 }
 
 std::vector<V4l2FormatOffer> V4l2Backend::listFormats(const std::string& node, std::string* error) {
