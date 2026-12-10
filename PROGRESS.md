@@ -4,8 +4,8 @@
 Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file after every commit.
 
 ## Current
-- **Phase:** 2 — Camera backends + replay
-- **Step:** 2.6 Windows: wrap the DirectShow/WinUSB camera code as ICameraBackend (CI-built); then Phase 3 renderer. Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
+- **Phase:** 3 — Renderer (Phase 2 complete except hardware-only items)
+- **Step:** 3.2 upscalers (bicubic, Lanczos-3, EASU) and the unsharp/focus-assist shaders; then the colour bar / histogram / plot drawing. Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
@@ -16,7 +16,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | 0 Bootstrap | ✔ done (HC-0 passed) | see below |
 | 1 Core extraction | ✔ done (PR #8) | 1.1–1.7 (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing, status messages); exit check in 1.7 |
 | 2 Camera backends + replay | in progress | 2.1 interface, V4L2, synthetic, replay, doctor, capture, hot-plug (PR #9); 2.2 profiles; HC-1 |
-| 3 Renderer | — | |
+| 3 Renderer | in progress | 3.1 palette path bit-exact on GPU |
 | 4 Qt parity | — | HC-2 |
 | 5 Physics | — | HC-3 |
 | 6 P2 vendor controls | — | HC-4 |
@@ -191,6 +191,13 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   CRC, poll sequence, retries, packet skipping, pool 5 padding) and `P3LibusbBackend` (optional, libusb via
   pkg-config; CI's Fedora job now installs libusb1-devel). `ircam-capture --backend p3`, P3 listing in
   `ircam-doctor`. **Untested on a real P3** (nobody here owns one).
+
+### 3.1 Renderer: GPU palette path (2026-12-10, branch `port/3-renderer`)
+- ADR-014: `render/ThermalRenderer` (Qt OpenGL 3.3): AGC'd frame as `R16UI`, palettes as 128×128 `RGBA16UI`,
+  integer `texelFetch`, `renderExact` (16-bit readback) and `draw` (nearest / bilinear on the grayscale field).
+- **Bit-exact to `RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData` for all 52 palettes × inversion**, on the
+  owner's Radeon RX 6700 XT and on Mesa llvmpipe headless (Xvfb), which CI now uses. The display test caught a
+  bilinear edge bug (neighbour taken from the clamped index), fixed.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
