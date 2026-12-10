@@ -8,6 +8,8 @@
 #include <condition_variable>
 #include <mutex>
 
+#include <dshow.h>
+
 #include <uvc_camera.h>  // src/ (legacy DirectShow layer)
 
 #include "ircam/camera_profile.h"
@@ -39,6 +41,24 @@ std::uint16_t hexAfter(const std::string& lower, const std::string& key) {
     return static_cast<std::uint16_t>(std::stoul(hex, nullptr, 16));
 }
 
+// ICreateDevEnum::CreateClassEnumerator returns S_FALSE and no enumerator when there is no video device at all; the
+// legacy DirectShowCameraUtils::iPropertyDecorator treats S_FALSE as success and dereferences the null enumerator
+// (defect D26). Ask first, and never call the legacy enumeration on an empty category.
+bool anyVideoInputDevice() {
+    const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    bool any = false;
+    ICreateDevEnum* devEnum = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_SystemDeviceEnum, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devEnum)))) {
+        IEnumMoniker* monikers = nullptr;
+        const HRESULT hr = devEnum->CreateClassEnumerator(CLSID_VideoInputDeviceCategory, &monikers, 0);
+        any = hr == S_OK && monikers != nullptr;
+        if (monikers) monikers->Release();
+        devEnum->Release();
+    }
+    if (SUCCEEDED(co)) CoUninitialize();  // not after RPC_E_CHANGED_MODE: the thread's COM belongs to someone else
+    return any;
+}
+
 void setError(std::string* error, std::string text) {
     if (error) *error = std::move(text);
 }
@@ -64,6 +84,7 @@ bool DirectShowBackend::isOpen() const { return camera_ && camera_->isOpened(); 
 
 std::vector<DeviceInfo> DirectShowBackend::enumerate() {
     std::vector<DeviceInfo> out;
+    if (!anyVideoInputDevice()) return out;
     DirectShowCamera::UVCCamera probe;
     for (auto& cam : probe.getCameras()) {
         DeviceInfo d;
@@ -87,6 +108,10 @@ bool DirectShowBackend::open(const DeviceInfo& device, std::string* error) {
     const auto model = camera(device.models.front());
     if (!model || model->isAnalysisMode() || model->pool == 5) {  // the P3 is not a DirectShow camera
         setError(error, "camera " + std::to_string(device.models.front()) + " is not a DirectShow camera");
+        return false;
+    }
+    if (!anyVideoInputDevice()) {
+        setError(error, "Error: No Available Thermal Camera Devices Detected!");  // the legacy message for this case
         return false;
     }
     camera_ = std::make_unique<DirectShowCamera::UVCCamera>();
