@@ -1,0 +1,17 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/maingui">
+    <file alias="AboutMenuButton.Image.png">maingui/AboutMenuButton.Image.png</file>
+    <file alias="EmissivityMenuButton.Image.png">maingui/EmissivityMenuButton.Image.png</file>
+    <file alias="EmissivityUndockButton.Image.png">maingui/EmissivityUndockButton.Image.png</file>
+    <file alias="LiveViewMenuButton.Image.png">maingui/LiveViewMenuButton.Image.png</file>
+    <file alias="LiveViewUndockButton.Image.png">maingui/LiveViewUndockButton.Image.png</file>
+    <file alias="SurfacePlotMenuButton.Image.png">maingui/SurfacePlotMenuButton.Image.png</file>
+    <file alias="SurfacePlotUndockButton.Image.png">maingui/SurfacePlotUndockButton.Image.png</file>
+    <file alias="TempMeasMenuButton.Image.png">maingui/TempMeasMenuButton.Image.png</file>
+    <file alias="TempMeasUndockButton.Image.png">maingui/TempMeasUndockButton.Image.png</file>
+    <file alias="ThermalCAMMenuButton.Image.png">maingui/ThermalCAMMenuButton.Image.png</file>
+    <file alias="ThermalCAMUndockButton.Image.png">maingui/ThermalCAMUndockButton.Image.png</file>
+    <file alias="TopLeftGUIPanel.BackgroundImage.png">maingui/TopLeftGUIPanel.BackgroundImage.png</file>
+    <file alias="UserGuideButton.Image.png">maingui/UserGuideButton.Image.png</file>
+</qresource>
+</RCC>
