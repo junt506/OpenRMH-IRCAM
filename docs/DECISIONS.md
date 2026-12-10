@@ -157,4 +157,8 @@ palettes × inversion with the author's CPU routine; CI runs them under Xvfb wit
 **Consequences.** Display output is identical to the legacy colours before scaling. The legacy display scales the
 RGB image (colour interpolation); the new bilinear interpolates temperatures and then maps the palette, as §8
 requires — a deliberate, display-only difference. Windows CI builds without the renderer until Phase 4 adds Qt there.
+**Addendum (2026-12-10).** The live-view unsharp mask (`RMH_ImageProcessing_2DUnsharpMaskKernelImageSharpening`,
+3×3 Gaussian on the AGC'd 14-bit frame) also stays on the CPU: it is already ported in `core/legacy`, and the GPU then
+maps the sharpened frame bit-exactly. GPU sharpening is limited to new, display-only options after upscaling
+(RCAS/EASU, Phase 7).
 

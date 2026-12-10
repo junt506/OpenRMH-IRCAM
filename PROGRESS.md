@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 3 — Renderer (Phase 2 complete except hardware-only items)
-- **Step:** 3.3 unsharp/focus-assist and EASU shaders; then the colour bar / histogram / plot drawing. Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
+- **Step:** 3.3 colour bar, histogram, 2D/surface plot and zoom-window drawing (port of RMH_OpenGL_* drawing logic). Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
@@ -216,6 +216,10 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   interpolated index for tests: every mode passes through the samples, flat areas stay flat at non-integer scales,
   bilinear/bicubic reproduce ramps (±1), Lanczos within ±20, ringing never wraps. EASU (FSR1) and the
   unsharp/focus-assist shaders follow.
+- Decision (ADR-014 addendum): the live-view unsharp mask stays on the CPU. The legacy sharpening is
+  `RMH_ImageProcessing_2DUnsharpMaskKernelImageSharpening` on the AGC'd 14-bit frame before the palette (already in
+  `core/legacy`), so the GPU receives the sharpened frame and stays bit-exact. Focus assist is new (Phase 7), not in
+  the legacy app; adaptive sharpening after upscaling (RCAS) and EASU are Phase 7 display options.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
