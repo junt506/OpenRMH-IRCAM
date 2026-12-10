@@ -19,13 +19,13 @@ struct DecimalNumber {
     bool negative = false;
 };
 
-// DoubleToNumber(value, 15, ...): 15 significant digits, correctly rounded from the binary value.
-DecimalNumber toDecimal15(double value) {
+// DoubleToNumber(value, precision, ...): `precision` significant digits, correctly rounded from the binary value.
+DecimalNumber toDecimal(double value, int precision) {
     DecimalNumber n;
     n.negative = std::signbit(value);
     if (value == 0.0) return n;
     char buf[64];
-    const auto res = std::to_chars(buf, buf + sizeof buf, std::fabs(value), std::chars_format::scientific, 14);
+    const auto res = std::to_chars(buf, buf + sizeof buf, std::fabs(value), std::chars_format::scientific, precision - 1);
     const std::string_view s(buf, static_cast<std::size_t>(res.ptr - buf));  // d.ddddddddddddddde[+-]XX
     const std::size_t e = s.find('e');
     n.digits.push_back(s[0]);
@@ -85,10 +85,11 @@ std::size_t skipSpace(std::string_view t) {
 
 }  // namespace
 
-std::string formatDotNetFixed(double value, int decimals) {
+namespace {
+std::string formatDotNet(double value, int decimals, int precision) {
     if (std::isnan(value)) return "NaN";
     if (std::isinf(value)) return value > 0 ? "Infinity" : "-Infinity";
-    DecimalNumber n = toDecimal15(value);
+    DecimalNumber n = toDecimal(value, precision);
     roundNumber(n, n.scale + decimals);
 
     std::string out;
@@ -107,6 +108,12 @@ std::string formatDotNetFixed(double value, int decimals) {
     }
     return out;
 }
+
+}  // namespace
+
+std::string formatDotNetFixed(double value, int decimals) { return formatDotNet(value, decimals, 15); }
+
+std::string formatDotNetSingleFixed(float value, int decimals) { return formatDotNet(static_cast<double>(value), decimals, 7); }
 
 std::string formatCppFixed(float value, int precision) {
     char buf[512];

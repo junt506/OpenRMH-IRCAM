@@ -210,6 +210,13 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   owner's Radeon RX 6700 XT and on Mesa llvmpipe headless (Xvfb), which CI now uses. The display test caught a
   bilinear edge bug (neighbour taken from the clamped index), fixed.
 
+### 3.3 Colour bar model (2026-12-10, branch `port/3-colorbar-model`)
+- `core/colorbar` (`ColorBarModel`): the OpenGLColorBar logic without drawing: range per mode (auto / manual /
+  manual high / manual low) with wheel offsets and the max ≥ min rule, the two draggable tags (including the undrawn
+  index 0 the legacy loop also tests), tag palette positions, tick/tag labels, arrow positions. GLfloat stays float.
+  New `formatDotNetSingleFixed` (7 significant digits first, as .NET Framework's `Single.ToString`). D27 pinned.
+  Arrow/outside-indicator visibility rules and drawing go with the Qt widget (Phase 4).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
