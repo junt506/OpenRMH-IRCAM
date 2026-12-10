@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 3 — Renderer (Phase 2 complete except hardware-only items)
-- **Step:** 3.3 colour bar, histogram, 2D/surface plot and zoom-window drawing (port of RMH_OpenGL_* drawing logic). Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
+- **Step:** 3.4 histogram, 2D plot, surface plot and zoom-window logic into core (drawing in Phase 4). Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
@@ -220,6 +220,13 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   `RMH_ImageProcessing_2DUnsharpMaskKernelImageSharpening` on the AGC'd 14-bit frame before the palette (already in
   `core/legacy`), so the GPU receives the sharpened frame and stays bit-exact. Focus assist is new (Phase 7), not in
   the legacy app; adaptive sharpening after upscaling (RCAS) and EASU are Phase 7 display options.
+
+### 3.3 Colour bar model (2026-12-10, branch `port/3-colorbar-model`)
+- `core/colorbar` (`ColorBarModel`): the OpenGLColorBar logic without drawing: range per mode (auto / manual /
+  manual high / manual low) with wheel offsets and the max ≥ min rule, the two draggable tags (including the undrawn
+  index 0 the legacy loop also tests), tag palette positions, tick/tag labels, arrow positions. GLfloat stays float.
+  New `formatDotNetSingleFixed` (7 significant digits first, as .NET Framework's `Single.ToString`). D27 pinned.
+  Arrow/outside-indicator visibility rules and drawing go with the Qt widget (Phase 4).
 
 ### 3.4 Histogram binning (2026-12-10, branch `port/3-histogram`)
 - `core/histogram`: `RMH_OpenGL_FormatHistogramBinData{Raw,Temp,Line}` without drawing (GLfloat width/index, unsigned
