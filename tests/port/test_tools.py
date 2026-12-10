@@ -53,6 +53,21 @@ class Tools(unittest.TestCase):
         self.assertIn("no supported camera found", out.stdout)
         self.assertIn("No camera to grab from.", out.stdout)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the kernel log check is Linux-only")
+    def test_doctor_reports_failed_usb_connections_from_the_kernel_log(self):
+        log = self.dir / "kernel.log"
+        log.write_text("Dec 09 21:15:24 host kernel: usb 1-3: device not accepting address 77, error -71\n"
+                       "Dec 09 21:15:55 host kernel: usb usb1-port3: unable to enumerate USB device\n")
+        out = run(TOOLS / "ircam-doctor", "--sys", self.sys, "--no-grab", "--kernel-log", log)
+        self.assertIn("Failed USB connections this boot (kernel log):", out.stdout)
+        self.assertIn("port 1-3: 1 failed step, the kernel gave up, last at Dec 09 21:15:55", out.stdout)
+        self.assertIn("never appears as a camera", out.stdout)
+        log.write_text("")
+        out = run(TOOLS / "ircam-doctor", "--sys", self.sys, "--no-grab", "--kernel-log", log)
+        self.assertIn("Failed USB connections this boot (kernel log):\n  none", out.stdout)
+        out = run(TOOLS / "ircam-doctor", "--sys", self.sys, "--no-grab", "--kernel-log", self.dir / "missing.log")
+        self.assertIn("kernel log not readable", out.stdout)
+
     @unittest.skipUnless(sys.platform.startswith("linux"), "hot-plug watch is V4L2-only so far")
     def test_doctor_watch_ends_on_time(self):
         out = run(TOOLS / "ircam-doctor", "--sys", self.sys, "--no-grab", "--watch", "1")

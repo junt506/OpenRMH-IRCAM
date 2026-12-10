@@ -5,9 +5,11 @@
 // formats), checks access, the udev rule and USB autosuspend, grabs frames and reports the frame rate, jitter, lost
 // frames and the raw minimum/maximum/mean. Without a camera it says so and exits 0.
 //
-//   ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--watch SECONDS] [--sys DIR] [--dev DIR]
+//   ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--watch SECONDS] [--kernel-log FILE] [--sys DIR] [--dev DIR]
 //
 // --watch prints camera hot-plug events (unplug/replug) for SECONDS after the other checks.
+// The USB path of each camera (controller, hubs) and failed USB connections in the kernel log (journalctl -k, or
+// --kernel-log FILE) are reported too: a camera that fails to connect never shows up as a video device.
 
 #include <atomic>
 #include <chrono>
@@ -16,8 +18,10 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -30,6 +34,7 @@
 #ifdef __linux__
 #include <unistd.h>
 
+#include "ircam/camera/usb_path.h"
 #include "ircam/camera/v4l2_backend.h"
 #endif
 
@@ -42,6 +47,7 @@ struct Args {
     unsigned frames = 100;
     bool all = false, grab = true, synthetic = false;
     unsigned watch = 0;
+    std::string kernelLog;  // file to read instead of running journalctl
     std::string sys = "/sys", dev = "/dev";
 };
 
@@ -120,6 +126,10 @@ bool grab(ICameraBackend& backend, const DeviceInfo& device, unsigned count) {
     return stats.frames() == count && stats.lost() == 0;
 }
 
+#ifdef __linux__
+fs::path g_sysRoot = "/sys";
+#endif
+
 void describe(const DeviceInfo& d) {
     std::printf("  %s  %s:%s  %s\n", d.node.c_str(), hex4(d.usb.vid).c_str(), hex4(d.usb.pid).c_str(), d.name.c_str());
     if (d.models.empty()) {
@@ -132,6 +142,18 @@ void describe(const DeviceInfo& d) {
     }
 #ifdef __linux__
     if (d.backend == "v4l2") {
+        if (const auto port = usbPortOf(d.id)) {
+            if (const auto path = usbPath(g_sysRoot, *port)) {
+                std::string where = "    USB path: port " + path->port + " on " + controllerName(path->controller);
+                if (!path->controllerPci.empty()) where += " (PCI " + path->controllerPci + ")";
+                if (path->hubs.empty()) where += ", no hub in between";
+                for (const auto& hub : path->hubs)
+                    where += ", through hub " + hub.port + " (" + hex4(hub.id.vid) + ":" + hex4(hub.id.pid) +
+                             (hub.product.empty() ? "" : " " + hub.product) + ")";
+                std::printf("%s\n", where.c_str());
+                for (const auto& hint : usbPathHints(*path)) std::printf("    note: %s\n", hint.c_str());
+            }
+        }
         const bool rw = access(d.node.c_str(), R_OK | W_OK) == 0;
         std::printf("    access: %s\n", rw ? "read/write OK" : "NO ACCESS (log in on the seat, or check the udev rule)");
         const fs::path usb = fs::path(d.id).parent_path().parent_path().parent_path();  // .../port/port:1.0/video4linux/videoN
@@ -176,6 +198,46 @@ int run(const Args& a) {
         for (const char* r : rules)
             if (fs::exists(r)) found = r;
         std::printf("\nudev rule (vendor controls only): %s\n", found.empty() ? "not installed" : found.c_str());
+
+        std::string log;
+        bool haveLog = false;
+        if (!a.kernelLog.empty()) {
+            std::ifstream in(a.kernelLog);
+            if (in) {
+                log.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+                haveLog = true;
+            }
+        } else if (FILE* p = popen("journalctl -k -b --no-pager 2>/dev/null", "r")) {
+            char buf[4096];
+            std::size_t n;
+            while ((n = std::fread(buf, 1, sizeof buf, p)) > 0) log.append(buf, n);
+            haveLog = pclose(p) == 0 && !log.empty();
+        }
+        std::printf("\nFailed USB connections this boot (kernel log):\n");
+        if (!haveLog) {
+            std::printf("  kernel log not readable (try: journalctl -k -b | grep -i usb)\n");
+        } else {
+            const auto failures = parseEnumerationFailures(log);
+            if (failures.empty()) std::printf("  none\n");
+            std::set<std::string> shown;  // each note once
+            for (const auto& f : failures) {
+                std::printf("  port %s: %u failed step%s%s, last at %s\n", f.port.c_str(), f.errors, f.errors == 1 ? "" : "s",
+                            f.gaveUp ? ", the kernel gave up" : "", f.lastTime.c_str());
+                if (const auto path = usbPath(a.sys, f.port)) {
+                    std::string where = "    on " + controllerName(path->controller);
+                    for (const auto& hub : path->hubs)
+                        where += ", through hub " + hub.port +
+                                 (hub.id.vid == 0 && hub.id.pid == 0 ? " (not connected now)"
+                                                                     : " (" + hex4(hub.id.vid) + ":" + hex4(hub.id.pid) + ")");
+                    std::printf("%s\n", where.c_str());
+                    for (const auto& hint : usbPathHints(*path))
+                        if (shown.insert(hint).second) std::printf("    note: %s\n", hint.c_str());
+                }
+            }
+            if (!failures.empty())
+                std::printf("  A device that fails here never appears as a camera. Try a port on another USB controller, with "
+                            "no hub or hub-based cable in between (docs/port/HC-0.md).\n");
+        }
     }
 #else
     std::printf("Camera enumeration on this platform is not in ircam-doctor yet.\n");
@@ -237,14 +299,18 @@ int main(int argc, char** argv) {
         else if (s == "--all") a.all = true;
         else if (s == "--no-grab") a.grab = false;
         else if (s == "--synthetic") a.synthetic = true;
+        else if (s == "--kernel-log" && i + 1 < argc) a.kernelLog = argv[++i];
         else if (s == "--watch" && i + 1 < argc) a.watch = static_cast<unsigned>(std::strtoul(argv[++i], nullptr, 10));
         else if (s == "--sys" && i + 1 < argc) a.sys = argv[++i];
         else if (s == "--dev" && i + 1 < argc) a.dev = argv[++i];
         else {
-            std::fprintf(stderr, "usage: ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--watch SECONDS] [--sys DIR] [--dev DIR]\n");
+            std::fprintf(stderr, "usage: ircam-doctor [--frames N] [--all] [--no-grab] [--synthetic] [--watch SECONDS] [--kernel-log FILE] [--sys DIR] [--dev DIR]\n");
             return 2;
         }
     }
     if (a.frames == 0) a.frames = 1;
+#ifdef __linux__
+    g_sysRoot = a.sys;
+#endif
     return run(a);
 }

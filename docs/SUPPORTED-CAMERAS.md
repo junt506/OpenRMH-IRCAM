@@ -92,6 +92,7 @@ metadata being read there either, despite the name "ReadCalFrameMetaData").
 | Thermal Master P2 Pro (USB `0BDA:5830`, shows as "USB Camera") | **works** — select *InfiRay Or Thermal Master P2Pro* |
 | Thermal Master P3 (USB `3474:45A2`) | **works** — select *Thermal Master P3*. Not a DirectShow camera; see the Pool 5 section above. Requires the stock WinUSB driver from the vendor installer (`P3.inf`) to be bound — no driver changes needed beyond what the vendor's own installer already sets up. |
 | Thermal Master THOR001 (USB `1D6B:1102`, composite device, shows as "THOR001") | **works** — select *Thermal Master THOR001*. A real UVC camera with a mislabeled format; see the Pool 6 section above. |
+| Thermal Master P2 (USB `3474:4281`, shows as "Camera" by Raysentek) | **works on the Linux port** (V4L2, HC-1, 2026-12-09: 25 fps, no lost frames). See *If the camera does not connect on Linux* below for AMD desktops. |
 | all others | untested in this repository |
 
 ## If your camera is not found
@@ -100,3 +101,21 @@ metadata being read there either, despite the name "ReadCalFrameMetaData").
 2. Confirm Windows sees it: Device Manager → *Cameras*. Note the name shown.
 3. Close other programs that may hold the camera; check *Settings → Privacy → Camera → desktop apps* is on.
 4. If the Windows name is not in the table, the model needs a device-name entry — open an issue with the name from step 2.
+
+## If the camera does not connect on Linux
+
+A camera that fails the USB handshake never appears as a video device, so no program can see it. Run
+`ircam-doctor --no-grab`: it lists failed USB connections from the kernel log with the USB controller and any hubs
+in between, and for a connected camera prints its USB path.
+
+What we have seen with the **Thermal Master P2** (`docs/port/HC-0.md`):
+
+- On an AM5 desktop (Gigabyte X670), the P2 failed almost every time on the **AMD 600-series chipset** USB ports
+  (kernel log: `device not accepting address N, error -71`) and connected **every time on the CPU's own USB ports**
+  (AMD Raphael USB, shown by `ircam-doctor` as "AMD Raphael/Granite Ridge CPU USB"). The same camera works on Intel
+  laptops and other PCs. The camera's sibling, the P3, has the same reported problem on some other AMD boards.
+- It also failed behind **hub chips**, including one hidden inside a VR link cable with a separate charging port
+  (VIA `2109:2210`). Use a plain cable or a passive adapter, with no hub, charging split or "active" electronics.
+- No kernel setting fixed it (`usbcore.old_scheme_first`, `usbcore.quirks` letters `o`/`p`, port quirks): the step
+  that fails is carried out by the USB controller itself. Try a port on a different controller first.
+

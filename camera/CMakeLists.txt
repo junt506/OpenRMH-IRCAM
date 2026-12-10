@@ -11,6 +11,7 @@ add_library(ircam_camera STATIC
     src/synthetic_backend.cpp
     src/replay_backend.cpp
     src/frame_stats.cpp
+    src/usb_path.cpp
 )
 add_library(ircam::camera ALIAS ircam_camera)
 target_include_directories(ircam_camera PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

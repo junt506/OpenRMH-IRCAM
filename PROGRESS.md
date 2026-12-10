@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 2 — Camera backends + replay
-- **Step:** 2.4 doctor: show which USB controller a camera is on (chipset vs CPU) + setup-guide note; then libusb vendor helper / P3, DirectShow wrapper
+- **Step:** 2.5 libusb vendor helper / P3 protocol, DirectShow wrapper (Windows); owner is buying hub-free cables for the ceiling run (test 5/5 on port 7-2 when they arrive)
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
@@ -178,6 +178,13 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - **Desktop P2 connection fixed (21:16):** CPU-controller USB-A port (`7-2`, Raphael 1022:15b7) via a passive
   C-to-A adapter: 5/5 instant plug-ins. Chipset controller ports (1022:43f7) and anything through the hub chip in
   the owner's socket cable fail. `docs/port/HC-0.md`.
+
+### 2.4 ircam-doctor: USB path and failed connections (2026-12-09, branch `port/2-doctor-controller`)
+- `camera/usb_path`: port → PCI controller + hubs from sysfs (also for ports with no device), controller names, hints
+  from HC-0 facts (AMD 600-series chipset controller, VIA 2109:2210 hub), and failed enumerations parsed from the
+  kernel log. `ircam-doctor` prints each camera's USB path and "Failed USB connections this boot" (`journalctl -k`, or
+  `--kernel-log FILE`). Tested on fake sysfs trees, real HC-0 log lines and the real desktop. Setup note in
+  `docs/SUPPORTED-CAMERAS.md`.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
