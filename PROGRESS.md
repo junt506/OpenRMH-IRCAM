@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 3 — Renderer (Phase 2 complete except hardware-only items)
-- **Step:** 3.3 colour bar, histogram, 2D/surface plot and zoom-window drawing (port of RMH_OpenGL_* drawing logic). Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
+- **Step:** 3.4 histogram, 2D plot, surface plot and zoom-window logic into core (drawing in Phase 4). Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
