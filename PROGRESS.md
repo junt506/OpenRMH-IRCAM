@@ -221,6 +221,13 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   `core/legacy`), so the GPU receives the sharpened frame and stays bit-exact. Focus assist is new (Phase 7), not in
   the legacy app; adaptive sharpening after upscaling (RCAS) and EASU are Phase 7 display options.
 
+### 3.4 Histogram binning (2026-12-10, branch `port/3-histogram`)
+- `core/histogram`: `RMH_OpenGL_FormatHistogramBinData{Raw,Temp,Line}` without drawing (GLfloat width/index, unsigned
+  counters, double temperatures stored as float, line coordinates truncated to unsigned short, the fit scale).
+  D28 pinned (uniform frame: NaN index → bin 0 on MSVC x64). Note: pool 2/4/5 temperatures need the per-frame
+  environment correction (`ObjectEnvirTempCorrectionFactor`), which `setupLiveCamera` leaves at 0 as the legacy
+  connect does; the live pipeline (Phase 4) computes it per frame.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
