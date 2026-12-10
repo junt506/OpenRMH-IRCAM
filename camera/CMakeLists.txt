@@ -40,6 +40,11 @@ if(WIN32)
         ${_ircam_ds}/ds_video_format.cpp
         ${_ircam_ds}/uvc_camera.cpp)
     target_include_directories(ircam_directshow_legacy PUBLIC "${_ircam_ds}")
+    # ds_grabber_callback.cpp includes the app's C++/CLI header for its per-sample callback: skip that header (its
+    # #ifndef guard) and declare the callback instead (directshow_shim/rmh_frame_callback.h). src/ is not modified.
+    set_source_files_properties(${_ircam_ds}/ds_grabber_callback.cpp PROPERTIES
+        COMPILE_DEFINITIONS RMH_Application_ThermalViewer_H
+        COMPILE_OPTIONS "/FI${CMAKE_CURRENT_SOURCE_DIR}/src/directshow_shim/rmh_frame_callback.h")
     target_compile_definitions(ircam_directshow_legacy PUBLIC UNICODE _UNICODE)  # as the .vcxproj (CharacterSet Unicode)
     set_target_properties(ircam_directshow_legacy PROPERTIES CXX_STANDARD 17)
     target_compile_options(ircam_directshow_legacy PRIVATE /W3 /utf-8 /wd4996 /wd4244 /wd4267 /wd4018)

@@ -5,10 +5,28 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 
 #include <uvc_camera.h>  // src/ (legacy DirectShow layer)
 
 #include "ircam/camera_profile.h"
+
+namespace {
+// Signalled by the legacy grabber callback on every sample (see directshow_shim/rmh_frame_callback.h).
+std::mutex g_sampleMutex;
+std::condition_variable g_sample;
+std::uint64_t g_samples = 0;
+}  // namespace
+
+// The legacy app counts frames here (RMH_Application_ThermalViewer.cpp); the backend wakes its capture thread.
+void RMH_ThermalViewer_FrameCrabberCallback() {
+    {
+        std::lock_guard lock(g_sampleMutex);
+        g_samples++;
+    }
+    g_sample.notify_all();
+}
 
 namespace ircam::cam {
 namespace {
@@ -158,12 +176,15 @@ bool DirectShowBackend::start(FrameCallback onFrame, std::string* error) {
         const int maxBytes = std::max(camera_->getFrameSize(), 1) + 64;
         std::vector<std::uint8_t> buffer(static_cast<std::size_t>(maxBytes));
         std::uint64_t sequence = 0;
+        std::uint64_t seen = 0;
         while (running_) {
-            int bytes = 0;
-            if (!camera_->getFrame(buffer.data(), &bytes, true, maxBytes) || bytes <= 0) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(2));
-                continue;
+            {
+                std::unique_lock lock(g_sampleMutex);  // wake on the next sample, or every 50 ms to check running_
+                g_sample.wait_for(lock, std::chrono::milliseconds(50), [&] { return g_samples != seen || !running_; });
+                seen = g_samples;
             }
+            int bytes = 0;
+            if (!camera_->getFrame(buffer.data(), &bytes, true, maxBytes) || bytes <= 0) continue;
             Frame f;
             f.data.assign(buffer.begin(), buffer.begin() + std::min(bytes, maxBytes));
             f.format = format_;
@@ -179,6 +200,7 @@ bool DirectShowBackend::start(FrameCallback onFrame, std::string* error) {
 
 void DirectShowBackend::stop() {
     running_ = false;
+    g_sample.notify_all();
     if (thread_.joinable()) thread_.join();
 }
 
