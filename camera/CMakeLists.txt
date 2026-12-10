@@ -50,6 +50,8 @@ if(WIN32)
     target_compile_options(ircam_directshow_legacy PRIVATE /W3 /utf-8 /wd4996 /wd4244 /wd4267 /wd4018)
     target_link_libraries(ircam_directshow_legacy PUBLIC strmiids ole32 oleaut32 uuid)
     target_sources(ircam_camera PRIVATE src/directshow_backend.cpp)
+    # The legacy headers name a parameter `default` (ds_camera_property.h), which only MSVC's permissive mode accepts.
+    set_source_files_properties(src/directshow_backend.cpp PROPERTIES COMPILE_OPTIONS "/permissive")
     target_link_libraries(ircam_camera PRIVATE ircam_directshow_legacy)
     target_compile_definitions(ircam_camera PRIVATE NOMINMAX)
 endif()
