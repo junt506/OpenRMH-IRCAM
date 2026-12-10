@@ -13,19 +13,24 @@ namespace ircam::cam {
 void CaptureStats::add(const Frame& frame) {
     if (frames_ == 0) {
         firstNs_ = frame.timestampNs;
+    } else if (frames_ == 1) {
+        secondNs_ = frame.timestampNs;
+        startupMs_ = double(frame.timestampNs - firstNs_) / 1e6;
+        lost_ += frame.lost;
     } else {
         intervalsMs_.push_back(double(frame.timestampNs - lastNs_) / 1e6 / double(frame.lost + 1));
         lost_ += frame.lost;
+        steadyLost_ += frame.lost;
     }
     lastNs_ = frame.timestampNs;
     frames_++;
 }
 
-double CaptureStats::seconds() const { return double(lastNs_ - firstNs_) / 1e9; }
+double CaptureStats::seconds() const { return frames_ >= 2 ? double(lastNs_ - secondNs_) / 1e9 : 0.0; }
 
 double CaptureStats::fps() const {
     const double s = seconds();
-    return frames_ >= 2 && s > 0 ? double(frames_ + lost_ - 1) / s : 0.0;
+    return frames_ >= 3 && s > 0 ? double(frames_ - 1 + steadyLost_ - 1) / s : 0.0;
 }
 
 double CaptureStats::meanIntervalMs() const {
@@ -45,10 +50,11 @@ double CaptureStats::maxIntervalMs() const {
 }
 
 std::string CaptureStats::summary() const {
-    char buf[200];
-    std::snprintf(buf, sizeof buf, "%llu frames in %.2f s: %.2f fps, interval %.2f ms +- %.2f ms (max %.2f ms), lost %llu",
-                  static_cast<unsigned long long>(frames_), seconds(), fps(), meanIntervalMs(), jitterMs(), maxIntervalMs(),
-                  static_cast<unsigned long long>(lost_));
+    char buf[256];
+    std::snprintf(buf, sizeof buf,
+                  "%llu frames: %.2f fps, interval %.2f ms +- %.2f ms (max %.2f ms), lost %llu; start-up %.0f ms to the 2nd frame",
+                  static_cast<unsigned long long>(frames_), fps(), meanIntervalMs(), jitterMs(), maxIntervalMs(),
+                  static_cast<unsigned long long>(lost_), startupMs_);
     return buf;
 }
 

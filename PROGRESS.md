@@ -5,14 +5,15 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 2 — Camera backends + replay
-- **Step:** 2.3 libusb vendor helper / P3 protocol (needs HC-0 packages), DirectShow wrapper; HC-0 + HC-1 requested (PR #9 merged)
-- **Waiting on owner:** HC-0 (packages, udev rule; sudo) and HC-1 (first light; no sudo) — both in `HARDWARE_TEST_REQUEST.md`.
+- **Step:** 2.3 desktop P2 enumeration (replug measurements), P2 fixture (owner's OK), libusb vendor helper / P3, DirectShow wrapper
+- **Waiting on owner:** OK to commit the HC-1 room snapshot as the first P2 fixture; does the shutter click at stream start?
+- **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
 ## Phase status
 
 | Phase | Status | Notes |
 |---|---|---|
-| 0 Bootstrap | ✔ done (HC-0 pending) | see below |
+| 0 Bootstrap | ✔ done (HC-0 passed) | see below |
 | 1 Core extraction | ✔ done (PR #8) | 1.1–1.7 (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing, status messages); exit check in 1.7 |
 | 2 Camera backends + replay | in progress | 2.1 interface, V4L2, synthetic, replay, doctor, capture, hot-plug (PR #9); 2.2 profiles; HC-1 |
 | 3 Renderer | — | |
@@ -161,6 +162,15 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - `identifyCamera()`: VID:PID, then exact device name (legacy rule). V4L2 enumeration uses it with the USB product
   name; the requested format comes from the profile. THOR001 (pool 6, H264-labelled raw) now fails to open on V4L2
   with a clear message instead of asking for YUYV (it needs the camera to implement).
+
+### 2.3 HC-0 / HC-1 (2026-12-09, branch `port/2-capture-startup`)
+- HC-0 pass (packages, udev rule, `/dev/thermal-p2`, YUYV 256×386@25). The P2 declares no UVC controls and no
+  extension unit. HC-1 pass on the desktop: 25.04 fps, 0 lost, marker found, room 22.8 °C, hand 30.5–31.6 °C.
+- The desktop's AMD USB controllers fail the P2's SET_ADDRESS most of the time (usbmon: GET_DESCRIPTOR at address 0
+  works, Address Device never completes); laptop and a Windows PC are fine. It connected at 19:59 and then worked
+  perfectly. Details and open measurements in `docs/port/HC-0.md`.
+- The P2 pauses 2.8 s after frame 0 of every stream but the first after plug-in; `CaptureStats` reports it as
+  start-up delay and measures the rate from the second frame (unit-tested; real camera: 25.00 fps, start-up 2796 ms).
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
