@@ -192,6 +192,17 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   pkg-config; CI's Fedora job now installs libusb1-devel). `ircam-capture --backend p3`, P3 listing in
   `ircam-doctor`. **Untested on a real P3** (nobody here owns one).
 
+### 2.6 Windows DirectShow backend (2026-12-09, branch `port/2-directshow`)
+- `DirectShowBackend` wraps the legacy DirectShow layer (src/ds_*, uvc_camera; kcwongjoe/directshow_camera, MIT),
+  compiled natively without /clr into `ircam_directshow_legacy` (src/ untouched; the .vcxproj still builds it).
+  Device match: VID:PID from the device path, then the legacy exact friendly name. Per-pool open as
+  `RMH_IRThermalCamera_OpenIRCameraDevice` (pools 1/3 raw-mode zoom 0x8004/0x8005, pools 2/4 sensor size, pool 6
+  H264-labelled format + forced 98314-byte samples); frames read with getFrame(onlyGetNewFrame = true) when the grabber's per-sample callback fires (the legacy
+  C++/CLI hook, replaced natively via its header guard; src/ untouched); NUC/range
+  through the profile's zoom commands. Built and smoke-tested on Windows CI only; capture needs a camera on Windows.
+- Gap noticed: the V4L2 backend does not yet send the pools 1/3 raw-mode zoom command (0x8004/0x8005) nor their
+  NUC/range zoom commands; pools 1/3 on Linux are untested anyway. Phase 6 item.
+
 ### 3.1 Renderer: GPU palette path (2026-12-10, branch `port/3-renderer`)
 - ADR-014: `render/ThermalRenderer` (Qt OpenGL 3.3): AGC'd frame as `R16UI`, palettes as 128×128 `RGBA16UI`,
   integer `texelFetch`, `renderExact` (16-bit readback) and `draw` (nearest / bilinear on the grayscale field).

@@ -10,6 +10,9 @@ add_executable(ircam_camera_tests
     test_p3_protocol.cpp
 )
 target_link_libraries(ircam_camera_tests PRIVATE ircam::camera ircam_doctest)
+if(WIN32)
+    target_sources(ircam_camera_tests PRIVATE test_directshow_backend.cpp)
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(ircam_camera_tests PRIVATE test_v4l2_backend.cpp test_usb_path.cpp)
 endif()
