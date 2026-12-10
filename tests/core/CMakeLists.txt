@@ -7,6 +7,7 @@ add_executable(ircam_core_tests
     test_cameras.cpp
     test_camera_core.cpp
     test_colorbar.cpp
+    test_histogram.cpp
     test_camera_profile.cpp
     test_snapshot.cpp
     test_image_processing.cpp
