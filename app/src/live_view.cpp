@@ -46,6 +46,7 @@ bool LiveView::openCamera(std::unique_ptr<cam::ICameraBackend> backend, const ca
     }
     camera_ = std::move(*setup);
     pipeline_ = std::make_unique<LivePipeline>(*camera_);
+    emit pipelineChanged(pipeline_.get());
     backend_ = std::move(backend);
     lutPending_ = true;  // the legacy connect runs the calibrate sequence on the first frame
     haveFrame_ = false;
