@@ -5,7 +5,7 @@
 // snapshot (SnapShotRAW_*.png, the last frame) and/or a RAW recording (RAWRecording_*.avi, every frame), readable by
 // the Windows app's Snapshot/Recording Analysis modes. Prints the same measurements as ircam-doctor.
 //
-//   ircam-capture [--backend v4l2|synthetic|replay] [--device NODE|FILE] [--camera INDEX] [--frames N]
+//   ircam-capture [--backend v4l2|p3|synthetic|replay] [--device NODE|FILE] [--camera INDEX] [--frames N]
 //                 [--raw-snapshot] [--raw-avi] [--fps N] [--out DIR]
 
 #include <atomic>
@@ -26,6 +26,7 @@
 #include <RMH_AnalysisMode_Core.h>
 
 #include "ircam/camera/frame_stats.h"
+#include "ircam/camera/p3_protocol.h"
 #include "ircam/camera/replay_backend.h"
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/live_camera.h"
@@ -35,6 +36,9 @@
 
 #ifdef __linux__
 #include "ircam/camera/v4l2_backend.h"
+#endif
+#ifdef IRCAM_HAVE_LIBUSB
+#include "ircam/camera/p3_libusb_backend.h"
 #endif
 
 namespace fs = std::filesystem;
@@ -55,7 +59,7 @@ struct Args {
 
 int usage() {
     std::fprintf(stderr,
-                 "usage: ircam-capture [--backend v4l2|synthetic|replay] [--device NODE|FILE] [--camera INDEX] [--frames N]\n"
+                 "usage: ircam-capture [--backend v4l2|p3|synthetic|replay] [--device NODE|FILE] [--camera INDEX] [--frames N]\n"
                  "                     [--raw-snapshot] [--raw-avi] [--fps N] [--out DIR]\n");
     return 2;
 }
@@ -76,9 +80,17 @@ ircam::LocalTime now(std::tm* tmOut = nullptr) {
 
 // The legacy frame buffer for a live frame: the camera bytes, zeros, the metadata row at row FrameHeight - 1
 // (RMH_AnalysisMode_AddIDAndMetaDataToFrameArray, as the legacy app stamps it).
+// The camera's bytes as the legacy getFrame delivered them: for the P3 (pool 5) with its last 6 pixels repeated.
+std::vector<std::uint8_t> cameraBytes(const Frame& frame, const CameraFormat& cam) {
+    std::vector<std::uint8_t> bytes = frame.data;
+    if (cam.ThermalCameraSupportPool == 5) ircam::cam::p3::appendPool5Padding(bytes);
+    return bytes;
+}
+
 std::vector<std::uint8_t> legacyBuffer(const Frame& frame, const CameraFormat& cam) {
     std::vector<std::uint8_t> buf(std::size_t(cam.FrameWidth) * (cam.FrameHeight + 1) * 3, 0);
-    std::copy_n(frame.data.begin(), std::min(frame.data.size(), buf.size()), buf.begin());
+    const auto bytes = cameraBytes(frame, cam);
+    std::copy_n(bytes.begin(), std::min(bytes.size(), buf.size()), buf.begin());
     RMH_AnalysisMode_AddIDAndMetaDataToFrameArray(cam.FrameWidth, cam.FrameHeight, buf.data(), cam.ThermalCameraSupportPool,
                                                   cam.FrameMetadataSize, cam.FrameWidthPixelOffset, cam.FrameHeightPixelOffset,
                                                   cam.TemperatureCorrectionSetting, cam.AmbientTemperatureSetting,
@@ -117,6 +129,9 @@ int main(int argc, char** argv) {
     else if (a.backend == "replay") backend = std::make_unique<ReplayBackend>(std::vector<std::string>{a.device}, ReplayBackend::Options{false, true, 25.0});
 #ifdef __linux__
     else if (a.backend == "v4l2") backend = std::make_unique<V4l2Backend>();
+#endif
+#ifdef IRCAM_HAVE_LIBUSB
+    else if (a.backend == "p3") backend = std::make_unique<ircam::cam::P3LibusbBackend>();
 #endif
     else return usage();
 
@@ -232,7 +247,8 @@ int main(int argc, char** argv) {
             image = {format.width, format.height, last.data};
         } else {
             std::vector<std::uint8_t> buf(std::size_t(camera->FrameWidth) * camera->FrameHeight * 3, 0);
-            std::copy_n(last.data.begin(), std::min(last.data.size(), buf.size()), buf.begin());
+            const auto bytes = cameraBytes(last, *camera);
+            std::copy_n(bytes.begin(), std::min(bytes.size(), buf.size()), buf.begin());
             image = ircam::makeRawSnapshot(*camera, buf);
         }
         if (writeFile(p, ircam::encodeRgbPng(image))) {

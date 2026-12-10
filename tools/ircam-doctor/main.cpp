@@ -37,6 +37,9 @@
 #include "ircam/camera/usb_path.h"
 #include "ircam/camera/v4l2_backend.h"
 #endif
+#ifdef IRCAM_HAVE_LIBUSB
+#include "ircam/camera/p3_libusb_backend.h"
+#endif
 
 namespace fs = std::filesystem;
 using namespace ircam::cam;
@@ -241,6 +244,19 @@ int run(const Args& a) {
     }
 #else
     std::printf("Camera enumeration on this platform is not in ircam-doctor yet.\n");
+#endif
+
+#ifdef IRCAM_HAVE_LIBUSB
+    {
+        auto p3 = std::make_unique<P3LibusbBackend>();
+        const auto devices = p3->enumerate();
+        std::printf("\nThermal Master P3 (libusb):\n");
+        if (devices.empty()) std::printf("  none found\n");
+        for (const auto& d : devices) {
+            describe(d);
+            grabs.emplace_back(std::make_unique<P3LibusbBackend>(), d);
+        }
+    }
 #endif
 
     if (a.synthetic) {

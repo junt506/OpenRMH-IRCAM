@@ -7,6 +7,7 @@ add_executable(ircam_camera_tests
     test_synthetic_backend.cpp
     test_replay_backend.cpp
     test_frame_stats.cpp
+    test_p3_protocol.cpp
 )
 target_link_libraries(ircam_camera_tests PRIVATE ircam::camera ircam_doctest)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

@@ -126,3 +126,17 @@ backend takes its requested format from the profile.
 **Consequences.** Adding a camera is a header entry (legacy) plus a profile, and the test fails until both agree.
 A profile cannot change legacy behaviour on its own: pool 4 records "no range/NUC control", as the legacy routines
 do (D3), until Phase 6 implements P2 vendor controls and updates both.
+
+## ADR-013 — P3 protocol split from its transport; libusb backend optional; pool 5 padding in the consumer (2026-12-09)
+**Context.** Handover Phase 2 item 2: port the Thermal Master P3 (pool 5) protocol to libusb on Linux, keep WinUSB on
+Windows. Nobody on the project owns a P3, so the port cannot be checked on hardware.
+**Decision.** `camera/p3_protocol` holds the protocol (payload, CRC16/XMODEM, command/poll sequence, start-stream with
+unlock and retries, shutter, range, frame reads) against a small `Transport` interface; every transfer, length,
+timeout and retry follows upstream `src/p3_winusb_camera.cpp`, and a scripted fake transport tests them byte for
+byte. `P3LibusbBackend` (Linux) implements the transport with libusb, linked as a shared library through pkg-config
+and left out when libusb-1.0 is missing. Following ADR-011 it delivers the camera's 197632 bytes untouched; the
+legacy getFrame's 12 repeated bytes for pool 5 are added by the consumer (`p3::appendPool5Padding`, used by
+`ircam-capture`), so the pool 5 decode reads what the legacy app read.
+**Consequences.** P3 support on Linux is untested on hardware until someone with a P3 runs `ircam-doctor` /
+`ircam-capture --backend p3`. Windows keeps the upstream WinUSB code until the Windows backend wraps it.
+
