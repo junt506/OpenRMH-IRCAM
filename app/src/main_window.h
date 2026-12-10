@@ -18,6 +18,7 @@ namespace ircam::app {
 
 class ColorBarWidget;
 class LiveView;
+class LiveViewTools;
 class StatusPanel;
 
 class MainWindow : public QMainWindow {
@@ -29,6 +30,7 @@ public:
     LiveView* liveView() const { return view_; }
     StatusPanel* statusPanel() const { return status_; }
     ColorBarWidget* colorBar() const { return colorBar_; }
+    LiveViewTools* liveViewTools() const { return tools_; }
 
     void refreshSources();
     bool connectSource(int comboIndex, QString* error = nullptr);  // as choosing an entry and pressing Connect
@@ -36,6 +38,10 @@ public:
     void undockPage(Page page);                                    // its undock button; closing the window docks it
     bool isUndocked(Page page) const;
     Page currentPage() const;
+
+protected:
+    // MainGUI_KeyPress (KeyPreview): the live-view hotkeys, while the stream, 3D surface or plots page is open.
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     QWidget* makeLeftPanel();
@@ -51,9 +57,7 @@ private:
     QWidget* pageWidgets_[PageCount] = {};
     QWidget* undocked_[PageCount] = {};  // the window a page lives in while undocked
     QComboBox* sources_ = nullptr;
-    QComboBox* palettes_ = nullptr;
-    QAction* run_ = nullptr;
-    QAction* invert_ = nullptr;
+    LiveViewTools* tools_ = nullptr;
     QString openedFile_;
 };
 

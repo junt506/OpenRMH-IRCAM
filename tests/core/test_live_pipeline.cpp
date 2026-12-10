@@ -91,6 +91,28 @@ TEST_CASE("live pipeline: automatic mode finds max/min/centre and spreads the ra
     CHECK(rgb[at(100, 50) * 3] == p.r[16383]);
 }
 
+TEST_CASE("live pipeline: readTemperatures re-reads the last frame in another unit") {
+    Fixture fx;
+    LiveViewSettings s;
+    s.sharpening = false;
+    fx.pipe->readTemperatures(1.8f, 32.0f);  // no frame yet: nothing to read
+    CHECK(fx.pipe->frame().maximum == 0.0);
+    fx.pipe->process(fx.frame, s);
+    fx.pipe->readTemperatures(1.8f, 32.0f);
+    const auto& f = fx.pipe->frame();
+    // As the legacy routine: (temperature * TemperatureUnitScaleFactor) + TemperatureUnitOffsetFactor, float factors.
+    CHECK(f.maximum == fx.temp(21000) * 1.8f + 32.0f);
+    CHECK(f.minimum == fx.temp(17000) * 1.8f + 32.0f);
+    // The same as processing the frame in that unit.
+    Fixture fy;
+    s.unitScale = 1.8f;
+    s.unitOffset = 32.0f;
+    const auto& g = fy.pipe->process(fy.frame, s);
+    CHECK(g.maximum == f.maximum);
+    CHECK(g.centre == f.centre);
+    CHECK(g.average == f.average);
+}
+
 TEST_CASE("live pipeline: the manual ends feed the temperature AGC as the legacy calls do") {
     Fixture fx;
     LiveViewSettings s;

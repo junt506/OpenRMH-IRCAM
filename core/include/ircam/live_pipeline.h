@@ -71,6 +71,10 @@ public:
     // frames (tags, wheel offsets): the GUI drives it through colorBar().
     const LiveFrame& process(std::span<const std::uint8_t> cameraFrame, const LiveViewSettings& settings);
 
+    // RMH_ThermalViewer_ReadMaxMinCentTemperatures: the last frame's max/min/centre/average again, in another unit
+    // (as the unit buttons do before they reset the manual colour-bar range). No-op before the first frame.
+    void readTemperatures(float unitScale, float unitOffset);
+
     ColorBarModel& colorBar() { return colorBar_; }
     const LiveFrame& frame() const { return frame_; }
 
@@ -85,6 +89,7 @@ private:
     std::unique_ptr<Impl> d_;
     ThermalCameraDevice::IRCameraDeviceFormat& camera_;
     ColorBarModel colorBar_;
+    bool haveFrame_ = false;
     LiveFrame frame_;
 };
 

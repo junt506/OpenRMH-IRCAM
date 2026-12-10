@@ -339,11 +339,22 @@ std::uint32_t ThermalRenderer::width() const { return d_->w; }
 std::uint32_t ThermalRenderer::height() const { return d_->h; }
 
 void ThermalRenderer::draw(int viewportWidth, int viewportHeight, bool invert, Upscale upscale) {
+    draw(0, 0, viewportWidth, viewportHeight, invert, upscale);
+}
+
+void ThermalRenderer::draw(int x, int y, int viewportWidth, int viewportHeight, bool invert, Upscale upscale) {
     if (!initialized() || d_->w == 0) return;
     auto* gl = d_->gl;
     d_->bindInputs(d_->displayProgram, invert);
     gl->glUniform1i(gl->glGetUniformLocation(d_->displayProgram, "upscale"), static_cast<int>(upscale));
-    gl->glViewport(0, 0, viewportWidth, viewportHeight);
+    // The image replaces what is there: a QPainter overlay drawn in the previous paint leaves blending (and possibly
+    // scissoring) on, which would mix the image with the clear colour.
+    gl->glDisable(GL_BLEND);
+    gl->glDisable(GL_SCISSOR_TEST);
+    gl->glDisable(GL_DEPTH_TEST);
+    gl->glDisable(GL_STENCIL_TEST);
+    gl->glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    gl->glViewport(x, y, viewportWidth, viewportHeight);
     gl->glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 

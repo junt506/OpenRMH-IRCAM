@@ -4,16 +4,21 @@
 
 #include <functional>
 
+#include <QAbstractSpinBox>
 #include <QAction>
+#include <QApplication>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QFileDialog>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QSplitter>
 #include <QStackedWidget>
-#include <QToolBar>
+#include <QTextEdit>
+#include <QMenu>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -22,6 +27,7 @@
 #include "ircam/palettes.h"
 #include "colorbar_widget.h"
 #include "live_view.h"
+#include "live_view_tools.h"
 #include "status_panel.h"
 
 #ifdef __linux__
@@ -78,6 +84,7 @@ protected:
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     initAppResources();
+    qApp->installEventFilter(this);
     setWindowTitle(QStringLiteral("IRCAM Thermal Viewer"));
     setStyleSheet(QStringLiteral("QMainWindow { background-color: black; }"));
 
@@ -203,26 +210,35 @@ QWidget* MainWindow::makeSettingsPage() {
 }
 
 QWidget* MainWindow::makeStreamPage() {
+    // LiveViewStream: the tools panel on the left (LiveViewToolsPanel, 172 px), the live view inset in its panel
+    // (LiveViewStreamMainPanel at 3, 20), and the colour bar on the right.
     auto* page = new QWidget();
-    auto* col = new QVBoxLayout(page);
-    col->setContentsMargins(0, 0, 0, 0);
-    auto* bar = new QToolBar(page);
-    bar->setObjectName(QStringLiteral("liveToolBar"));
-    bar->setStyleSheet(QStringLiteral("QToolBar { background-color: rgb(35, 35, 35); } QToolButton { color: white; }"));
-    run_ = bar->addAction(QStringLiteral("Run"));
-    run_->setCheckable(true);
-    run_->setShortcut(QKeySequence(Qt::Key_R));
-    connect(run_, &QAction::toggled, this, [this](bool on) { view_->setRunning(on); });
-    palettes_ = new QComboBox(bar);
-    palettes_->setObjectName(QStringLiteral("palettes"));
-    for (int i = 0; i < kPaletteCount; i++) palettes_->addItem(QString::fromLatin1(ircam::palette(i).name.data(), int(ircam::palette(i).name.size())));
-    palettes_->setCurrentIndex(kDefaultLivePalette);
-    connect(palettes_, &QComboBox::currentIndexChanged, this, [this](int i) { view_->settings().livePalette = i; });
-    bar->addWidget(palettes_);
-    invert_ = bar->addAction(QStringLiteral("Invert"));
-    invert_->setCheckable(true);
-    connect(invert_, &QAction::toggled, this, [this](bool on) { view_->settings().invertLive = on; });
-    col->addWidget(bar);
+    page->setAutoFillBackground(true);
+    QPalette pal = page->palette();
+    pal.setColor(QPalette::Window, QColor(35, 35, 35));
+    page->setPalette(pal);
+    auto* outer = new QHBoxLayout(page);
+    outer->setContentsMargins(5, 5, 5, 5);  // panel2 sits at 5, 5 in the form
+    outer->setSpacing(0);
+    tools_ = new LiveViewTools(view_, status_, page);
+    tools_->setFixedWidth(172);
+    outer->addWidget(tools_);
+    auto* col = new QVBoxLayout();
+    col->setContentsMargins(3, 20, 20, 20);
+    outer->addLayout(col, 1);
+
+    // "Invert Color Palette" from the live view's context menu (the rest of that menu comes with its elements).
+    view_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(view_, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+        QMenu menu(view_);
+        QMenu* invert = menu.addMenu(QStringLiteral("Invert Color Palette"));
+        LiveViewSettings& s = view_->settings();
+        invert->addAction(QStringLiteral("Invert Live View Palette"), this, [&s] { s.invertLive = !s.invertLive; });
+        invert->addAction(QStringLiteral("Invert Live View Dual Palette"), this, [&s] { s.invertDual = !s.invertDual; });
+        invert->addAction(QStringLiteral("Invert ColorBar Background Palette"), this, [&s] { s.invertBackground = !s.invertBackground; });
+        menu.exec(view_->mapToGlobal(pos));
+    });
+
     // The live view with the colour bar docked on its right (ColorBarMainPanel, 171 px wide).
     auto* row = new QHBoxLayout();
     row->setContentsMargins(0, 0, 0, 0);
@@ -233,8 +249,8 @@ QWidget* MainWindow::makeStreamPage() {
     colorBar_ = new ColorBarWidget(page);
     colorBar_->setObjectName(QStringLiteral("colorBar"));
     colorBar_->setFixedWidth(171);
-    row->addWidget(colorBar_);
     col->addLayout(row, 1);
+    outer->addWidget(colorBar_);
     connect(view_, &LiveView::pipelineChanged, colorBar_, [this](LivePipeline* p) { colorBar_->setModel(p ? &p->colorBar() : nullptr); });
     connect(view_, &LiveView::frameProcessed, colorBar_, [this] {
         const LiveFrame* f = view_->lastFrame();
@@ -249,6 +265,7 @@ QWidget* MainWindow::makeStreamPage() {
         st.maximum = float(f->maximum);
         st.minimum = float(f->minimum);
         st.centre = float(f->centre);
+        st.unit = view_->unit();
         colorBar_->setState(st);
     });
     return page;
@@ -352,10 +369,32 @@ bool MainWindow::connectSource(int comboIndex, QString* error) {
         return false;
     }
     if (!view_->openCamera(std::move(backend), *chosen, error)) return false;
-    run_->setChecked(true);
+    tools_->syncFromView();
     status_->writeLine("Thermal Camera Is Connected And Ready.", StatusType::Success);  // the legacy connect message
     showPage(StreamPage);
     return true;
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() != QEvent::KeyPress || !tools_) return QMainWindow::eventFilter(watched, event);
+    auto* widget = qobject_cast<QWidget*>(watched);
+    if (!widget) return false;
+    QWidget* window = widget->window();
+    bool ours = window == this;
+    for (QWidget* w : undocked_) ours = ours || (w && window == w);
+    if (!ours) return false;
+    // isLiveViewStreamFormOpen || isTempMeasurementsFormOpen || isSurfacePlotFormOpen.
+    const Page page = currentPage();
+    const bool open = page == StreamPage || page == SurfacePage || page == PlotsPage || isUndocked(StreamPage) ||
+                      isUndocked(SurfacePage) || isUndocked(PlotsPage);
+    if (!open) return false;
+    // Unlike the legacy form, typing into a text field is left alone.
+    QWidget* focus = QApplication::focusWidget();
+    if (qobject_cast<QLineEdit*>(focus) || qobject_cast<QAbstractSpinBox*>(focus)) return false;
+    if (auto* te = qobject_cast<QTextEdit*>(focus); te && !te->isReadOnly()) return false;
+    const QString text = static_cast<QKeyEvent*>(event)->text();
+    if (text.size() != 1) return false;
+    return tools_->handleHotKey(text.front());
 }
 
 void MainWindow::openFile() {

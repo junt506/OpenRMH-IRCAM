@@ -64,6 +64,18 @@ void LivePipeline::regenerateLookUpTable(std::span<const std::uint8_t> cameraFra
     RMH_IRThermalCamera_GenerateThermoGrapicLookUpTable(&camera_, camera_.ThermalCameraSupportPool);
 }
 
+void LivePipeline::readTemperatures(float unitScale, float unitOffset) {
+    if (!haveFrame_) return;
+    const auto temperature = [&](double raw) {
+        return (RMH_IRThermalCamera_ReadPixelTemperature(&camera_, static_cast<unsigned short>(raw), camera_.ThermalCameraSupportPool) *
+                unitScale) + unitOffset;
+    };
+    frame_.maximum = temperature(camera_.Tmax_Tmp_Raw);
+    frame_.minimum = temperature(camera_.Tmin_Tmp_Raw);
+    frame_.centre = temperature(camera_.Center_Tmp_Raw);
+    frame_.average = temperature(camera_.Tavg_Tmp_Raw);
+}
+
 const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame, const LiveViewSettings& s) {
     Impl& d = *d_;
     const unsigned w = camera_.FrameWidth, h = camera_.FrameHeight - camera_.FrameMetadataSize;
@@ -96,14 +108,8 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
     frame_.thermal.assign(pixels + 16, 0);
     camera_.Tavg_Tmp_Raw = RMH_IRThermalCamera_ConvertYUY2To14BitThermalDataArray(&camera_, d.frameBuffer.data(), frame_.thermal.data(), nullptr);
     RMH_IRThermalCamera_ReadCalFrameMetaData(frame_.thermal.data(), &camera_, camera_.ThermalCameraSupportPool);
-    const auto temperature = [&](double raw) {
-        return (RMH_IRThermalCamera_ReadPixelTemperature(&camera_, static_cast<unsigned short>(raw), camera_.ThermalCameraSupportPool) *
-                s.unitScale) + s.unitOffset;
-    };
-    frame_.maximum = temperature(camera_.Tmax_Tmp_Raw);
-    frame_.minimum = temperature(camera_.Tmin_Tmp_Raw);
-    frame_.centre = temperature(camera_.Center_Tmp_Raw);
-    frame_.average = temperature(camera_.Tavg_Tmp_Raw);
+    haveFrame_ = true;
+    readTemperatures(s.unitScale, s.unitOffset);
 
     // Colour bar range and AGC, per range mode.
     frame_.agc.assign(std::size_t(w) * h, 0);

@@ -38,7 +38,7 @@ Nothing is removed; a feature may only be replaced by something that does strict
 
 | ID | Item | Legacy source | Linux | Win | Verified by |
 |---|---|---|---|---|---|
-| LV-01 | Run/Stop (H) and single trigger (O) | `LiveViewTools.h`, `RMH_ThermalViewer_TriggerLiveViewSingleFrameCapture` | — | — | |
+| LV-01 | Run/Stop (H) and single trigger (O) | `LiveViewTools.h`, `RMH_ThermalViewer_TriggerLiveViewSingleFrameCapture` | app (`LiveViewTools` Run/Stop button and H: lime/red; O single trigger: yellow until H) | — | `tests/app` hotkeys test |
 | LV-02 | Max (1), Min (2), Centre (3) labels | `LiveViewTools.h` | — | — | |
 | LV-03 | Up to 10 spot points TM1–TM10 (4), movable | `RMH_OpenGL_Winforms.h` | — | — | |
 | LV-04 | Up to 5 lines (5), max/min/avg along the line, movable/resizable | same | core (walk, stats) | — | `test_live_logic.cpp` (8 line types, rotation, unit conversion); drawing in Phase 3/4 |
@@ -47,17 +47,17 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | LV-07 | Dual-palette box (9), movable, resizable | same | — | — | |
 | LV-08 | Split view with zoom window and draggable border | `RMH_LiveView_ZoomWindow.h` | — | — | |
 | LV-09 | ULTRA resolution (U): bilinear upscale on secondary thread | `SecondaryProcessingThread_DoWork` | core (bilinear routine) | — | `test_image_processing.cpp`; thread in Phase 7 |
-| LV-10 | Enhanced resolution (X): live texture `GL_NEAREST` → `GL_LINEAR` | `RMH_OpenGL_EnableTextureLinearInterpolation` | — | — | |
+| LV-10 | Enhanced resolution (X): live texture `GL_NEAREST` → `GL_LINEAR` | `RMH_OpenGL_EnableTextureLinearInterpolation` | app (Enhanced Resolution button and X: bilinear, on by default as `EnhancedResEnableFlag`) | — | `tests/app` hotkeys test |
 | LV-11 | Sharpening (Y): Gaussian unsharp, strength and deviation | `RMH_ImageProcessing_Library.cpp` | core | — | `test_image_processing.cpp` (kernel, invariants, golden) |
 | LV-12 | Focus assist | same | — | — | |
 | LV-13 | Median, Gaussian 3×3, Laplacian filters | same | core | — | `test_image_processing.cpp` (median fixed, D16) |
-| LV-14 | Fixed aspect ratio (A) | `LiveViewTools.h` | — | — | |
+| LV-14 | Fixed aspect ratio (A) | `LiveViewTools.h` | app (button and A; `LiveView::imageRect`, centred as `CurrentPanelWidth/HeightFixedAspect`, on by default) | — | `tests/app` aspect test |
 | LV-15 | Rotate CW (R) / CCW, rotation by mouse wheel | `RMH_OpenGL_RotateLiveViewCW` | — | — | |
 | LV-16 | Palette inversion | `LiveViewTools.h` | — | — | |
 | LV-17 | Label backgrounds on/off, element colours, element rendering order | `LiveViewStream.h` context menu | — | — | |
 | LV-18 | Undockable tools panel; show/hide colour bar and tools | `HandleFormsOpeningDockingAndUndocking` | — | — | |
 | LV-19 | Context menus: delete one / all elements, Bring To Front / drawing order, crosshair colours (passive, selected, max, min, centre), label colours and backgrounds | `LiveViewStream.h` (58 handlers) | — | — | |
-| LV-20 | Units °C (C), °F (F), K (K) | `TempUnitCButton_Click` | — | — | |
+| LV-20 | Units °C (C), °F (F), K (K) | `TempUnitCButton_Click` | core (`LivePipeline::readTemperatures`); app (C/F/K buttons and hotkeys, legacy messages, manual range restart) | — | `test_live_pipeline.cpp`; `tests/app` hotkeys test |
 | LV-21 | Hotkeys `1–9`, `A C F H K M N O P Q R S T U V X Y` exactly as `HandleLiveViewButtonsHotKeyFunctions` (6 = histogram, P = periodic trigger, T = temp range, S = snapshot, V = record, M/N = logging) | `LiveViewStream.h:119` | — | — | |
 | LV-22 | Statistics window: name, size, FPS, frame count, max/min/avg/span, range usage, drift and drift error, cal values, always-in-front | `StatisticsWindow.h` | — | — | |
 
@@ -67,7 +67,7 @@ Nothing is removed; a feature may only be replaced by something that does strict
 |---|---|---|---|---|---|
 | PAL-01 | All 52 palettes in order: Parula, Turbo, Jet, HSV, Hot, Cool, Spring, Summer, Autumn, Winter, Gray, Bone, Copper, Pink, DarkHot, ColdSpot, ColdHotSpot, BlackRed, Inferno, Magma, Plasma, Lava, LavaHT, InfiRay, BowHC, RainHC, RainHT, Iron, Viridis, Tesla, Helix, Grey10, GreyRed, Iron10, Medical1, Medical2, MidGrey, Prism, Rain, Rain10, DarkRed, Lambda, InfernoEX, IsoRainBow1, IsoRainBow2, IsoTropic, UAVFlying, SpectrumHot, Epsilon, EmissivityMap, AllWhite, AllBlack | `RMH_CustomColorPalette_Resources.h` | core | — | `test_palettes.cpp` |
 | PAL-02 | Each palette **bit-identical** to the 14-bit `[3][16384]` tables (CPU and GPU paths) | same | core (CPU) | — | `test_palettes.cpp` vs `tests/port/palette_digests.py`; GPU path in Phase 3 |
-| PAL-03 | Three palette roles: Live, Dual, ColorBar-background | `LiveViewTools.h` combo boxes | — | — | |
+| PAL-03 | Three palette roles: Live, Dual, ColorBar-background | `LiveViewTools.h` combo boxes | app (`LiveViewTools` live, dual and colour-bar background boxes) | — | `tests/app` tools test |
 | PAL-04 | Custom Palette Creator — **new feature** (legacy `ColorPaletteCreator.h` is an empty form nothing opens); Phase 9 | `ColorPaletteCreator.h` (empty) | — | — | n/a: not a lost feature |
 
 ## Colour bar and histogram (manual §5, §6)

@@ -131,4 +131,4 @@ OpenCV FFmpeg DLL is LGPL — keep it as a separate DLL.
 - `src/WelcomeScreen.h` — "Visit My Website: https://rmg-engineering.com/" and a contact prompt.
 - File headers naming the author. (These are attribution and should normally stay.)
 
-The icons and logo in `app/resources/maingui/` are the author's, extracted unchanged from `src/MainGUI.resx` (same licence as the original project).
+The icons and logo in `app/resources/` are the author's, extracted unchanged from the legacy `.resx` files (same licence as the original project).

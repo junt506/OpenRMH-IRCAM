@@ -56,6 +56,8 @@ public:
 
     // Draws the frame over the whole viewport of the currently bound framebuffer (normalised colour output).
     void draw(int viewportWidth, int viewportHeight, bool invert, Upscale upscale = Upscale::Nearest);
+    // The same into the viewport rectangle (x, y) .. (x + width, y + height), y from the bottom as glViewport.
+    void draw(int x, int y, int viewportWidth, int viewportHeight, bool invert, Upscale upscale = Upscale::Nearest);
 
     // Verification path: renders at native size into a 16-bit integer framebuffer and reads it back as RGB16, row 0
     // first; equal to RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData's output. Empty on failure.
