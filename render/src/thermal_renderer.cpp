@@ -48,36 +48,74 @@ void main() {
 }
 )";
 
-const char* kDisplayFragment = R"(
+const char* kInterpolate = R"(
 in vec2 uv;
-out vec4 color;
-uniform int upscale;  // 0 nearest, 1 bilinear (on the grayscale field)
-void main() {
+uniform int upscale;  // 0 nearest, 1 bilinear, 2 bicubic (Catmull-Rom), 3 Lanczos-3 -- all on the grayscale field
+const float PI = 3.14159265358979;
+float sampleGray(ivec2 p, ivec2 size) { return float(texelFetch(gray, clamp(p, ivec2(0), size - 1), 0).r); }
+float catmullRom(float x) {
+    x = abs(x);
+    if (x < 1.0) return 1.5 * x * x * x - 2.5 * x * x + 1.0;
+    if (x < 2.0) return -0.5 * x * x * x + 2.5 * x * x - 4.0 * x + 2.0;
+    return 0.0;
+}
+float lanczos3(float x) {
+    x = abs(x);
+    if (x < 1e-6) return 1.0;
+    if (x >= 3.0) return 0.0;
+    float px = PI * x;
+    return 3.0 * sin(px) * sin(px / 3.0) / (px * px);
+}
+// Separable filter of radius r around texel-space position t; weights normalised (exact at sample centres).
+float filtered(vec2 t, ivec2 size, int radius, bool lanczos) {
+    vec2 c = t - 0.5;
+    ivec2 i0 = ivec2(floor(c));
+    vec2 f = c - floor(c);
+    float sum = 0.0, wsum = 0.0;
+    for (int j = 1 - radius; j <= radius; j++) {
+        float wy = lanczos ? lanczos3(float(j) - f.y) : catmullRom(float(j) - f.y);
+        for (int i = 1 - radius; i <= radius; i++) {
+            float wx = lanczos ? lanczos3(float(i) - f.x) : catmullRom(float(i) - f.x);
+            sum += wx * wy * sampleGray(i0 + ivec2(i, j), size);
+            wsum += wx * wy;
+        }
+    }
+    return sum / wsum;
+}
+uint interpolatedGray() {
     ivec2 size = textureSize(gray, 0);
     vec2 t = vec2(uv.x, 1.0 - uv.y) * vec2(size);  // texel space, row 0 at the top
-    uint g;
+    float v;
     if (upscale == 0) {
-        ivec2 p = clamp(ivec2(floor(t)), ivec2(0), size - 1);
-        g = texelFetch(gray, p, 0).r;
-    } else {
+        v = sampleGray(ivec2(floor(t)), size);
+    } else if (upscale == 1) {
         vec2 c = t - 0.5;
         ivec2 i0 = ivec2(floor(c));  // neighbours from the unclamped position, so edges repeat the edge pixel
-        ivec2 p0 = clamp(i0, ivec2(0), size - 1);
-        ivec2 p1 = clamp(i0 + 1, ivec2(0), size - 1);
         vec2 f = clamp(c - floor(c), 0.0, 1.0);
-        float a = float(texelFetch(gray, p0, 0).r), b = float(texelFetch(gray, ivec2(p1.x, p0.y), 0).r);
-        float c0 = float(texelFetch(gray, ivec2(p0.x, p1.y), 0).r), d = float(texelFetch(gray, p1, 0).r);
-        g = uint(round(mix(mix(a, b, f.x), mix(c0, d, f.x), f.y)));
+        v = mix(mix(sampleGray(i0, size), sampleGray(i0 + ivec2(1, 0), size), f.x),
+                mix(sampleGray(i0 + ivec2(0, 1), size), sampleGray(i0 + ivec2(1, 1), size), f.x), f.y);
+    } else {
+        v = filtered(t, size, upscale == 2 ? 2 : 3, upscale == 3);
     }
-    color = vec4(vec3(lookup(g)) / 65535.0, 1.0);
+    return uint(clamp(round(v), 0.0, 16383.0));
 }
+)";
+
+const char* kDisplayFragment = R"(
+out vec4 color;
+void main() { color = vec4(vec3(lookup(interpolatedGray())) / 65535.0, 1.0); }
+)";
+
+const char* kGrayFragment = R"(
+out uvec4 color;
+void main() { color = uvec4(interpolatedGray(), 0u, 0u, 1u); }
 )";
 
 }  // namespace
 
 struct ThermalRenderer::Impl {
     QOpenGLFunctions_3_3_Core* gl = nullptr;
-    GLuint vao = 0, grayTex = 0, paletteTex = 0, exactProgram = 0, displayProgram = 0;
+    GLuint vao = 0, grayTex = 0, paletteTex = 0, exactProgram = 0, displayProgram = 0, grayProgram = 0;
     std::uint32_t w = 0, h = 0;
     int paletteIndex = -1;
 
@@ -159,8 +197,9 @@ bool ThermalRenderer::initialize(std::string* error) {
     }
     auto* gl = d_->gl;
     d_->exactProgram = d_->link(kExactFragment, error);
-    d_->displayProgram = d_->exactProgram ? d_->link(kDisplayFragment, error) : 0;
-    if (!d_->exactProgram || !d_->displayProgram) {
+    d_->displayProgram = d_->exactProgram ? d_->link(std::string(kInterpolate) + kDisplayFragment, error) : 0;
+    d_->grayProgram = d_->displayProgram ? d_->link(std::string(kInterpolate) + kGrayFragment, error) : 0;
+    if (!d_->exactProgram || !d_->displayProgram || !d_->grayProgram) {
         release();
         return false;
     }
@@ -180,13 +219,14 @@ void ThermalRenderer::release() {
     auto* gl = d_->gl;
     if (d_->exactProgram) gl->glDeleteProgram(d_->exactProgram);
     if (d_->displayProgram) gl->glDeleteProgram(d_->displayProgram);
+    if (d_->grayProgram) gl->glDeleteProgram(d_->grayProgram);
     if (d_->vao) gl->glDeleteVertexArrays(1, &d_->vao);
     const GLuint textures[] = {d_->grayTex, d_->paletteTex};
     gl->glDeleteTextures(2, textures);
     *d_ = Impl{};
 }
 
-bool ThermalRenderer::initialized() const { return d_->gl && d_->exactProgram && d_->displayProgram; }
+bool ThermalRenderer::initialized() const { return d_->gl && d_->exactProgram && d_->displayProgram && d_->grayProgram; }
 
 bool ThermalRenderer::setPalette(int index) {
     if (!d_->gl) return false;
@@ -230,9 +270,43 @@ void ThermalRenderer::draw(int viewportWidth, int viewportHeight, bool invert, U
     if (!initialized() || d_->w == 0) return;
     auto* gl = d_->gl;
     d_->bindInputs(d_->displayProgram, invert);
-    gl->glUniform1i(gl->glGetUniformLocation(d_->displayProgram, "upscale"), upscale == Upscale::Nearest ? 0 : 1);
+    gl->glUniform1i(gl->glGetUniformLocation(d_->displayProgram, "upscale"), static_cast<int>(upscale));
     gl->glViewport(0, 0, viewportWidth, viewportHeight);
     gl->glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+std::vector<std::uint16_t> ThermalRenderer::renderGray(int viewportWidth, int viewportHeight, Upscale upscale) {
+    std::vector<std::uint16_t> out;
+    if (!initialized() || d_->w == 0 || viewportWidth <= 0 || viewportHeight <= 0) return out;
+    auto* gl = d_->gl;
+    GLint previousFbo = 0;
+    gl->glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFbo);
+    GLuint fbo = 0, target = 0;
+    gl->glGenTextures(1, &target);
+    gl->glBindTexture(GL_TEXTURE_2D, target);
+    gl->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16UI, viewportWidth, viewportHeight, 0, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, nullptr);
+    gl->glGenFramebuffers(1, &fbo);
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
+    if (gl->glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+        d_->bindInputs(d_->grayProgram, false);
+        gl->glUniform1i(gl->glGetUniformLocation(d_->grayProgram, "upscale"), static_cast<int>(upscale));
+        gl->glViewport(0, 0, viewportWidth, viewportHeight);
+        gl->glDrawArrays(GL_TRIANGLES, 0, 3);
+        std::vector<std::uint16_t> rgba(std::size_t(viewportWidth) * viewportHeight * 4);
+        gl->glPixelStorei(GL_PACK_ALIGNMENT, 2);
+        gl->glReadPixels(0, 0, viewportWidth, viewportHeight, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, rgba.data());
+        if (gl->glGetError() == GL_NO_ERROR) {
+            out.resize(std::size_t(viewportWidth) * viewportHeight);
+            for (int y = 0; y < viewportHeight; y++)  // GL row 0 is the bottom of the view
+                for (int x = 0; x < viewportWidth; x++)
+                    out[std::size_t(y) * viewportWidth + x] = rgba[(std::size_t(viewportHeight - 1 - y) * viewportWidth + x) * 4];
+        }
+    }
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(previousFbo));
+    gl->glDeleteFramebuffers(1, &fbo);
+    gl->glDeleteTextures(1, &target);
+    return out;
 }
 
 std::vector<std::uint16_t> ThermalRenderer::renderExact(bool invert) {
