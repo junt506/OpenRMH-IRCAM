@@ -75,7 +75,7 @@ private:
     bool setupBuffers(std::string* error);
     void releaseBuffers();
     void run(FrameCallback onFrame);
-    void emit(const HotplugEvent& event);
+    void emitHotplug(const HotplugEvent& event);
 
     Options options_;
     DeviceInfo device_;
