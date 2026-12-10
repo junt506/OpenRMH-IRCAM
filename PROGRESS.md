@@ -6,7 +6,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 ## Current
 - **Phase:** 2 — Camera backends + replay
 - **Step:** 2.3 desktop P2 enumeration (replug measurements), P2 fixture (owner's OK), libusb vendor helper / P3, DirectShow wrapper
-- **Waiting on owner:** OK to commit the HC-1 room snapshot as the first P2 fixture; does the shutter click at stream start?
+- **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
 ## Phase status
@@ -171,6 +171,9 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   perfectly. Details and open measurements in `docs/port/HC-0.md`.
 - The P2 pauses 2.8 s after frame 0 of every stream but the first after plug-in; `CaptureStats` reports it as
   start-up delay and measures the rate from the second frame (unit-tested; real camera: 25.00 fps, start-up 2796 ms).
+
+- First real P2 fixtures: `tests/fixtures/thermal-master-p2/2026-12-09-{room,hand}-hc1` (owner's OK). The Python
+  reference (`check_fixtures.py`, CI) and the C++ core (`port.tools`) both match `expected.json`.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

@@ -1,0 +1,23 @@
+{
+  "contributor": "junt506",
+  "date": "2026-12-09",
+  "camera": {
+    "model": "Thermal Master P2",
+    "list_entry": "Thermal Master P2",
+    "windows_device_name": "n/a: captured on Linux (V4L2 card \"Camera: Camera\", USB product \"Camera\", Raysentek Co.,Ltd)",
+    "usb_id": "3474:4281",
+    "pool": 4,
+    "firmware": "bcdDevice 2.00",
+    "serial_or_note": "HC-1 unit (serial not recorded)"
+  },
+  "program": {
+    "version": "OpenRMH-IRCAM port, ircam-capture (V4L2 backend), main 222af10",
+    "csv_unit": "C"
+  },
+  "settings": {
+    "temperature_range": "low",
+    "warm_up_minutes": 5,
+    "calibrated_before_capture": false
+  },
+  "scene": "HC-1 (docs/port/HC-1.md): an open hand about 30 cm from the lens filling the frame; firmware raw/64-273.15 range 30.5-31.6 C. No reference thermometer. Range is the camera's power-on range."
+}

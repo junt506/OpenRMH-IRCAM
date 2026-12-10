@@ -89,6 +89,19 @@ class Tools(unittest.TestCase):
         self.assertEqual(len(again), 1)
         self.assertEqual(raw.read_png_rgb(again[0].read_bytes()), raw.read_png_rgb(snapshots[0].read_bytes()))
 
+    def test_core_decodes_every_hardware_fixture_as_pinned(self):
+        # Real camera data (tests/fixtures, docs/HARDWARE-VALIDATION.md): check_fixtures.py holds the Python
+        # reference to expected.json; this holds the C++ core to the same file (ADR-008).
+        pinned = sorted((ROOT / "tests" / "fixtures").glob("*/*/expected.json"))
+        self.assertTrue(pinned, "no hardware fixtures found")
+        for expected in pinned:
+            with self.subTest(fixture=expected.parent.relative_to(ROOT).as_posix()):
+                capture = json.loads((expected.parent / "capture.json").read_text())
+                flag = "2" if capture["settings"]["temperature_range"] == "high" else "1"
+                got = json.loads(run(TOOLS / "ircam-raw", "summary", expected.parent / "snapshot.png",
+                                     "--range-flag", flag).stdout)
+                self.assertSame(json.loads(expected.read_text()), got)
+
     def test_capture_without_a_camera_fails_cleanly(self):
         out = run(TOOLS / "ircam-capture", "--backend", "replay", "--device", self.dir / "missing.avi", check=False)
         self.assertEqual(out.returncode, 1)
