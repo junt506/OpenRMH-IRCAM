@@ -235,6 +235,11 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   environment correction (`ObjectEnvirTempCorrectionFactor`), which `setupLiveCamera` leaves at 0 as the legacy
   connect does; the live pipeline (Phase 4) computes it per frame.
 
+### 3.5 2D plot data model (2026-12-10, branch `port/3-plot2d`)
+- `core/plot2d` (`Plot2DModel`): 10 data sets × 1000 samples, render offset revealing data from the right, per-set
+  max/min skipping the newest sample, the Y range one plot pass behind (legacy call order kept as separate calls),
+  axes-to-pixel mapping. D29 (off-by-one index check, broken rendering-order getter) fixed in the port.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

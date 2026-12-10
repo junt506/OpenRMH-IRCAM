@@ -20,6 +20,7 @@ add_library(ircam_core STATIC
     src/live_camera.cpp
     src/colorbar.cpp
     src/histogram.cpp
+    src/plot2d.cpp
     src/camera_profile.cpp
     legacy/RMH_MathConversions_Core.cpp
     legacy/RMH_ThermalCameraSupport_Core.cpp
