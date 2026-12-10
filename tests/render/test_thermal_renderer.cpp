@@ -251,3 +251,47 @@ TEST_CASE("upscalers: ramps, and ringing kept inside the 14-bit range") {
     }
     r.release();
 }
+
+TEST_CASE("renderer: formatted palette tables and the dual box are bit-exact to the legacy overlay routine") {
+    if (!haveGl()) return;
+    ThermalRenderer r;
+    REQUIRE(r.initialize());
+    const std::uint32_t w = 256, h = 192;
+    const auto gray = testFrame(w, h);
+    r.uploadGray(gray.data(), w, h);
+    // Two arbitrary tables (random, so a mix-up between them cannot pass).
+    static unsigned short live[3][16384], dual[3][16384];
+    std::mt19937 rng(42);
+    for (auto* t : {&live, &dual})
+        for (auto& row : *t)
+            for (auto& v : row) v = static_cast<unsigned short>(rng());
+    REQUIRE(r.setPaletteTable(live));
+    CHECK(r.palette() == -1);
+    REQUIRE(r.setDualPalette(dual));
+
+    struct Box { unsigned x, y, w, h; };
+    const Box boxes[] = {{40, 30, 64, 48}, {230, 100, 60, 10}, {0, 0, 0, 20}, {10, 180, 20, 40}};  // inside, wraps, empty, off the bottom
+    for (const Box& b : boxes)
+        for (bool invLive : {false, true})
+            for (bool invDual : {false, true}) {
+                CAPTURE(b.x);
+                CAPTURE(b.w);
+                CAPTURE(invLive);
+                CAPTURE(invDual);
+                r.setDualBox(true, b.x, b.y, b.w, b.h, invDual);
+                const auto gpu = r.renderExact(invLive);
+                std::vector<std::uint16_t> cpu(std::size_t(w) * h * 3);
+                auto in = gray;
+                RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData(in.data(), cpu.data(), w, h, live, dual, invLive, invDual,
+                                                                              b.x, b.y, b.w, b.h);
+                std::size_t diffs = 0;
+                for (std::size_t i = 0; i < cpu.size(); i++) diffs += gpu[i] != cpu[i];
+                CHECK(diffs == 0);
+            }
+    r.setDualBox(false, 40, 30, 64, 48, false);  // off: the live table everywhere
+    std::vector<std::uint16_t> cpu(std::size_t(w) * h * 3);
+    auto in = gray;
+    RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData(in.data(), w, h, live, false, cpu.data());
+    CHECK(r.renderExact(false) == cpu);
+    r.release();
+}

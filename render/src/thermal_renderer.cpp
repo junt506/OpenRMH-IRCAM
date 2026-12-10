@@ -29,11 +29,32 @@ void main() {
 const char* kLookup = R"(
 uniform usampler2D gray;
 uniform usampler2D palette;
+uniform usampler2D dualPalette;
 uniform bool invert;
-uvec3 lookup(uint g) {
+uniform bool dualEnabled;
+uniform bool dualInvert;
+uniform uint dualStart;   // y0 * W + x0
+uniform uint dualWidth;   // <= W
+uniform uint dualHeight;
+uvec3 fetchPalette(usampler2D p, uint g, bool inv) {
     uint i = min(g, 16383u);
-    if (invert) i = 16383u - i;
-    return texelFetch(palette, ivec2(int(i & 127u), int(i >> 7)), 0).rgb;
+    if (inv) i = 16383u - i;
+    return texelFetch(p, ivec2(int(i & 127u), int(i >> 7)), 0).rgb;
+}
+// The legacy overlay box, on the flattened index of source pixel p.
+bool inDualBox(ivec2 p) {
+    if (!dualEnabled) return false;
+    // Width 0: the legacy stop index start + 0 - 1 wraps to 0xFFFFFFFF when the box starts at index 0, so the whole
+    // frame takes the dual palette; anywhere else nothing does (D31).
+    if (dualWidth == 0u) return dualStart == 0u && dualHeight > 0u;
+    uint w = uint(textureSize(gray, 0).x);
+    uint j = uint(p.y) * w + uint(p.x);
+    if (j < dualStart) return false;
+    uint d = j - dualStart;
+    return d / w < dualHeight && d % w < dualWidth;
+}
+uvec3 lookupAt(uint g, ivec2 p) {
+    return inDualBox(p) ? fetchPalette(dualPalette, g, dualInvert) : fetchPalette(palette, g, invert);
 }
 )";
 
@@ -44,7 +65,7 @@ void main() {
     ivec2 size = textureSize(gray, 0);
     ivec2 p = ivec2(gl_FragCoord.xy);
     p.y = size.y - 1 - p.y;  // row 0 of the frame at the top
-    color = uvec4(lookup(texelFetch(gray, p, 0).r), 65535u);
+    color = uvec4(lookupAt(texelFetch(gray, p, 0).r, p), 65535u);
 }
 )";
 
@@ -82,9 +103,10 @@ float filtered(vec2 t, ivec2 size, int radius, bool lanczos) {
     }
     return sum / wsum;
 }
-uint interpolatedGray() {
+uint interpolatedGray(out ivec2 nearest) {
     ivec2 size = textureSize(gray, 0);
     vec2 t = vec2(uv.x, 1.0 - uv.y) * vec2(size);  // texel space, row 0 at the top
+    nearest = clamp(ivec2(floor(t)), ivec2(0), size - 1);  // decides the dual-box membership
     float v;
     if (upscale == 0) {
         v = sampleGray(ivec2(floor(t)), size);
@@ -103,19 +125,28 @@ uint interpolatedGray() {
 
 const char* kDisplayFragment = R"(
 out vec4 color;
-void main() { color = vec4(vec3(lookup(interpolatedGray())) / 65535.0, 1.0); }
+void main() {
+    ivec2 p;
+    uint g = interpolatedGray(p);
+    color = vec4(vec3(lookupAt(g, p)) / 65535.0, 1.0);
+}
 )";
 
 const char* kGrayFragment = R"(
 out uvec4 color;
-void main() { color = uvec4(interpolatedGray(), 0u, 0u, 1u); }
+void main() {
+    ivec2 p;
+    color = uvec4(interpolatedGray(p), 0u, 0u, 1u);
+}
 )";
 
 }  // namespace
 
 struct ThermalRenderer::Impl {
     QOpenGLFunctions_3_3_Core* gl = nullptr;
-    GLuint vao = 0, grayTex = 0, paletteTex = 0, exactProgram = 0, displayProgram = 0, grayProgram = 0;
+    GLuint vao = 0, grayTex = 0, paletteTex = 0, dualTex = 0, exactProgram = 0, displayProgram = 0, grayProgram = 0;
+    bool dualEnabled = false, dualInvert = false;
+    unsigned dualX = 0, dualY = 0, dualW = 0, dualH = 0;
     std::uint32_t w = 0, h = 0;
     int paletteIndex = -1;
 
@@ -157,6 +188,7 @@ struct ThermalRenderer::Impl {
         gl->glUseProgram(p);
         gl->glUniform1i(gl->glGetUniformLocation(p, "gray"), 0);
         gl->glUniform1i(gl->glGetUniformLocation(p, "palette"), 1);
+        gl->glUniform1i(gl->glGetUniformLocation(p, "dualPalette"), 2);
         return p;
     }
     static GLuint newIntegerTexture(QOpenGLFunctions_3_3_Core* gl) {
@@ -176,6 +208,15 @@ struct ThermalRenderer::Impl {
         gl->glBindTexture(GL_TEXTURE_2D, grayTex);
         gl->glActiveTexture(GL_TEXTURE1);
         gl->glBindTexture(GL_TEXTURE_2D, paletteTex);
+        gl->glActiveTexture(GL_TEXTURE2);
+        gl->glBindTexture(GL_TEXTURE_2D, dualTex);
+        const unsigned width = w ? std::min(dualW, w) : 0;
+        gl->glUniform1i(gl->glGetUniformLocation(program, "dualEnabled"), dualEnabled && w ? 1 : 0);
+        gl->glUniform1i(gl->glGetUniformLocation(program, "dualInvert"), dualInvert ? 1 : 0);
+        gl->glUniform1ui(gl->glGetUniformLocation(program, "dualStart"), dualY * w + dualX);
+        gl->glUniform1ui(gl->glGetUniformLocation(program, "dualWidth"), width);
+        gl->glUniform1ui(gl->glGetUniformLocation(program, "dualHeight"), dualH);
+        gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindVertexArray(vao);
     }
 };
@@ -206,7 +247,8 @@ bool ThermalRenderer::initialize(std::string* error) {
     gl->glGenVertexArrays(1, &d_->vao);
     d_->grayTex = Impl::newIntegerTexture(gl);
     d_->paletteTex = Impl::newIntegerTexture(gl);
-    if (!setPalette(kDefaultLivePalette)) {
+    d_->dualTex = Impl::newIntegerTexture(gl);
+    if (!setPalette(kDefaultLivePalette) || !setDualPalette(nullptr)) {
         if (error) *error = "palette upload failed";
         release();
         return false;
@@ -221,30 +263,60 @@ void ThermalRenderer::release() {
     if (d_->displayProgram) gl->glDeleteProgram(d_->displayProgram);
     if (d_->grayProgram) gl->glDeleteProgram(d_->grayProgram);
     if (d_->vao) gl->glDeleteVertexArrays(1, &d_->vao);
-    const GLuint textures[] = {d_->grayTex, d_->paletteTex};
-    gl->glDeleteTextures(2, textures);
+    const GLuint textures[] = {d_->grayTex, d_->paletteTex, d_->dualTex};
+    gl->glDeleteTextures(3, textures);
     *d_ = Impl{};
 }
 
 bool ThermalRenderer::initialized() const { return d_->gl && d_->exactProgram && d_->displayProgram && d_->grayProgram; }
 
+namespace {
+bool uploadPalette(QOpenGLFunctions_3_3_Core* gl, GLuint texture, const std::uint16_t* r, const std::uint16_t* g, const std::uint16_t* b) {
+    std::vector<std::uint16_t> rgba(std::size_t(kPaletteEntries) * 4);
+    for (int i = 0; i < kPaletteEntries; i++) {
+        rgba[std::size_t(i) * 4 + 0] = r[i];
+        rgba[std::size_t(i) * 4 + 1] = g[i];
+        rgba[std::size_t(i) * 4 + 2] = b[i];
+        rgba[std::size_t(i) * 4 + 3] = 65535;
+    }
+    gl->glBindTexture(GL_TEXTURE_2D, texture);
+    gl->glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+    gl->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16UI, kPaletteSide, kPaletteSide, 0, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, rgba.data());
+    return gl->glGetError() == GL_NO_ERROR;
+}
+}  // namespace
+
 bool ThermalRenderer::setPalette(int index) {
     if (!d_->gl) return false;
     const PaletteView p = ircam::palette(index);
     if (!p.r) return false;
-    std::vector<std::uint16_t> rgba(std::size_t(kPaletteEntries) * 4);
-    for (int i = 0; i < kPaletteEntries; i++) {
-        rgba[std::size_t(i) * 4 + 0] = p.r[i];
-        rgba[std::size_t(i) * 4 + 1] = p.g[i];
-        rgba[std::size_t(i) * 4 + 2] = p.b[i];
-        rgba[std::size_t(i) * 4 + 3] = 65535;
-    }
-    auto* gl = d_->gl;
-    gl->glBindTexture(GL_TEXTURE_2D, d_->paletteTex);
-    gl->glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
-    gl->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16UI, kPaletteSide, kPaletteSide, 0, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, rgba.data());
+    if (!uploadPalette(d_->gl, d_->paletteTex, p.r, p.g, p.b)) return false;
     d_->paletteIndex = index;
-    return gl->glGetError() == GL_NO_ERROR;
+    return true;
+}
+
+bool ThermalRenderer::setPaletteTable(const unsigned short (*rgb)[16384]) {
+    if (!d_->gl || !rgb) return false;
+    d_->paletteIndex = -1;
+    return uploadPalette(d_->gl, d_->paletteTex, rgb[0], rgb[1], rgb[2]);
+}
+
+bool ThermalRenderer::setDualPalette(const unsigned short (*rgb)[16384]) {
+    if (!d_->gl) return false;
+    if (!rgb) {  // a placeholder until a dual palette is set: the default dual palette
+        const PaletteView p = ircam::palette(kDefaultDualPalette);
+        return uploadPalette(d_->gl, d_->dualTex, p.r, p.g, p.b);
+    }
+    return uploadPalette(d_->gl, d_->dualTex, rgb[0], rgb[1], rgb[2]);
+}
+
+void ThermalRenderer::setDualBox(bool enabled, unsigned x, unsigned y, unsigned width, unsigned height, bool invert) {
+    d_->dualEnabled = enabled;
+    d_->dualX = x;
+    d_->dualY = y;
+    d_->dualW = width;
+    d_->dualH = height;
+    d_->dualInvert = invert;
 }
 
 int ThermalRenderer::palette() const { return d_->paletteIndex; }

@@ -37,7 +37,17 @@ public:
     bool initialized() const;
 
     bool setPalette(int index);  // legacy palette index 0..51
-    int palette() const;
+    int palette() const;         // the index last set with setPalette, -1 after setPaletteTable
+    // Any 16384-entry table, e.g. the live view's formatted palette (LivePipeline): rgb[0..2] point to 16384 values.
+    bool setPaletteTable(const unsigned short (*rgb)[16384]);
+
+    // The dual-palette box (RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData): pixels of the box are
+    // mapped through `rgb` (inverted with `invert`), the rest through the live palette. The box is defined on the
+    // flattened pixel index as the legacy routine does: `width` consecutive pixels from y*W + x per row, for `height`
+    // rows, so a box past the right edge continues at the start of the next row. width is clamped to the frame width;
+    // a zero-width box at (0, 0) covers the whole frame, as the legacy index arithmetic does (D31).
+    bool setDualPalette(const unsigned short (*rgb)[16384]);
+    void setDualBox(bool enabled, unsigned x, unsigned y, unsigned width, unsigned height, bool invert);
 
     // AGC'd frame, values 0..16383 (larger values are clamped, where the legacy code would read past its table).
     void uploadGray(const std::uint16_t* gray, std::uint32_t width, std::uint32_t height);
