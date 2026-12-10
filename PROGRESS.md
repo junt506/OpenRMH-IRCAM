@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 2 — Camera backends + replay
-- **Step:** 2.3 desktop P2 enumeration (replug measurements), P2 fixture (owner's OK), libusb vendor helper / P3, DirectShow wrapper
+- **Step:** 2.4 doctor: show which USB controller a camera is on (chipset vs CPU) + setup-guide note; then libusb vendor helper / P3, DirectShow wrapper
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
@@ -174,6 +174,10 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 - First real P2 fixtures: `tests/fixtures/thermal-master-p2/2026-12-09-{room,hand}-hc1` (owner's OK). The Python
   reference (`check_fixtures.py`, CI) and the C++ core (`port.tools`) both match `expected.json`.
+
+- **Desktop P2 connection fixed (21:16):** CPU-controller USB-A port (`7-2`, Raphael 1022:15b7) via a passive
+  C-to-A adapter: 5/5 instant plug-ins. Chipset controller ports (1022:43f7) and anything through the hub chip in
+  the owner's socket cable fail. `docs/port/HC-0.md`.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
