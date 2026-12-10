@@ -6,7 +6,24 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 ## Current
 - **Phase:** 2 — Camera backends + replay
 - **Step:** 2.3 libusb vendor helper / P3 protocol (needs HC-0 packages), DirectShow wrapper; HC-0 + HC-1 requested (PR #9 merged)
-- **Waiting on owner:** HC-0 (packages, udev rule; sudo) and HC-1 (first light; no sudo) — both in `HARDWARE_TEST_REQUEST.md`.
+- **Waiting on owner:** HC-0 and HC-1, run on the **laptop** (`HARDWARE_TEST_REQUEST.md` §0).
+- **HC-0 status (2026-12-09 19:05):** packages + udev rule installed OK. P2 fails USB enumeration on this PC
+  (`error -71`, "device not accepting address"), on chipset root port `1-3` and behind the VIA hub `5-1.1`;
+  it enumerated once (18:52:56, `3474:4281`, Mfr "Raysentek Co.,Ltd", Product "Camera", bcdDevice 2.00, UVC 1.10,
+  uvcvideo bound). The camera works on the owner's Windows PC. `old_scheme_first=Y` did not help (reverted).
+  Lead: PC resumed from suspend at 18:27 with `xHC error in resume, USBSTS 0x401, Reinit` on 13:00.0 and 15:00.0.
+  19:10 cold boot: no change (fails at boot on `5-1.1`, then on `1-3`). 19:18 port `3-2` (controller 15:00.0)
+  fails; 19:20/19:28 a second cable fails on `1-3`. `5-1` (VIA 2109:2210) is a hub inside the PC. Same camera + same
+  cable work on another (Windows) PC's USB-A port, so camera and cables are fine: it is this PC (Linux or its USB).
+  No known P2-on-Linux issue found (it is a plain UVC device elsewhere). Next: CPU-controller root port (bus 7, the
+  Yeti X port); then kernel 6.17.13 (6.15.9 also installed); then BIOS update / Fedora live USB.
+  19:31–19:35: also fails on the CPU controller (bus 7, through the socket cable's VIA hub, which is *in the cable*)
+  and on ports `1-3`/`3-1`; `2109:2210:o` (HUB_SLOW_RESET) was set but never applied (hub not replugged).
+  **Resolved for the checkpoints:** the P2 connects normally on the owner's **laptop** (same Fedora 42). So Linux and
+  the camera are fine; it is this desktop's USB with this camera. Owner declines BIOS/kernel changes. HC-0/HC-1 now
+  run on the laptop (`HARDWARE_TEST_REQUEST.md` §0). Desktop fix later, hardware only (powered hub / PCIe USB card).
+  Note for the app: a P2 that never enumerates is invisible to software — doctor/docs must point users at the
+  kernel log (`error -71`) and suggest another port/hub/computer.
 
 ## Phase status
 

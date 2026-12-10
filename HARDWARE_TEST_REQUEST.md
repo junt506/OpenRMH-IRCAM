@@ -7,6 +7,47 @@ and capture what the Thermal Master P2 reports about itself so Phase 2 and Phase
 **HC-1 (section 7) needs no sudo and no new packages**: you can do it before, after or without HC-0. Work
 continues on the rest of Phase 2 while either is pending.
 
+## 0. Run HC-0 and HC-1 on the laptop (the desktop's USB does not connect the P2)
+
+The P2 fails the USB handshake on every port of the desktop (`error -71`), but connects normally on the laptop
+(same Fedora 42). So run both checkpoints on the **laptop**. These steps replace sections 1–3 and 7 there; the
+pass/fail tables (sections 4 and 9) are unchanged. About 25 minutes in total.
+
+**On the laptop** (copy-paste each block; one `sudo` block):
+
+```bash
+# 1. Packages for the tools (needs sudo, ≈ 3 min)
+sudo dnf install -y git cmake ninja-build gcc-c++ v4l-utils usbutils acl
+```
+
+```bash
+# 2. Get the project (no sudo)
+git clone https://github.com/junt506/OpenRMH-IRCAM.git ~/OpenRMH-IRCAM
+cd ~/OpenRMH-IRCAM
+```
+
+```bash
+# 3. Camera udev rule (needs sudo), then unplug and replug the P2
+sudo install -m 0644 packaging/linux/70-openrmh-ircam.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+4. With the P2 plugged in, run the **section 3** block below, but start it with `cd ~/OpenRMH-IRCAM` instead of the
+   desktop path.
+5. Build and run HC-1 (sections 8 and 9 below are the same on the laptop):
+
+```bash
+cd ~/OpenRMH-IRCAM
+cmake --preset linux-gcc-release && cmake --build --preset linux-gcc-release --target ircam-doctor ircam-capture
+```
+
+**Then bring the results to the desktop:** copy `~/OpenRMH-IRCAM/hc0-p2-info.txt` and the whole
+`~/OpenRMH-IRCAM/hc1/` folder into `/home/qewave/Projects/thermal/OpenRMH-IRCAM/` on the desktop (USB stick,
+`scp`, whatever is easiest), and say "HC-0 done" / "HC-1 done". Nothing is uploaded anywhere.
+
+Also useful (one line, laptop): `{ uname -r; lsusb -t; } > hc0-laptop-usb.txt` — copy that file over too, so
+the desktop problem can be compared against a machine where it works.
+
 ## 1. Install packages (≈ 5 min, needs sudo)
 
 ```bash
