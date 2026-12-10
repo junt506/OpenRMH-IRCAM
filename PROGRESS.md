@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 2 — Camera backends + replay
-- **Step:** 2.5 libusb vendor helper / P3 protocol, DirectShow wrapper (Windows); owner is buying hub-free cables for the ceiling run (test 5/5 on port 7-2 when they arrive)
+- **Step:** 2.6 Windows: wrap the DirectShow/WinUSB camera code as ICameraBackend (CI-built); then Phase 3 renderer. Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
@@ -185,6 +185,12 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   kernel log. `ircam-doctor` prints each camera's USB path and "Failed USB connections this boot" (`journalctl -k`, or
   `--kernel-log FILE`). Tested on fake sysfs trees, real HC-0 log lines and the real desktop. Setup note in
   `docs/SUPPORTED-CAMERAS.md`.
+
+### 2.5 Thermal Master P3 over libusb (2026-12-09, branch `port/2-p3-libusb`)
+- ADR-013: `camera/p3_protocol` (transport-independent, byte-for-byte tests against a scripted transport: payload,
+  CRC, poll sequence, retries, packet skipping, pool 5 padding) and `P3LibusbBackend` (optional, libusb via
+  pkg-config; CI's Fedora job now installs libusb1-devel). `ircam-capture --backend p3`, P3 listing in
+  `ircam-doctor`. **Untested on a real P3** (nobody here owns one).
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

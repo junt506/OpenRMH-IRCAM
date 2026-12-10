@@ -27,7 +27,7 @@ jobs:
         preset: [linux-gcc-debug, linux-asan]
     steps:
       - name: Install build dependencies
-        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan python3-opencv python3-numpy
+        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan python3-opencv python3-numpy libusb1-devel pkgconf-pkg-config
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
