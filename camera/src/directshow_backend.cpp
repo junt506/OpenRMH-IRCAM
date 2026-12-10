@@ -8,9 +8,7 @@
 #include <condition_variable>
 #include <mutex>
 
-#include <dshow.h>
-
-#include <uvc_camera.h>  // src/ (legacy DirectShow layer)
+#include <uvc_camera.h>  // src/ (legacy DirectShow layer); brings in ICreateDevEnum and the DirectShow CLSIDs
 
 #include "ircam/camera_profile.h"
 
