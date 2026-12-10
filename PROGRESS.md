@@ -265,6 +265,16 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - Next: the MainGUI layout and the rest of LiveViewStream (spots, lines, ROIs, colour bar widget, zoom window), then
   the remaining windows, per `docs/PARITY.md`.
 
+### 4.4 MainGUI shell (2026-12-10, branch `port/4-maingui`)
+- `MainWindow` rebuilt on MainGUI: left menu with the author's icons and captions (logo; Settings, Stream, 3D Surface,
+  Plots, Emissivity, each with an undock button; User Guide, About?), colours (32/35 grey, black), sizes from
+  MainGUI.resx, pages in a stack with working undock/re-dock, and the status box (`StatusPanel`: white/lime/yellow/red,
+  cleared at 35 lines as `RMH_Winforms_RichTextBox_WriteLine`; also the core's `ILogSink`). Camera selection moved to
+  the Settings page; connecting writes the legacy "Thermal Camera Is Connected And Ready." and shows the stream.
+  Icons extracted reproducibly with `tools/port/resx_images.py` into `app/resources/`.
+- Fixed: `LiveView` drew one pixel short on fractionally scaled displays (Qt's paintGL viewport truncates, its
+  framebuffer rounds); the colour test now samples by framebuffer size and passes at 1.15 scale and under Xvfb.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

@@ -16,6 +16,7 @@
 #include "ircam/palettes.h"
 #include "live_view.h"
 #include "main_window.h"
+#include "status_panel.h"
 
 using ircam::app::LiveView;
 using ircam::app::MainWindow;
@@ -63,13 +64,25 @@ private slots:
         QVERIFY(frame->maximum > 30.0 && frame->maximum < 40.0);  // the synthetic scene's warm disc (about 34 C)
         const auto rgb = view.pipeline()->mapCpu();
         int bad = 0;
-        for (int y = 40; y < 192; y += 7)  // below the Max/Min/Center labels (top-left, about 60 screen pixels)
+        for (int y = 40; y < 192; y += 7)  // below the Max/Min/Center labels (top-left, about 60 logical pixels)
             for (int x = 0; x < 256; x += 7) {
-                const QColor c = shot.pixelColor(x * 2 + 1, y * 2 + 1);
+                // The centre of source pixel (x, y) on screen, whatever the device pixel ratio (fractional on some
+                // Wayland sessions): the framebuffer is shot.width() x shot.height() for the 256 x 192 image.
+                const int sx = int((x + 0.5) * shot.width() / 256.0), sy = int((y + 0.5) * shot.height() / 192.0);
+                const QColor c = shot.pixelColor(sx, sy);
                 const std::size_t i = (std::size_t(y) * 256 + x) * 3;
                 const auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
-                if (std::abs(c.red() - to8(rgb[i])) > 1 || std::abs(c.green() - to8(rgb[i + 1])) > 1 || std::abs(c.blue() - to8(rgb[i + 2])) > 1)
+                if (std::abs(c.red() - to8(rgb[i])) > 1 || std::abs(c.green() - to8(rgb[i + 1])) > 1 || std::abs(c.blue() - to8(rgb[i + 2])) > 1) {
+                    if (bad < 2) {
+                        qInfo("(%d,%d) screen %d,%d,%d expected %d,%d,%d framebuffer %dx%d agc %u", x, y, c.red(), c.green(), c.blue(),
+                              to8(rgb[i]), to8(rgb[i + 1]), to8(rgb[i + 2]), shot.width(), shot.height(), frame->agc[std::size_t(y) * 256 + x]);
+                        for (int dx = -1; dx <= 1; dx++) {
+                            const std::size_t k = (std::size_t(y) * 256 + x + dx) * 3;
+                            qInfo("   source x%+d: %d,%d,%d agc %u", dx, to8(rgb[k]), to8(rgb[k + 1]), to8(rgb[k + 2]), frame->agc[std::size_t(y) * 256 + x + dx]);
+                        }
+                    }
                     bad++;
+                }
             }
         QCOMPARE(bad, 0);
         view.closeCamera();
@@ -91,6 +104,36 @@ private slots:
         palettes->setCurrentIndex(0);
         QCOMPARE(w.liveView()->settings().livePalette, 0);
         w.liveView()->closeCamera();
+        QCOMPARE(w.currentPage(), MainWindow::StreamPage);  // connecting shows the stream, as the legacy app
+    }
+
+    void statusPanelClearsAt35LinesAsTheLegacyBox() {
+        ircam::app::StatusPanel panel;
+        for (int i = 1; i <= 34; i++) panel.writeLine("line " + std::to_string(i), ircam::StatusType::Normal);
+        QCOMPARE(panel.lineCount(), 34);
+        QVERIFY(panel.toPlainText().startsWith(QStringLiteral("line 1\n")));
+        panel.writeLine("line 35", ircam::StatusType::Error);  // the counter reaches 35: cleared, then written
+        QCOMPARE(panel.toPlainText(), QStringLiteral("line 35\n"));
+        QCOMPARE(panel.lineCount(), 0);
+        panel.writeLine("line 36", ircam::StatusType::Success);
+        QCOMPARE(panel.lineCount(), 1);
+    }
+
+    void pagesUndockAndDockBack() {
+        MainWindow w;
+        w.show();
+        if (!QTest::qWaitForWindowExposed(&w)) QSKIP("no window system");
+        QCOMPARE(w.currentPage(), MainWindow::SettingsPage);
+        w.showPage(MainWindow::PlotsPage);
+        QCOMPARE(w.currentPage(), MainWindow::PlotsPage);
+        w.undockPage(MainWindow::StreamPage);
+        QVERIFY(w.isUndocked(MainWindow::StreamPage));
+        QWidget* window = w.liveView()->window();
+        QVERIFY(window != &w);
+        window->close();
+        QVERIFY(!w.isUndocked(MainWindow::StreamPage));
+        QCOMPARE(w.liveView()->window(), &w);
+        QCOMPARE(w.currentPage(), MainWindow::StreamPage);
     }
 };
 

@@ -18,6 +18,6 @@ int main(int argc, char** argv) {
     QApplication::setApplicationName(QStringLiteral("IRCAM Thermal Viewer"));
     QApplication::setOrganizationName(QStringLiteral("OpenRMH-IRCAM"));
     ircam::app::MainWindow window;
-    window.show();
+    window.showMaximized();  // MainGUI's WindowState::Maximized
     return app.exec();
 }

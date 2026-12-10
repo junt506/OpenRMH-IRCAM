@@ -130,3 +130,5 @@ OpenCV FFmpeg DLL is LGPL — keep it as a separate DLL.
 - `src/RMH_Application_Information.h` — a Discord invite link.
 - `src/WelcomeScreen.h` — "Visit My Website: https://rmg-engineering.com/" and a contact prompt.
 - File headers naming the author. (These are attribution and should normally stay.)
+
+The icons and logo in `app/resources/maingui/` are the author's, extracted unchanged from `src/MainGUI.resx` (same licence as the original project).

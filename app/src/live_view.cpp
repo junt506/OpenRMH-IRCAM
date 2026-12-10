@@ -114,8 +114,10 @@ void LiveView::paintGL() {
         if (frame->dualPalette) renderer_.setDualPalette(frame->dualPalette->rgb);
         uploadPending_ = false;
     }
-    const qreal dpr = devicePixelRatioF();
-    renderer_.draw(int(width() * dpr), int(height() * dpr), frame->invertLive, upscale_);
+    // Cover the whole framebuffer. Qt sizes it as QSize * devicePixelRatio (rounded: 512 * 1.15 -> 589) but sets the
+    // paintGL viewport with truncation (588), so on fractionally scaled displays its viewport is one pixel short.
+    const QSize fb = size() * devicePixelRatioF();
+    renderer_.draw(fb.width(), fb.height(), frame->invertLive, upscale_);
 
     QPainter p(this);
     p.setPen(Qt::white);
