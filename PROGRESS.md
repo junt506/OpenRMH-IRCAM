@@ -5,7 +5,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 
 ## Current
 - **Phase:** 4 — Qt application, parity (Phases 2–3 complete except hardware-only items)
-- **Step:** 4.2 renderer: arbitrary (formatted) palette tables + dual-palette box, bit-exact; then 4.3 the first Qt window (live view on the synthetic/replay camera). Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
+- **Step:** 4.3 the first Qt window: live view on the synthetic/replay camera (LivePipeline + ThermalRenderer in a QOpenGLWidget), max/min/centre labels, run/stop. Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
 - **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
 - **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
 
@@ -249,6 +249,12 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   CPU lookup (`mapCpu`). D30 pinned (dual palette with range scaling off).
 - Open: the pool 3 NUC map (`ImageCMOSNonUniformityMapData`) is not passed yet (nullptr, as the snapshot path);
   histogram feeding and label strings come with the window.
+
+### 4.2 Renderer: formatted palettes and the dual box (2026-12-10, branch `port/4-renderer-dual`)
+- `ThermalRenderer::setPaletteTable` (any 16384-entry table, e.g. `LivePipeline`'s formatted palette) and the dual
+  box (`setDualPalette`, `setDualBox`), on the flattened pixel index as the legacy overlay routine. Bit-exact to
+  `RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData` for boxes inside, wrapping past the right edge,
+  running off the bottom and of zero width, with every inversion combination (Radeon and llvmpipe). D31 pinned.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
