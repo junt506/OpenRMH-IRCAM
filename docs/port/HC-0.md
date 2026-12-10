@@ -25,6 +25,15 @@
 
 ## Desktop enumeration problem (found during HC-0)
 
+> **Resolved 2026-12-09 21:16 (owner's desktop):** the P2 enumerates **every time, within ~1 s**, on a **CPU-controller
+> USB port** (Raphael xHCI 1022:15b7, port `7-2`) connected **directly through a passive USB-C-to-A adapter** — 5/5
+> plug-ins (21:16:56, 21:18:21, 21:18:40, 21:18:57, 21:19:17), each with one `device descriptor read/64, error -71`
+> that the kernel's retry absorbs. The failures were on the **chipset** controllers (AMD 600-series 1022:43f7,
+> ASMedia-designed: ports `1-3`, `3-1`, `3-2`, `3-3.4`; 4 successes in ~140 attempts) and on every port **through
+> the hub chip (VIA 2109:2210) inside the owner's USB-C socket cable**. Earlier CPU-port attempts had all gone through
+> that hub. No setting, BIOS, kernel or hardware change was needed: use a CPU-controller port, no hub in between.
+> Research behind this: `reports/P2 camera USB failure on AMD.md` in the owner's project folder (not in the repo).
+
 On the owner's desktop (AMD 600-series chipset + Raphael CPU USB controllers) the P2 fails USB enumeration most of
 the time on every port: `device descriptor read/64, error -71` behind hubs, `Device not responding to setup
 address` / `device not accepting address N, error -71` on root ports. It enumerates normally on the owner's laptop
