@@ -140,3 +140,21 @@ legacy getFrame's 12 repeated bytes for pool 5 are added by the consumer (`p3::a
 **Consequences.** P3 support on Linux is untested on hardware until someone with a P3 runs `ircam-doctor` /
 `ircam-capture --backend p3`. Windows keeps the upstream WinUSB code until the Windows backend wraps it.
 
+## ADR-014 — Renderer: Qt OpenGL 3.3, AGC on the CPU, palettes as integer textures (2026-12-10)
+**Context.** Handover §7 and Phase 3: GPU palette mapping bit-exact to the CPU path (readback within ±0 LSB at 16
+bits, nearest sampling), upscaling of the grayscale field before the palette (§8), golden-image tests offscreen.
+The legacy linear AGC (`RMH_ImageProcessing_LinearAutomaticGainControlRaw`) computes in double and truncates;
+GLSL 3.3 has no double, so a float shader could round some pixels differently.
+**Decision.** `render/` (`libircam_render`, built only when Qt 6 Gui/OpenGL is found) uses Qt's
+`QOpenGLFunctions_3_3_Core`. The AGC stays on the CPU (it is 49152 multiply-adds per frame). The AGC'd 14-bit frame
+is a `GL_R16UI` texture, each palette a 128×128 `GL_RGBA16UI` texture (16384 entries; GL 3.3 only guarantees 1024-wide
+textures), looked up with `texelFetch`, so the lookup is integer-exact; inversion is `16383 − value` as in
+`RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData`, and values above 16383 are clamped where the legacy code
+would read past its table. `renderExact` draws into a `GL_RGBA16UI` framebuffer and reads it back for verification;
+`draw` writes normalised colour for display, nearest or bilinear on the grayscale field. Tests compare all 52
+palettes × inversion with the author's CPU routine; CI runs them under Xvfb with Mesa llvmpipe
+(`IRCAM_REQUIRE_GL=1` so a missing context fails).
+**Consequences.** Display output is identical to the legacy colours before scaling. The legacy display scales the
+RGB image (colour interpolation); the new bilinear interpolates temperatures and then maps the palette, as §8
+requires — a deliberate, display-only difference. Windows CI builds without the renderer until Phase 4 adds Qt there.
+

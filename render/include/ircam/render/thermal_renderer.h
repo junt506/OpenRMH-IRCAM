@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// GPU palette mapping for the live view (handover §7, Phase 3; ADR-014). Input is the AGC'd 14-bit grayscale frame
+// the legacy CPU path produces (RMH_ImageProcessing_LinearAutomaticGainControlRaw stays on the CPU: it is computed in
+// double precision and truncated, which GLSL 3.3 cannot reproduce); the palette lookup, inversion and upscaling run in
+// fragment shaders on integer textures, so the palette output is bit-exact to
+// RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData. Display only: nothing here feeds a measurement (§8).
+//
+// Every call needs a current OpenGL 3.3 (core or compatibility) context: QOpenGLWidget::initializeGL/paintGL, or a
+// QOffscreenSurface in tests.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace ircam::render {
+
+enum class Upscale {
+    Nearest,   // pixel-peeping, and the bit-exact path
+    Bilinear,  // interpolates the grayscale field, then maps the palette (no colour fringes, §8.2)
+};
+
+class ThermalRenderer {
+public:
+    ThermalRenderer();
+    ~ThermalRenderer();  // call release() while the context is current first
+    ThermalRenderer(const ThermalRenderer&) = delete;
+    ThermalRenderer& operator=(const ThermalRenderer&) = delete;
+
+    bool initialize(std::string* error = nullptr);
+    void release();
+    bool initialized() const;
+
+    bool setPalette(int index);  // legacy palette index 0..51
+    int palette() const;
+
+    // AGC'd frame, values 0..16383 (larger values are clamped, where the legacy code would read past its table).
+    void uploadGray(const std::uint16_t* gray, std::uint32_t width, std::uint32_t height);
+    std::uint32_t width() const;
+    std::uint32_t height() const;
+
+    // Draws the frame over the whole viewport of the currently bound framebuffer (normalised colour output).
+    void draw(int viewportWidth, int viewportHeight, bool invert, Upscale upscale = Upscale::Nearest);
+
+    // Verification path: renders at native size into a 16-bit integer framebuffer and reads it back as RGB16, row 0
+    // first; equal to RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData's output. Empty on failure.
+    std::vector<std::uint16_t> renderExact(bool invert);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> d_;
+};
+
+}  // namespace ircam::render

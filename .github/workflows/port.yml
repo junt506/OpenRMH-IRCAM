@@ -27,14 +27,16 @@ jobs:
         preset: [linux-gcc-debug, linux-asan]
     steps:
       - name: Install build dependencies
-        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan python3-opencv python3-numpy libusb1-devel pkgconf-pkg-config
+        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan python3-opencv python3-numpy libusb1-devel pkgconf-pkg-config qt6-qtbase-devel mesa-dri-drivers mesa-libEGL xorg-x11-server-Xvfb xorg-x11-xauth which
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Test
-        run: ctest --preset ${{ matrix.preset }}
+        # The renderer tests need OpenGL: a virtual X server and Mesa's software renderer; IRCAM_REQUIRE_GL makes a
+        # missing context fail instead of skipping.
+        run: xvfb-run -a env IRCAM_REQUIRE_GL=1 LIBGL_ALWAYS_SOFTWARE=1 ctest --preset ${{ matrix.preset }}
 
   windows-msvc:
     runs-on: windows-2022

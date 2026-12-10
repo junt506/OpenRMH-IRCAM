@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The GPU palette path against the author's CPU routine, offscreen (handover Phase 3 "Verify": readback within
+// ±0 LSB at 16 bits for nearest sampling). Without an OpenGL context the tests are skipped, unless
+// IRCAM_REQUIRE_GL is set (CI sets it, so a broken GL setup fails there instead of passing silently).
+
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <random>
+#include <vector>
+
+#include <QGuiApplication>
+#include <QOffscreenSurface>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions_3_3_Core>
+#include <QOpenGLVersionFunctionsFactory>
+#include <QSurfaceFormat>
+
+#include "doctest.h"
+#include <RMH_ImageProcessing_Core.h>
+
+#include "ircam/palettes.h"
+#include "ircam/render/thermal_renderer.h"
+
+using ircam::render::ThermalRenderer;
+using ircam::render::Upscale;
+
+namespace {
+
+struct Gl {
+    std::unique_ptr<QGuiApplication> app;
+    std::unique_ptr<QOffscreenSurface> surface;
+    std::unique_ptr<QOpenGLContext> context;
+    bool ok = false;
+
+    Gl() {
+        static int argc = 1;
+        static char name[] = "ircam_render_tests";
+        static char* argv[] = {name, nullptr};
+        QSurfaceFormat f;
+        f.setVersion(3, 3);
+        f.setProfile(QSurfaceFormat::CoreProfile);
+        QSurfaceFormat::setDefaultFormat(f);
+        if (!QGuiApplication::instance()) app = std::make_unique<QGuiApplication>(argc, argv);
+        surface = std::make_unique<QOffscreenSurface>();
+        surface->setFormat(f);
+        surface->create();
+        context = std::make_unique<QOpenGLContext>();
+        context->setFormat(f);
+        ok = context->create() && context->makeCurrent(surface.get());
+    }
+    static Gl& get() {
+        static Gl gl;
+        return gl;
+    }
+};
+
+// Returns false (and skips or fails) when no context is available.
+bool haveGl() {
+    if (Gl::get().ok) return true;
+    if (std::getenv("IRCAM_REQUIRE_GL")) FAIL("no OpenGL 3.3 context (IRCAM_REQUIRE_GL is set)");
+    MESSAGE("no OpenGL 3.3 context here: renderer tests skipped");
+    return false;
+}
+
+// The CPU reference: the author's routine, with the palette in its [3][16384] layout.
+std::vector<std::uint16_t> cpuMap(std::vector<std::uint16_t> gray, std::uint32_t w, std::uint32_t h, int paletteIndex, bool invert) {
+    static unsigned short table[3][16384];
+    const auto p = ircam::palette(paletteIndex);
+    for (int i = 0; i < 16384; i++) {
+        table[0][i] = p.r[i];
+        table[1][i] = p.g[i];
+        table[2][i] = p.b[i];
+    }
+    std::vector<std::uint16_t> out(std::size_t(w) * h * 3);
+    RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData(gray.data(), w, h, table, invert, out.data());
+    return out;
+}
+
+std::vector<std::uint16_t> testFrame(std::uint32_t w, std::uint32_t h) {
+    std::vector<std::uint16_t> g(std::size_t(w) * h);
+    std::mt19937 rng(20261209);
+    std::uniform_int_distribution<int> any(0, 16383);
+    for (auto& v : g) v = static_cast<std::uint16_t>(any(rng));
+    for (std::uint32_t x = 0; x < w; x++) g[x] = static_cast<std::uint16_t>((x * 16383u) / (w - 1));  // a full ramp in row 0
+    g[0] = 0;
+    g.back() = 16383;
+    return g;
+}
+
+}  // namespace
+
+TEST_CASE("renderer: GPU palette output is bit-exact to the CPU routine for all 52 palettes") {
+    if (!haveGl()) return;
+    ThermalRenderer r;
+    std::string error;
+    REQUIRE_MESSAGE(r.initialize(&error), error);
+    const std::uint32_t w = 256, h = 192;  // the P2's thermal image
+    const auto gray = testFrame(w, h);
+    r.uploadGray(gray.data(), w, h);
+    CHECK(r.width() == w);
+    CHECK(r.height() == h);
+    for (int p = 0; p < ircam::kPaletteCount; p++) {
+        REQUIRE(r.setPalette(p));
+        for (bool invert : {false, true}) {
+            CAPTURE(p);
+            CAPTURE(invert);
+            const auto gpu = r.renderExact(invert);
+            REQUIRE(gpu.size() == std::size_t(w) * h * 3);
+            const auto cpu = cpuMap(gray, w, h, p, invert);
+            std::size_t diffs = 0;
+            for (std::size_t i = 0; i < cpu.size(); i++) diffs += gpu[i] != cpu[i];
+            CHECK(diffs == 0);
+        }
+    }
+    r.release();
+}
+
+TEST_CASE("renderer: frame size changes, palette errors and values above 14 bits") {
+    if (!haveGl()) return;
+    ThermalRenderer r;
+    REQUIRE(r.initialize());
+    CHECK(r.palette() == ircam::kDefaultLivePalette);
+    CHECK_FALSE(r.setPalette(-1));
+    CHECK_FALSE(r.setPalette(ircam::kPaletteCount));
+    CHECK(r.renderExact(false).empty());  // nothing uploaded yet
+
+    const std::vector<std::uint16_t> small = {0, 100, 16383, 20000, 65535, 8191};  // 3x2; >16383 is clamped
+    r.uploadGray(small.data(), 3, 2);
+    const auto out = r.renderExact(false);
+    REQUIRE(out.size() == 18);
+    const auto p = ircam::palette(ircam::kDefaultLivePalette);
+    const int expectIndex[] = {0, 100, 16383, 16383, 16383, 8191};
+    for (int i = 0; i < 6; i++) {
+        CAPTURE(i);
+        CHECK(out[std::size_t(i) * 3 + 0] == p.r[expectIndex[i]]);
+        CHECK(out[std::size_t(i) * 3 + 1] == p.g[expectIndex[i]]);
+        CHECK(out[std::size_t(i) * 3 + 2] == p.b[expectIndex[i]]);
+    }
+    const auto again = testFrame(256, 192);
+    r.uploadGray(again.data(), 256, 192);  // back to the P2 size
+    CHECK(r.renderExact(false) == cpuMap(again, 256, 192, ircam::kDefaultLivePalette, false));
+    r.release();
+}
+
+TEST_CASE("renderer: the display path shows the same colours at 8 bits, nearest and bilinear") {
+    if (!haveGl()) return;
+    auto* gl = QOpenGLVersionFunctionsFactory::get<QOpenGLFunctions_3_3_Core>(QOpenGLContext::currentContext());
+    REQUIRE(gl);
+    REQUIRE(gl->initializeOpenGLFunctions());
+    ThermalRenderer r;
+    REQUIRE(r.initialize());
+    const std::uint32_t w = 4, h = 2, scale = 9;  // 36x18 viewport: odd, so screen-pixel centres land on source-pixel centres
+    const std::vector<std::uint16_t> gray = {0, 4000, 8000, 12000, 16383, 2000, 6000, 10000};
+    r.uploadGray(gray.data(), w, h);
+
+    GLuint fbo = 0, tex = 0;
+    gl->glGenTextures(1, &tex);
+    gl->glBindTexture(GL_TEXTURE_2D, tex);
+    gl->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w * scale, h * scale, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    gl->glGenFramebuffers(1, &fbo);
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    REQUIRE(gl->glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+
+    const auto p = ircam::palette(ircam::kDefaultLivePalette);
+    for (Upscale mode : {Upscale::Nearest, Upscale::Bilinear}) {
+        r.draw(int(w * scale), int(h * scale), false, mode);
+        std::vector<std::uint8_t> px(std::size_t(w) * scale * h * scale * 4);
+        gl->glReadPixels(0, 0, GLsizei(w * scale), GLsizei(h * scale), GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        for (std::uint32_t y = 0; y < h; y++)
+            for (std::uint32_t x = 0; x < w; x++) {
+                // The centre of each source pixel: bilinear equals nearest there. GL row 0 is the bottom.
+                const std::uint32_t vx = x * scale + scale / 2, vy = (h - 1 - y) * scale + scale / 2;
+                const std::uint8_t* c = &px[(std::size_t(vy) * w * scale + vx) * 4];
+                const int i = gray[std::size_t(y) * w + x];
+                CAPTURE(x);
+                CAPTURE(y);
+                CAPTURE(int(mode));
+                CAPTURE(int(c[0]));
+                CAPTURE(int(c[1]));
+                CAPTURE(int(c[2]));
+                CHECK(std::abs(int(c[0]) - (p.r[i] * 255 + 32767) / 65535) <= 1);
+                CHECK(std::abs(int(c[1]) - (p.g[i] * 255 + 32767) / 65535) <= 1);
+                CHECK(std::abs(int(c[2]) - (p.b[i] * 255 + 32767) / 65535) <= 1);
+            }
+    }
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gl->glDeleteFramebuffers(1, &fbo);
+    gl->glDeleteTextures(1, &tex);
+    r.release();
+}
