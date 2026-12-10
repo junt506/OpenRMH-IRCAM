@@ -275,6 +275,17 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - Fixed: `LiveView` drew one pixel short on fractionally scaled displays (Qt's paintGL viewport truncates, its
   framebuffer rounds); the colour test now samples by framebuffer size and passes at 1.15 scale and under Xvfb.
 
+### 4.5 Colour bar (2026-12-10, branch `port/4-colorbar`)
+- `ColorBarWidget` draws `ColorBarModel` with the legacy layout of `RMH_OpenGL_RenderColorBar`: the 24 x 272 unit scene
+  stretched over the panel, offsets that the original added after scaling kept as fixed pixels, the formatted live
+  palette strip (dual palette over its left half; GL_NEAREST over 0..16384/16400, so the top 16 entries never show, as
+  in the original), ticks and labels, MAX/MIN arrows in the manual modes, the Center arrow, out-of-range triangles and the
+  grey movable tags. Dragging a tag and the mouse wheel drive the live pipeline's model (and so the manual AGC range).
+  Docked right of the live view, 171 px as `ColorBarMainPanel`. The context menu (range modes, ticks, centre tracking)
+  comes with LiveViewStream's menus.
+- Fixed: the author's icons were missing from the window (resources in the static `ircam_app` library were never
+  registered; `Q_INIT_RESOURCE`), now tested.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

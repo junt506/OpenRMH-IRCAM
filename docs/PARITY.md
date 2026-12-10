@@ -76,8 +76,8 @@ Nothing is removed; a feature may only be replaced by something that does strict
 |---|---|---|---|---|---|
 | CB-01 | Range modes: auto, manual, manual-high, manual-low | `RMH_Application_ColorBarAndPalette.cpp` | — | — | |
 | CB-02 | Set-range dialog; mouse-wheel range, step 0.1–10 | `ColorBarRangeDialog.h` | — | — | |
-| CB-03 | Max/min palette range sliders (arrows); full palette range adjustment | `RMH_OpenGL_ColorBar.h` | — | — | |
-| CB-04 | Centre-temperature arrow, out-of-range indicators, tick count | same | — | — | |
+| CB-03 | Max/min palette range sliders (arrows); full palette range adjustment | `RMH_OpenGL_ColorBar.h` | core (`ColorBarModel`: tags, wheel); app (`ColorBarWidget`: drag, wheel) | — | `test_colorbar.cpp`; `tests/app` colour-bar tests (texture mapping, drag, wheel) |
+| CB-04 | Centre-temperature arrow, out-of-range indicators, tick count | same | core (arrow positions, tick labels); app (`ColorBarWidget` drawing: strip, ticks, labels, MAX/MIN/Center arrows, out-of-range triangles) | — | `test_colorbar.cpp`; `tests/app` (strip colours per row, tags, background) |
 | HI-01 | Histogram sources: frame, zoom window, ROI n, line n ("Live View Spectrum" / "Line n Spectrum" / "ROI n Area") | `RMH_OpenGL_Histogram.h` | core (binning) | — | `test_live_logic.cpp` (raw/temperature/line, D21); rendering in Phase 3 |
 | HI-02 | Full vs ranged palette; bin count; palette follows live or dual; palette-range permission | same | — | — | |
 

@@ -16,6 +16,7 @@ class QToolButton;
 
 namespace ircam::app {
 
+class ColorBarWidget;
 class LiveView;
 class StatusPanel;
 
@@ -27,6 +28,7 @@ public:
     explicit MainWindow(QWidget* parent = nullptr);
     LiveView* liveView() const { return view_; }
     StatusPanel* statusPanel() const { return status_; }
+    ColorBarWidget* colorBar() const { return colorBar_; }
 
     void refreshSources();
     bool connectSource(int comboIndex, QString* error = nullptr);  // as choosing an entry and pressing Connect
@@ -43,6 +45,7 @@ private:
     void openFile();
 
     LiveView* view_ = nullptr;
+    ColorBarWidget* colorBar_ = nullptr;
     StatusPanel* status_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     QWidget* pageWidgets_[PageCount] = {};

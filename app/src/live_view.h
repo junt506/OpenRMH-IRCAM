@@ -50,6 +50,7 @@ public:
 signals:
     void frameProcessed(double maximum, double minimum, double centre);
     void cameraError(const QString& message);
+    void pipelineChanged(ircam::LivePipeline* pipeline);  // a camera was opened: the colour bar drives its model
 
 protected:
     void initializeGL() override;

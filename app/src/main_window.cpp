@@ -20,6 +20,7 @@
 #include "ircam/camera/replay_backend.h"
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/palettes.h"
+#include "colorbar_widget.h"
 #include "live_view.h"
 #include "status_panel.h"
 
@@ -29,6 +30,10 @@
 #ifdef _WIN32
 #include "ircam/camera/directshow_backend.h"
 #endif
+
+// The icons are compiled into the static ircam_app library; a static library's resources are only registered when
+// something references them.
+static void initAppResources() { Q_INIT_RESOURCE(app); }
 
 namespace ircam::app {
 namespace {
@@ -72,6 +77,7 @@ protected:
 }  // namespace
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
+    initAppResources();
     setWindowTitle(QStringLiteral("IRCAM Thermal Viewer"));
     setStyleSheet(QStringLiteral("QMainWindow { background-color: black; }"));
 
@@ -217,9 +223,34 @@ QWidget* MainWindow::makeStreamPage() {
     invert_->setCheckable(true);
     connect(invert_, &QAction::toggled, this, [this](bool on) { view_->settings().invertLive = on; });
     col->addWidget(bar);
+    // The live view with the colour bar docked on its right (ColorBarMainPanel, 171 px wide).
+    auto* row = new QHBoxLayout();
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(0);
     view_->setParent(page);
     view_->setMinimumSize(256, 192);
-    col->addWidget(view_, 1);
+    row->addWidget(view_, 1);
+    colorBar_ = new ColorBarWidget(page);
+    colorBar_->setObjectName(QStringLiteral("colorBar"));
+    colorBar_->setFixedWidth(171);
+    row->addWidget(colorBar_);
+    col->addLayout(row, 1);
+    connect(view_, &LiveView::pipelineChanged, colorBar_, [this](LivePipeline* p) { colorBar_->setModel(p ? &p->colorBar() : nullptr); });
+    connect(view_, &LiveView::frameProcessed, colorBar_, [this] {
+        const LiveFrame* f = view_->lastFrame();
+        if (!f) return;
+        const LiveViewSettings& s = view_->settings();
+        ColorBarWidget::State st;
+        st.livePalette = f->livePalette;
+        st.dualPalette = f->dualPalette;
+        st.invertLive = s.invertLive;
+        st.invertDual = s.invertDual;
+        st.dualEnabled = s.dualPaletteEnabled;
+        st.maximum = float(f->maximum);
+        st.minimum = float(f->minimum);
+        st.centre = float(f->centre);
+        colorBar_->setState(st);
+    });
     return page;
 }
 
