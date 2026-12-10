@@ -10,7 +10,7 @@ add_executable(ircam_camera_tests
 )
 target_link_libraries(ircam_camera_tests PRIVATE ircam::camera ircam_doctest)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    target_sources(ircam_camera_tests PRIVATE test_v4l2_backend.cpp)
+    target_sources(ircam_camera_tests PRIVATE test_v4l2_backend.cpp test_usb_path.cpp)
 endif()
 ircam_set_warnings(ircam_camera_tests)
 add_test(NAME camera.unit COMMAND ircam_camera_tests)
