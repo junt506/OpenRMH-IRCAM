@@ -4,6 +4,7 @@
 // The Qt Quick viewfinder: loads the real Main.qml through ViewfinderApp and checks it on screen.
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <memory>
 
 #include <QFile>
@@ -881,11 +882,11 @@ private slots:
         QVERIFY(!label->isVisible());
         app.tools().press(ircam::app::ToolController::CursorTrack);
         QVERIFY(m.cursorEnabled());
-        const QPoint a = image->mapToScene(image->imageToItem(100, 80)).toPoint();
+        const QPoint a = image->mapToScene(image->imageToItem(60, 80)).toPoint();  // the label fits to the right
         QTest::mouseMove(app.window(), a);
         QTRY_VERIFY(label->isVisible());
         QTRY_VERIFY(m.cursorLabel().startsWith(QStringLiteral("Temp: ")));
-        QVERIFY(std::abs(m.cursorPos().x() - 100) <= 1 && std::abs(m.cursorPos().y() - 80) <= 1);
+        QVERIFY(std::abs(m.cursorPos().x() - 60) <= 1 && std::abs(m.cursorPos().y() - 80) <= 1);
         const double x0 = label->x();
         QTest::mouseMove(app.window(), a + QPoint(-60, 20));
         QTRY_VERIFY(label->x() < x0 - 40);
@@ -1015,6 +1016,89 @@ private slots:
         QVERIFY(label);
         const double tapeLeft = tape->mapToScene(QPointF(0, 0)).x();
         QTRY_VERIFY(label->mapToScene(QPointF(label->width(), 0)).x() <= tapeLeft);
+        app.session().close();
+    }
+
+    void elementsUnderTheTapeCanBeGrabbed() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        QCOMPARE(m.add(0), 0);
+        m.moveSpot(0, QPointF(220, 100));  // under the temperature tape at 640 x 480
+        QQuickItem* spot = nullptr;
+        QTRY_VERIFY((spot = find<QQuickItem>(app, "spot.1")) && spot->isVisible());
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        const QPointF centre = spot->mapToScene(QPointF(spot->width() / 2, spot->height() / 2));
+        QVERIFY(tape->contains(tape->mapFromScene(centre)));
+        drag(app, spot, QPointF(-120, 0));
+        QVERIFY2(m.spot(0).value(QStringLiteral("pos")).toPointF().x() < 200,
+                 qPrintable(QString::number(m.spot(0).value(QStringLiteral("pos")).toPointF().x())));
+        app.session().close();
+    }
+
+    void cursorReadsNothingBesideTheImage() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().setFixedAspect(true);
+        app.window()->resize(900, 480);
+        QTRY_COMPARE(image->imageRect(), QRectF(130, 0, 640, 480));
+        app.tools().press(ircam::app::ToolController::CursorTrack);
+        QTest::mouseMove(app.window(), QPoint(300, 200));
+        QTRY_VERIFY(!m.cursorLabel().isEmpty());
+        QTest::mouseMove(app.window(), QPoint(100, 200));  // the grey bar left of the image
+        QTRY_VERIFY(m.cursorLabel().isEmpty());
+        QVERIFY(!find<QQuickItem>(app, "cursorLabel")->isVisible());
+        app.session().close();
+    }
+
+    void labelsStayOnScreenAtTheTop() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QCOMPARE(m.add(2), 0);
+        m.setRoi(0, QRectF(100, 0, 40, 30));
+        QQuickItem* roi = nullptr;
+        QTRY_VERIFY((roi = find<QQuickItem>(app, "roi.1")) && roi->isVisible());
+        const double top = image->mapToScene(QPointF(0, 0)).y();
+        // Every visible label of the ROI (its title, Max and Min) is inside the view.
+        std::function<void(QQuickItem*)> check = [&](QQuickItem* it) {
+            if (it->isVisible() && it->property("text").toString().length() > 0 && it->inherits("QQuickRectangle"))
+                QVERIFY2(it->mapToScene(QPointF(0, 0)).y() >= top - 0.5,
+                         qPrintable(it->property("text").toString() + QStringLiteral(" at ") +
+                                    QString::number(it->mapToScene(QPointF(0, 0)).y())));
+            for (QQuickItem* c : it->childItems()) check(c);
+        };
+        QTRY_VERIFY(!m.roi(0).value(QStringLiteral("maxLabel")).toString().isEmpty());
+        QTest::qWait(50);
+        check(roi->parentItem());
+        app.session().close();
+    }
+
+    void resizeAnRoiFromAnEdge() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QCOMPARE(m.add(2), 0);
+        m.setRoi(0, QRectF(60, 60, 40, 30));
+        QQuickItem* edge = nullptr;
+        QTRY_VERIFY((edge = find<QQuickItem>(app, "roi.1.edge.r")) && edge->isVisible());
+        const double sx = 256.0 / image->imageRect().width(), sy = 192.0 / image->imageRect().height();
+        drag(app, edge, QPointF(50, 20));  // the right edge moves only sideways
+        QRectF g = m.roi(0).value(QStringLiteral("rect")).toRectF();
+        QCOMPARE(g.topLeft(), QPointF(60, 60));
+        QCOMPARE(g.height(), 30.0);
+        QVERIFY2(std::abs(g.width() - (40 + 50 * sx)) <= 1.0, qPrintable(QString::number(g.width())));
+        QTest::qWait(50);
+        drag(app, find<QQuickItem>(app, "roi.1.edge.t"), QPointF(30, -24));  // the top edge moves only up or down
+        const QRectF t = m.roi(0).value(QStringLiteral("rect")).toRectF();
+        QCOMPARE(t.x(), g.x());
+        QCOMPARE(t.width(), g.width());
+        QCOMPARE(t.bottom(), g.bottom());
+        QVERIFY2(std::abs(t.y() - (60 - 24 * sy)) <= 1.0, qPrintable(QString::number(t.y())));
         app.session().close();
     }
 

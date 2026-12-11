@@ -18,7 +18,7 @@ Item {
     CrossMark { x: -width / 2; y: -height / 2; colour: extreme.colour; arm: 12 }
     ElementLabel {
         x: extreme.x + 9 + width > extreme.image.overlayRight ? -width - 9 : 9
-        y: -height - 3
+        y: extreme.y - height - 3 < extreme.image.imageRect.y ? 3 : -height - 3   // below the mark at the image's top
         text: extreme.text
         measurements: extreme.measurements
     }

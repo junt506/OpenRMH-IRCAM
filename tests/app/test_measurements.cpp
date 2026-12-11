@@ -179,9 +179,31 @@ private slots:
         r.model.setCursor(QPointF(50, 60));
         ircam::LiveFrame f = r.frame();
         const double t = ircam::spotTemperature(r.session.pipeline()->camera(), f.thermal.data(), f.width, f.height, 50, 60, 1.0f, 0.0f);
-        QCOMPARE(r.model.cursorLabel(), ircam::app::LiveView::temperatureLabel("Temp", t, QStringLiteral("°C")));
+        // The legacy label: DisplayString + ": X: " + CursorTrackXPos + " Y: " + CursorTrackYPos (whole pixels).
+        QCOMPARE(r.model.cursorLabel(), ircam::app::LiveView::temperatureLabel("Temp", t, QStringLiteral("°C")) + QStringLiteral(": X: 50 Y: 60"));
+        r.model.setCursor(QPointF(50.8, 60.3));
+        QCOMPARE(r.model.cursorLabel(), ircam::app::LiveView::temperatureLabel("Temp", t, QStringLiteral("°C")) + QStringLiteral(": X: 50 Y: 60"));
         r.model.clearCursor();
         QVERIFY(r.model.cursorLabel().isEmpty());
+    }
+
+    void dualBoxAndElementsFollowAFrameOfAnotherSize() {
+        Rig r;
+        QSignalSpy sizes(&r.session, &LiveSession::frameSizeChanged);
+        QVERIFY(r.start());  // two or more frames
+        QCOMPARE(sizes.count(), 1);  // the first frame only
+        QCOMPARE(sizes.at(0).at(0).toSize(), QSize(256, 192));
+        r.session.setDualBox(QRectF(200, 150, 50, 40));
+        const int s = r.model.add(kSpot);
+        r.model.moveSpot(s, QPointF(250, 190));
+        r.session.noteFrameSize(QSize(160, 120));  // what a smaller camera's first frame does
+        QCOMPARE(sizes.count(), 2);
+        const QRectF d = r.session.dualBox();
+        QVERIFY2(d.right() <= 160 && d.bottom() <= 120, qPrintable(QStringLiteral("%1,%2").arg(d.right()).arg(d.bottom())));
+        QCOMPARE(d.size(), QSizeF(50, 40));
+        QCOMPARE(r.model.spot(s).value(QStringLiteral("pos")).toPointF(), QPointF(159, 119));
+        r.session.noteFrameSize(QSize(160, 120));  // the same size again: nothing to do
+        QCOMPARE(sizes.count(), 2);
     }
 
     void positionsSurviveACameraOfAnotherSize() {

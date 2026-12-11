@@ -31,9 +31,12 @@ double spotTemperature(ThermalCameraDevice::IRCameraDeviceFormat* camera, const 
 RoiStatistics roiStatistics(ThermalCameraDevice::IRCameraDeviceFormat* camera, const unsigned short* raw, std::uint32_t width,
                             std::uint32_t height, double x0, double y0, double w, double h, float unitScale, float unitOffset) {
     RoiStatistics out;
-    const double left = std::max(0.0, std::trunc(x0)), top = std::max(0.0, std::trunc(y0));
-    const double right = std::min(double(width), std::trunc(x0) + std::trunc(w));
-    const double bottom = std::min(double(height), std::trunc(y0) + std::trunc(h));
+    // RMH_OpenGL_RenderMovableRectangle rounds all four (RMH_Math_Round: half away from zero, as std::round) before
+    // ReadAndFormatROITempAndLabels reads them, so the pixels read are the pixels drawn.
+    const double rx = std::round(x0), ry = std::round(y0);
+    const double left = std::max(0.0, rx), top = std::max(0.0, ry);
+    const double right = std::min(double(width), rx + std::round(w));
+    const double bottom = std::min(double(height), ry + std::round(h));
     if (!(right > left) || !(bottom > top)) {
         out.max = out.min = out.average = std::numeric_limits<double>::quiet_NaN();
         return out;

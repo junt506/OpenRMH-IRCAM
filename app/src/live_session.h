@@ -14,6 +14,7 @@
 #include <QElapsedTimer>
 #include <QObject>
 #include <QRectF>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -114,6 +115,10 @@ public:
     // public so that tests can step it.
     bool processPendingFrame();
     const LiveFrame* lastFrame() const { return haveFrame_ ? &pipeline_->frame() : nullptr; }
+    // The processed frames' size (the P2's 256 x 192 before the first). A frame of a new size re-clamps the dual box
+    // and emits frameSizeChanged before frameProcessed; processPendingFrame calls this, tests may too.
+    QSize frameSize() const { return frameSize_.isValid() ? frameSize_ : QSize(256, 192); }
+    void noteFrameSize(QSize size);
     LivePipeline* pipeline() { return pipeline_.get(); }
     std::uint64_t framesProcessed() const { return processed_; }
     std::uint64_t generation() const { return generation_; }  // counts open() calls: tells sessions apart
@@ -130,6 +135,7 @@ public:
 
 signals:
     void frameProcessed();
+    void frameSizeChanged(QSize size);
     void pipelineChanged(ircam::LivePipeline* pipeline);  // a camera was opened: the colour bar drives its model
     void cameraError(const QString& message);             // "Connection To The Thermal Camera Was Lost!"
     void stateChanged();                                  // running, single trigger or unit changed
@@ -161,6 +167,7 @@ private:
     bool fixedAspect_ = true;
     bool noiseReduction_ = true;
     QRectF dualBox_{10, 10, 32, 24};
+    QSize frameSize_;
     QString unit_ = QStringLiteral("°C");
     std::uint64_t processed_ = 0;
     std::uint64_t generation_ = 0;

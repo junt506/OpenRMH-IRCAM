@@ -4,8 +4,9 @@
 // The live view's measurement elements, without any drawing: spots TM1-TM10, lines 1-5 and regions of interest 1-10
 // (src/RMH_Application_ThermalViewer.cpp, src/RMH_OpenGL_Winforms.h), and the mouse-cursor temperature. The original's
 // rules: the first free index, the limits and their warnings, start positions and sizes, the minimum ROI size, the
-// rendering order (the last grabbed on top, drawn in the selected colour), the label texts, and readings from the
-// frame's measured data in the selected unit (refreshed on every frame and on a unit change).
+// selected element drawn in the selected colour, the drawing order between kinds, the label texts, and readings from
+// the frame's measured data in the selected unit (refreshed on every frame and on a unit change). The port's own
+// choices (ADR-017): within a kind the last grabbed is drawn on top, and elements may reach the image's edge pixels.
 #pragma once
 
 #include <array>
@@ -132,7 +133,6 @@ private:
     bool cursorEnabled_ = false, cursorValid_ = false, labelBackground_ = true;
     QPointF cursorPos_;
     QString cursorLabel_;
-    QSize lastSize_;
     int revision_ = 0;
     QColor spotSelected_{0, 255, 0}, spotPassive_{255, 255, 255};
     QColor lineSelected_{0, 255, 0}, linePassive_{255, 255, 255};

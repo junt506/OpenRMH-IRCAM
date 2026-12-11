@@ -81,3 +81,19 @@ TEST_CASE("measurements: an ROI hanging off the image is clipped") {
     const ircam::RoiStatistics empty = ircam::roiStatistics(s.cam.get(), s.raw.data(), kW, kH, 300.0, 300.0, 10.0, 10.0, 1.0f, 0.0f);
     CHECK(empty.pixels == 0u);
 }
+
+TEST_CASE("measurements: an ROI's fractional edges round like the drawn box (RMH_Math_Round)") {
+    Scene s;
+    // A minimum-size ROI on the P2 (13.333 px) pushed to the right edge: drawn from 242.667 to 256, so the legacy reads
+    // columns 243..255. Truncating would read 242..254 and miss a hot pixel in column 255.
+    s.raw[std::size_t(60) * kW + 255] = 22000;
+    const double w = 20.0 * kW / 384.0, h = 20.0 * kH / 288.0;
+    const ircam::RoiStatistics r = ircam::roiStatistics(s.cam.get(), s.raw.data(), kW, kH, kW - w, 55.0, w, h, 1.0f, 0.0f);
+    CHECK(r.max == s.legacy(255, 60));
+    CHECK(r.maxX == 255);
+    std::vector<unsigned short> pixels(13 * 13);
+    const ROIAreaPixelInfoFormat legacy = RMH_IRThermalCamera_ReadROIAreaPixelInfoInsideFrameArea(
+        s.cam.get(), s.raw.data(), kW, 243, 55, 13, 13, false, pixels.data(), s.cam->ThermalCameraSupportPool);
+    CHECK(r.min == legacy.MinValue);
+    CHECK(r.average == legacy.AvgValue);
+}

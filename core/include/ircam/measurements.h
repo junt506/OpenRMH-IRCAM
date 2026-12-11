@@ -4,7 +4,7 @@
 // Readings of the live view's measurement elements through the author's routines: a spot (TM1-TM10,
 // RMH_ThermalViewer_ReadAndFormatTempMeasurementsAndLabels) and a region of interest
 // (RMH_ThermalViewer_ReadAndFormatROITempAndLabels), with the unit conversion those apply. Positions are image pixels
-// (doubles, truncated as the legacy code truncates them).
+// (doubles): a spot's are truncated and an ROI's rounded, as the legacy code does.
 #pragma once
 
 #include <cstdint>
@@ -24,7 +24,7 @@ struct RoiStatistics {
     std::uint32_t pixels = 0;
 };
 
-// RMH_IRThermalCamera_ReadROIAreaPixelInfoInsideFrameArea over the rectangle, truncated and clipped to the image,
+// RMH_IRThermalCamera_ReadROIAreaPixelInfoInsideFrameArea over the rectangle, rounded and clipped to the image,
 // then max/min/avg x unitScale + unitOffset. A rectangle wholly outside the image has 0 pixels and NaN values.
 RoiStatistics roiStatistics(ThermalCameraDevice::IRCameraDeviceFormat* camera, const unsigned short* raw, std::uint32_t width,
                             std::uint32_t height, double x0, double y0, double w, double h, float unitScale, float unitOffset);

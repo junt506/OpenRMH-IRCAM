@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
-// A movable, resizable rectangle over the image (ROIs and the dual-palette box): drag the body to move it, any of the
-// four corners to resize it from the opposite corner, never below the minimum size. It asks for changes through
+// A movable, resizable rectangle over the image (ROIs and the dual-palette box): drag the body to move it, an edge to
+// move that side (RMH_OpenGL_GetSellectedRectangelSizableSide) or a corner to move two sides, never below the minimum
+// size. It asks for changes through
 // changeRequested(rect) in image pixels; the owner clamps and stores them.
 import QtQuick
 import IrcamUi
@@ -26,11 +27,23 @@ Item {
 
     function toImage(item, mouse) { const q = item.mapToItem(image, mouse.x, mouse.y); return image.itemToImage(q.x, q.y); }
 
+    // The rectangle with the chosen sides moved by (dx, dy) image pixels: the others stay, the moved ones keep at least
+    // the minimum size away and stay on the image.
+    function resized(start, dx, dy, left, right, top, bottom) {
+        const frame = image.frameSize;
+        let l = start.x, t = start.y, r = start.x + start.width, b = start.y + start.height;
+        if (left) l = Math.max(0, Math.min(l + dx, r - minimumSize.width));
+        if (right) r = Math.min(frame.width, Math.max(r + dx, l + minimumSize.width));
+        if (top) t = Math.max(0, Math.min(t + dy, b - minimumSize.height));
+        if (bottom) b = Math.min(frame.height, Math.max(b + dy, t + minimumSize.height));
+        return Qt.rect(l, t, r - l, b - t);
+    }
+
     Rectangle { anchors.fill: parent; anchors.margins: -1.5; color: "transparent"; border.width: 4; border.color: Qt.rgba(0, 0, 0, 0.55) }
     Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1.5; border.color: box.colour }
     ElementLabel {
         x: Math.min(0, box.image.overlayRight - box.x - width)
-        y: -height - 3
+        y: box.y - height - 3 < box.image.imageRect.y ? 3 : -height - 3   // inside the top edge at the image's top
         text: box.title
         textColour: box.colour
         measurements: box.measurements
@@ -46,6 +59,34 @@ Item {
         onPositionChanged: (mouse) => {
             const p = box.toImage(this, mouse);
             box.changeRequested(Qt.rect(Math.round(start.x + p.x - grab.x), Math.round(start.y + p.y - grab.y), start.width, start.height));
+        }
+    }
+
+    Repeater {
+        model: [{ name: "l", side: "left" }, { name: "r", side: "right" }, { name: "t", side: "top" }, { name: "b", side: "bottom" }]
+        Item {
+            id: edge
+            required property var modelData
+            readonly property bool vertical: modelData.side === "left" || modelData.side === "right"
+            objectName: box.objectName + ".edge." + modelData.name
+            x: vertical ? (modelData.side === "left" ? 0 : box.width) - 4 : 6
+            y: vertical ? 6 : (modelData.side === "top" ? 0 : box.height) - 4
+            width: vertical ? 8 : Math.max(box.width - 12, 0)
+            height: vertical ? Math.max(box.height - 12, 0) : 8
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: edge.vertical ? Qt.SizeHorCursor : Qt.SizeVerCursor
+                preventStealing: true
+                property point grab
+                property rect start
+                onPressed: (mouse) => { box.grabbed(); grab = box.toImage(this, mouse); start = box.area; }
+                onPositionChanged: (mouse) => {
+                    const p = box.toImage(this, mouse);
+                    const side = edge.modelData.side;
+                    box.changeRequested(box.resized(start, Math.round(p.x - grab.x), Math.round(p.y - grab.y),
+                                                    side === "left", side === "right", side === "top", side === "bottom"));
+                }
+            }
         }
     }
 
@@ -73,15 +114,8 @@ Item {
                 onPressed: (mouse) => { box.grabbed(); grab = box.toImage(this, mouse); start = box.area; }
                 onPositionChanged: (mouse) => {
                     const p = box.toImage(this, mouse);
-                    const dx = Math.round(p.x - grab.x), dy = Math.round(p.y - grab.y);
-                    const frame = box.image.frameSize;
-                    let l = start.x, t = start.y, r = start.x + start.width, b = start.y + start.height;
-                    // The dragged corner moves; the opposite one stays, at least the minimum size away.
-                    if (corner.modelData.left) l = Math.max(0, Math.min(l + dx, r - box.minimumSize.width));
-                    else r = Math.min(frame.width, Math.max(r + dx, l + box.minimumSize.width));
-                    if (corner.modelData.top) t = Math.max(0, Math.min(t + dy, b - box.minimumSize.height));
-                    else b = Math.min(frame.height, Math.max(b + dy, t + box.minimumSize.height));
-                    box.changeRequested(Qt.rect(l, t, r - l, b - t));
+                    const m = corner.modelData;
+                    box.changeRequested(box.resized(start, Math.round(p.x - grab.x), Math.round(p.y - grab.y), m.left, !m.left, m.top, !m.top));
                 }
             }
         }

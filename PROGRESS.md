@@ -335,12 +335,15 @@ Design approved by the owner: `docs/superpowers/specs/2026-12-10-viewfinder-ui-d
 Plan: `docs/superpowers/plans/2026-12-11-viewfinder-measurements.md`. Zoom/split view and rotation moved to plan 2b.
 - Core: `ircam::spotTemperature` and `ircam::roiStatistics` (`measurements.h`); spot reads clamp to the image (D32).
 - `MeasurementModel` (UI-neutral): spots TM1-TM10, lines 1-5, ROIs 1-10 with the original's limits and warnings,
-  start positions, minimum ROI size, drawing order (the last grabbed on top, in the selected colour), labels in the
+  start positions, minimum ROI size, the selected colour, labels in the
   selected unit, the cursor temperature, label background and colours.
 - Tools 4, 5, 7, 8 and 9 (add spot / line / ROI, cursor, dual palette) through `ToolController`, with the legacy
   borders (magenta at the limit) and hotkeys; the dual-palette box in `LiveSession` and the renderer.
-- Viewfinder: draggable spots, lines (ends and body) and ROIs (body and four corners), Max/Min marks, the cursor label
-  and the dual box; labels keep clear of the temperature tape.
+- Viewfinder: draggable spots, lines (ends and body) and ROIs (body, edges and corners), Max/Min marks, the cursor
+  label "Temp: …: X: … Y: …" (on the image only) and the dual box; elements sit above the temperature tape and their
+  labels stay on screen. Within a kind the last grabbed is on top (ADR-017).
+- ROI readings round the box's edges like the drawn box (`RMH_Math_Round`), so the pixels read are the pixels outlined.
+- A camera of another frame size re-clamps every element and the dual box (`LiveSession::frameSizeChanged`).
 - The live view's right-click menu with the original's captions: palette inversion, delete one/all, Delete All, label
   background, element/crosshair/label colours, "Change Drawing Order" (ROI boxes in front by default, as the original).
 - Parity map: 70 of 370 wirings ported.

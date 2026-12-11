@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
 // One movable spot TM<n> (LV-03): a crosshair in the selected or passive colour with its reading. Drag it with the
-// left button; grabbing it brings it to the front and selects it, as the original.
+// left button; grabbing it selects it (the original's selected colour) and brings it to the front (the port's choice).
 import QtQuick
 import IrcamUi
 
@@ -25,7 +25,7 @@ Item {
     CrossMark { anchors.centerIn: parent; colour: spot.colour }
     ElementLabel {
         x: spot.x + spot.width - 4 + width > spot.image.overlayRight ? 4 - width : spot.width - 4
-        y: spot.height - 6
+        y: spot.y + spot.height - 6 + height > spot.image.imageRect.y + spot.image.imageRect.height ? 6 - height : spot.height - 6
         text: spot.info.label !== undefined ? spot.info.label : ""
         measurements: spot.measurements
     }

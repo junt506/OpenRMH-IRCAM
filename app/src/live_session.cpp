@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "live_session.h"
 
+#include "element_geometry.h"
+
 #include <algorithm>
 
 #include "ircam/camera/usb_path.h"
@@ -153,11 +155,15 @@ void LiveSession::setDualPaletteEnabled(bool on) {
 }
 
 void LiveSession::setDualBox(QRectF box) {
-    const double w = lastFrame() ? lastFrame()->width : 256.0, h = lastFrame() ? lastFrame()->height : 192.0;
-    const double minW = 20.0 * w / 384.0, minH = 20.0 * h / 288.0;  // MinimumRectWidth / MinimumRectHeight
-    const double bw = std::clamp(box.width(), minW, w), bh = std::clamp(box.height(), minH, h);
-    dualBox_ = QRectF(std::clamp(box.x(), 0.0, w - bw), std::clamp(box.y(), 0.0, h - bh), bw, bh);
+    dualBox_ = keepRectInFrame(box, frameSize());
     emit stateChanged();
+}
+
+void LiveSession::noteFrameSize(QSize size) {
+    if (size == frameSize_) return;
+    frameSize_ = size;
+    setDualBox(dualBox_);  // a smaller camera: keep the box on the image
+    emit frameSizeChanged(size);
 }
 
 void LiveSession::setInvertLive(bool on) {
@@ -225,6 +231,7 @@ bool LiveSession::processPendingFrame() {
     pipeline_->process(frame.data, settings_);
     haveFrame_ = true;
     processed_++;
+    noteFrameSize(QSize(int(pipeline_->frame().width), int(pipeline_->frame().height)));
     if (single) emit stateChanged();
     return true;
 }

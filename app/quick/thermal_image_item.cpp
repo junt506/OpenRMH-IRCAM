@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "thermal_image_item.h"
 
+#include <cmath>
+
 #include <memory>
 #include <vector>
 
@@ -80,8 +82,9 @@ public:
                 uploadPending_ = false;
             }
             // The dual-palette box in image pixels (RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData).
-            renderer_.setDualBox(dualOn_ && dual_ != nullptr, unsigned(dualBox_.x()), unsigned(dualBox_.y()),
-                                 unsigned(dualBox_.width()), unsigned(dualBox_.height()), dualInvert_);
+            // Rounded like the legacy rectangles (RMH_Math_Round), so the box drawn is the box outlined.
+            renderer_.setDualBox(dualOn_ && dual_ != nullptr, unsigned(std::lround(dualBox_.x())), unsigned(std::lround(dualBox_.y())),
+                                 unsigned(std::lround(dualBox_.width())), unsigned(std::lround(dualBox_.height())), dualInvert_);
             const QRect r = fitImage(fbSize_, QSize(int(width_), int(height_)), fixed_);
             renderer_.draw(r.x(), fbSize_.height() - r.y() - r.height(), r.width(), r.height(), invert_, upscale_);
         }

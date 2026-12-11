@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "measurement_model.h"
 
+#include "element_geometry.h"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -22,42 +24,23 @@ QString valueText(double v) { return std::isnan(v) ? QStringLiteral("--") : QStr
 
 MeasurementModel::MeasurementModel(LiveSession* session, StatusLog* log, QObject* parent)
     : QObject(parent), session_(session), log_(log) {
-    connect(session_, &LiveSession::frameProcessed, this, [this] {
-        const QSize size = frameSize();
-        if (size != lastSize_) {
-            lastSize_ = size;
-            clampTo(size);
-        }
-        refresh();
-    });
+    connect(session_, &LiveSession::frameSizeChanged, this, &MeasurementModel::clampTo);  // before frameProcessed
+    connect(session_, &LiveSession::frameProcessed, this, &MeasurementModel::refresh);
     connect(session_, &LiveSession::stateChanged, this, &MeasurementModel::refresh);  // e.g. C/F/K while stopped
 }
 
-QSize MeasurementModel::frameSize() const {
-    if (const LiveFrame* f = session_->lastFrame(); f && f->width > 0 && f->height > 0) return QSize(int(f->width), int(f->height));
-    return QSize(256, 192);
-}
+QSize MeasurementModel::frameSize() const { return session_->frameSize(); }
 
 QPointF MeasurementModel::clampPoint(QPointF p) const {
     const QSize s = frameSize();
     return {std::clamp(p.x(), 0.0, double(s.width() - 1)), std::clamp(p.y(), 0.0, double(s.height() - 1))};
 }
 
-QSizeF MeasurementModel::minimumRoiSize() const {
-    // MinimumRectWidth = 20 x w/384, MinimumRectHeight = 20 x h/288 (RefFrameWidth/HeightToCurrentRatio).
-    const QSize s = frameSize();
-    return {20.0 * s.width() / 384.0, 20.0 * s.height() / 288.0};
-}
+QSizeF MeasurementModel::minimumRoiSize() const { return minimumRectSize(frameSize()); }
 
-QRectF MeasurementModel::clampRect(QRectF r) const {
-    const QSize s = frameSize();
-    const double minW = minimumRoiSize().width(), minH = minimumRoiSize().height();
-    const double w = std::clamp(r.width(), minW, double(s.width())), h = std::clamp(r.height(), minH, double(s.height()));
-    return {std::clamp(r.x(), 0.0, s.width() - w), std::clamp(r.y(), 0.0, s.height() - h), w, h};
-}
+QRectF MeasurementModel::clampRect(QRectF r) const { return keepRectInFrame(r, frameSize()); }
 
 void MeasurementModel::clampTo(QSize frame) {
-    lastSize_ = frame;
     const QSize keep = frame;
     auto pt = [&](QPointF p) {
         return QPointF(std::clamp(p.x(), 0.0, double(keep.width() - 1)), std::clamp(p.y(), 0.0, double(keep.height() - 1)));
@@ -67,12 +50,7 @@ void MeasurementModel::clampTo(QSize frame) {
         l.p0 = pt(l.p0);
         l.p1 = pt(l.p1);
     }
-    const double minW = 20.0 * keep.width() / 384.0, minH = 20.0 * keep.height() / 288.0;
-    for (Roi& r : rois_) {
-        const double w = std::clamp(r.rect.width(), minW, double(keep.width()));
-        const double h = std::clamp(r.rect.height(), minH, double(keep.height()));
-        r.rect = QRectF(std::clamp(r.rect.x(), 0.0, keep.width() - w), std::clamp(r.rect.y(), 0.0, keep.height() - h), w, h);
-    }
+    for (Roi& r : rois_) r.rect = keepRectInFrame(r.rect, keep);
     touched();
 }
 
@@ -242,7 +220,9 @@ void MeasurementModel::refresh() {
     }
     if (cursorEnabled_ && cursorValid_ && have) {
         const double t = spotTemperature(pipe->camera(), raw, f->width, f->height, cursorPos_.x(), cursorPos_.y(), scale, offset);
-        cursorLabel_ = LiveView::temperatureLabel("Temp", t, unit);  // "Temp: 23.456 °C"
+        // "Temp: 23.456 °C: X: 100 Y: 80", as RMH_OpenGL_RenderStringOnTexture draws the cursor label.
+        cursorLabel_ = LiveView::temperatureLabel("Temp", t, unit) +
+                       QStringLiteral(": X: %1 Y: %2").arg(int(cursorPos_.x())).arg(int(cursorPos_.y()));
     } else {
         cursorLabel_.clear();
     }

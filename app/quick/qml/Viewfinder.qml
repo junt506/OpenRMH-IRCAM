@@ -47,25 +47,35 @@ Item {
         colour: viewfinder.measurements ? viewfinder.measurements.centreColour : tracker.colour
     }
 
-    // The measurement elements, in front of the trackers: the dual box, then ROIs, lines and spots stacked as "Change
-    // Drawing Order" says (MovableObjectsRenderZOrder), then the cursor reading. Within a kind the last grabbed is on
-    // top, as the original.
+    // The cursor tool reads the pixel under the pointer (on the image only, not the bars beside it); the right button
+    // opens the context menu there. Under the temperature tape, so the tape keeps its own clicks and wheel.
+    MouseArea {
+        anchors.fill: image
+        acceptedButtons: Qt.RightButton
+        hoverEnabled: viewfinder.measurements !== null && viewfinder.measurements.cursorEnabled
+        onPositionChanged: (mouse) => {
+            if (!viewfinder.measurements.cursorEnabled) return;
+            const r = image.imageRect;
+            if (mouse.x >= r.x && mouse.x < r.x + r.width && mouse.y >= r.y && mouse.y < r.y + r.height)
+                viewfinder.measurements.setCursor(image.itemToImage(mouse.x, mouse.y));
+            else
+                viewfinder.measurements.clearCursor();
+        }
+        onExited: viewfinder.measurements.clearCursor()
+        onClicked: contextMenu.popup()
+    }
+    LiveContextMenu { id: contextMenu; session: viewfinder.session; measurements: viewfinder.measurements }
+
+    // The measurement elements, in front of the trackers and the temperature tape (so one dropped under the tape can
+    // still be grabbed): the dual box, then ROIs, lines and spots stacked as "Change Drawing Order" says
+    // (MovableObjectsRenderZOrder), then the cursor reading. Within a kind the last grabbed is on top (the port's
+    // choice; the original draws by index).
     Item {
         id: elements
         anchors.fill: image
+        z: 1
         visible: viewfinder.measurements !== null
 
-        // The cursor tool reads the pixel under the pointer; the right button opens the context menu there.
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.RightButton
-            hoverEnabled: viewfinder.measurements !== null && viewfinder.measurements.cursorEnabled
-            onPositionChanged: (mouse) => {
-                if (viewfinder.measurements.cursorEnabled) viewfinder.measurements.setCursor(image.itemToImage(mouse.x, mouse.y));
-            }
-            onExited: viewfinder.measurements.clearCursor()
-            onClicked: contextMenu.popup()
-        }
         // The rank of each kind: 0 crosshairs in front, 1 rectangles in front (the default), 2 lines in front.
         readonly property int zOrder: viewfinder.measurements ? viewfinder.measurements.zOrder : 1
         DualBoxItem { image: viewfinder.image; session: viewfinder.session; measurements: viewfinder.measurements }
@@ -94,7 +104,6 @@ Item {
             }
         }
         CursorLabel { z: 4; measurements: viewfinder.measurements; image: viewfinder.image }
-        LiveContextMenu { id: contextMenu; session: viewfinder.session; measurements: viewfinder.measurements }
     }
 
     Brackets { anchors.fill: parent }
@@ -114,6 +123,7 @@ Item {
     Rectangle {
         id: statusPill
         objectName: "statusPill"
+        z: 2
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.topMargin: 14
@@ -133,6 +143,7 @@ Item {
     }
 
     Toasts {
+        z: 2
         anchors.fill: parent
         statusLog: viewfinder.statusLog
     }
