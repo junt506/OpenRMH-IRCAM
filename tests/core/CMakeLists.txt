@@ -11,6 +11,7 @@ add_executable(ircam_core_tests
     test_plot2d.cpp
     test_live_pipeline.cpp
     test_subpixel.cpp
+    test_measurements.cpp
     test_camera_profile.cpp
     test_snapshot.cpp
     test_image_processing.cpp
