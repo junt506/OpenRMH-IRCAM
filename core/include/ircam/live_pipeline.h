@@ -82,6 +82,8 @@ public:
 
     ColorBarModel& colorBar() { return colorBar_; }
     const LiveFrame& frame() const { return frame_; }
+    // The camera the frames are decoded with (constants, LUT, correction factors) for the element readings.
+    ThermalCameraDevice::IRCameraDeviceFormat* camera() const { return &camera_; }
 
     // The legacy CPU palette lookup of the last frame (RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData, or
     // ...ApplyOverlayedPalette... with the dual box at dualX/Y/W/H): RGB16 per pixel.

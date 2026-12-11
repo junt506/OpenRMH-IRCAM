@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The live view's measurement elements, without any drawing: spots TM1-TM10, lines 1-5 and regions of interest 1-10
+// (src/RMH_Application_ThermalViewer.cpp, src/RMH_OpenGL_Winforms.h), and the mouse-cursor temperature. The original's
+// rules: the first free index, the limits and their warnings, start positions and sizes, the minimum ROI size, the
+// rendering order (the last grabbed on top, drawn in the selected colour), the label texts, and readings from the
+// frame's measured data in the selected unit (refreshed on every frame and on a unit change).
+#pragma once
+
+#include <array>
+#include <vector>
+
+#include <QColor>
+#include <QObject>
+#include <QPointF>
+#include <QRectF>
+#include <QSize>
+#include <QString>
+#include <QVariantList>
+#include <QVariantMap>
+
+#include "ircam/line_analysis.h"
+#include "ircam/measurements.h"
+
+namespace ircam::app {
+
+class LiveSession;
+class StatusLog;
+
+enum class ElementKind { Spot = 0, Line = 1, Roi = 2 };
+
+class MeasurementModel : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool cursorEnabled READ cursorEnabled WRITE setCursorEnabled NOTIFY changed)
+    Q_PROPERTY(QString cursorLabel READ cursorLabel NOTIFY changed)
+    Q_PROPERTY(QPointF cursorPos READ cursorPos NOTIFY changed)
+    Q_PROPERTY(bool labelBackground READ labelBackground WRITE setLabelBackground NOTIFY changed)
+    Q_PROPERTY(QColor spotSelected MEMBER spotSelected_ NOTIFY changed)
+    Q_PROPERTY(QColor spotPassive MEMBER spotPassive_ NOTIFY changed)
+    Q_PROPERTY(QColor lineSelected MEMBER lineSelected_ NOTIFY changed)
+    Q_PROPERTY(QColor linePassive MEMBER linePassive_ NOTIFY changed)
+    Q_PROPERTY(QColor roiSelected MEMBER roiSelected_ NOTIFY changed)
+    Q_PROPERTY(QColor roiPassive MEMBER roiPassive_ NOTIFY changed)
+    Q_PROPERTY(QColor maxColour MEMBER maxColour_ NOTIFY changed)
+    Q_PROPERTY(QColor minColour MEMBER minColour_ NOTIFY changed)
+    Q_PROPERTY(int revision READ revision NOTIFY changed)  // bumps on every change, for QML bindings
+public:
+    static constexpr int kMaxSpots = 10, kMaxLines = 5, kMaxRois = 10;  // _MaxNumberOfMovable...
+
+    MeasurementModel(LiveSession* session, StatusLog* log, QObject* parent = nullptr);
+
+    Q_INVOKABLE int add(int kind);  // the new index, or -1 at the limit (with the legacy warning)
+    Q_INVOKABLE void remove(int kind, int index);
+    Q_INVOKABLE void removeAll(int kind);
+    Q_INVOKABLE void removeAllElements();
+    Q_INVOKABLE void bringToFront(int kind, int index);
+    Q_INVOKABLE QVariantList order(int kind) const;  // active indices, back to front
+    Q_INVOKABLE void moveSpot(int index, QPointF pos);
+    Q_INVOKABLE void moveLine(int index, QPointF p0, QPointF p1);
+    Q_INVOKABLE void setRoi(int index, QRectF rect);
+    // QML read access: spot {active, pos, value, label, colour}; line {active, p0, p1, max, min, average, maxPos,
+    // minPos, maxLabel, minLabel, colour}; roi {active, rect, title, max, min, average, maxPos, minPos, maxLabel,
+    // minLabel, colour}.
+    Q_INVOKABLE QVariantMap spot(int index) const;
+    Q_INVOKABLE QVariantMap line(int index) const;
+    Q_INVOKABLE QVariantMap roi(int index) const;
+
+    int count(ElementKind kind) const;
+    Q_INVOKABLE int countOf(int kind) const { return count(static_cast<ElementKind>(kind)); }
+    bool refused(ElementKind kind) const { return refused_[std::size_t(kind)]; }
+
+    bool cursorEnabled() const { return cursorEnabled_; }
+    void setCursorEnabled(bool on);
+    Q_INVOKABLE void setCursor(QPointF pos);
+    Q_INVOKABLE void clearCursor();
+    QString cursorLabel() const { return cursorEnabled_ && cursorValid_ ? cursorLabel_ : QString(); }
+    QPointF cursorPos() const { return cursorPos_; }
+
+    bool labelBackground() const { return labelBackground_; }
+    void setLabelBackground(bool on);
+
+    void clampTo(QSize frame);  // keep every element inside a frame of this size
+    int revision() const { return revision_; }
+
+signals:
+    void changed();
+
+private:
+    struct Spot {
+        bool active = false;
+        QPointF pos;
+        double value = 0.0;
+        QString label;
+    };
+    struct Line {
+        bool active = false;
+        QPointF p0, p1;
+        LineStatistics stats;
+        QString maxLabel, minLabel;
+    };
+    struct Roi {
+        bool active = false;
+        QRectF rect;
+        RoiStatistics stats;
+        QString maxLabel, minLabel;
+    };
+
+    QSize frameSize() const;
+    QPointF clampPoint(QPointF p) const;
+    QRectF clampRect(QRectF r) const;
+    void refresh();  // readings and labels from the last frame
+    void touched();
+    std::vector<int>& orderOf(ElementKind kind) { return order_[std::size_t(kind)]; }
+
+    LiveSession* session_;
+    StatusLog* log_;
+    std::array<Spot, kMaxSpots> spots_{};
+    std::array<Line, kMaxLines> lines_{};
+    std::array<Roi, kMaxRois> rois_{};
+    std::array<std::vector<int>, 3> order_;
+    std::array<bool, 3> refused_{};
+    std::array<int, 3> selected_{{-1, -1, -1}};
+    bool cursorEnabled_ = false, cursorValid_ = false, labelBackground_ = true;
+    QPointF cursorPos_;
+    QString cursorLabel_;
+    QSize lastSize_;
+    int revision_ = 0;
+    QColor spotSelected_{0, 255, 0}, spotPassive_{255, 255, 255};
+    QColor lineSelected_{0, 255, 0}, linePassive_{255, 255, 255};
+    QColor roiSelected_{0, 255, 0}, roiPassive_{255, 255, 255};
+    QColor maxColour_{255, 0, 0}, minColour_{0, 127, 255};
+};
+
+}  // namespace ircam::app
