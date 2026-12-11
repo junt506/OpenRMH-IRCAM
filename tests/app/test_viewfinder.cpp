@@ -99,9 +99,15 @@ private slots:
         const auto rgb = app.session().pipeline()->mapCpu();
         const double sx = shot.width() / image->width(), sy = shot.height() / image->height();
         int bad = 0;
-        // Away from the overlays (status line on top, temperature tape on the right, toasts at the bottom).
-        for (auto [x, y] : {std::pair{20, 60}, {128, 96}, {150, 140}, {180, 40}, {60, 120}}) {
+        // Away from the overlays (status line on top, the temperature tape on the right, toasts at the bottom).
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        QVERIFY(tape);
+        const QRectF covered = tape->mapRectToScene(QRectF(0, 0, tape->width(), tape->height()));
+        int sampled = 0;
+        for (auto [x, y] : {std::pair{20, 60}, {128, 96}, {150, 140}, {180, 40}, {60, 120}, {100, 30}}) {
             const QPointF c = image->imageToItem(x + 0.5, y + 0.5);
+            if (covered.contains(c)) continue;
+            sampled++;
             const QColor got = shot.pixelColor(int(c.x() * sx), int(c.y() * sy));
             const std::size_t i = (std::size_t(y) * 256 + x) * 3;
             const auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
@@ -113,6 +119,7 @@ private slots:
             }
         }
         QCOMPARE(bad, 0);
+        QVERIFY(sampled >= 4);
         app.session().close();
     }
 
