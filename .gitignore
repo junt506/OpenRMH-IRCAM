@@ -68,3 +68,6 @@ hc1/
 
 # Cable check outputs (HARDWARE_TEST_REQUEST.md)
 cable/
+
+# Brainstorm mockups (local)
+.superpowers/
