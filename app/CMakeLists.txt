@@ -4,7 +4,7 @@
 # ircam-viewer: the Qt 6 Widgets application (Phase 4). Qt is linked dynamically (LGPL-3.0).
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
-add_library(ircam_app STATIC src/colorbar_widget.cpp src/live_session.cpp src/live_view.cpp src/live_view_tools.cpp src/main_window.cpp src/source_catalog.cpp src/status_log.cpp src/status_panel.cpp resources/app.qrc)
+add_library(ircam_app STATIC src/colorbar_widget.cpp src/live_session.cpp src/live_view.cpp src/live_view_tools.cpp src/main_window.cpp src/source_catalog.cpp src/status_log.cpp src/status_panel.cpp src/tool_controller.cpp resources/app.qrc)
 target_include_directories(ircam_app PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ircam_app PUBLIC ircam::render ircam::camera ircam::core Qt6::Widgets Qt6::OpenGLWidgets)
 ircam_set_warnings(ircam_app)

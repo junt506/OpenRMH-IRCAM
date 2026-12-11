@@ -19,6 +19,7 @@
 #include "ircam/camera/backend.h"
 #include "ircam/camera/triple_buffer.h"
 #include "ircam/live_pipeline.h"
+#include "ircam/render/thermal_renderer.h"
 
 namespace ircam::app {
 
@@ -41,6 +42,14 @@ public:
     bool singleFramePending() const { return singleTrigger_; }
 
     LiveViewSettings& settings() { return settings_; }
+    const LiveViewSettings& settings() const { return settings_; }
+
+    // Display preferences both UIs follow: EnhancedResEnableFlag (GL_LINEAR, on by default) and
+    // FixedLiveViewAspectRatio (on by default).
+    render::Upscale upscale() const { return upscale_; }
+    void setUpscale(render::Upscale upscale);
+    bool fixedAspect() const { return fixedAspect_; }
+    void setFixedAspect(bool fixed);
 
     // Temperature unit (TemperatureUnitScaleFactor / OffsetFactor, DefaultTempUnitString).
     void setUnit(const QString& unit, float scale, float offset);
@@ -51,6 +60,7 @@ public:
         bool maximum = false, minimum = false, centre = false;
     };
     Tracking& tracking() { return tracking_; }
+    const Tracking& tracking() const { return tracking_; }
 
     // Takes the newest frame, if any, through the pipeline; true if a new frame was processed. Driven by a timer;
     // public so that tests can step it.
@@ -84,6 +94,8 @@ private:
     QTimer timer_;
     bool running_ = false, haveFrame_ = false, lutPending_ = false, singleTrigger_ = false;
     Tracking tracking_;
+    render::Upscale upscale_ = render::Upscale::Bilinear;
+    bool fixedAspect_ = true;
     QString unit_ = QStringLiteral("°C");
     std::uint64_t processed_ = 0;
 };

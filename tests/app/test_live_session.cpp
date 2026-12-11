@@ -13,6 +13,7 @@
 #include "ircam/cameras.h"
 #include "live_session.h"
 #include "source_catalog.h"
+#include "tool_controller.h"
 #include "status_log.h"
 
 using ircam::app::LiveSession;
@@ -175,6 +176,76 @@ private slots:
         QVERIFY2(catalog.connect(catalog.keys().size() - 1, s, log, &error), qPrintable(error));
         QTRY_VERIFY_WITH_TIMEOUT(s.framesProcessed() >= 1, 5000);
         s.close();
+    }
+
+    void controllerWorksWithoutACamera() {
+        LiveSession s;
+        ircam::app::StatusLog log;
+        ircam::app::ToolController tools(&s, &log);
+        for (int t = 0; t < ircam::app::ToolController::ToolCount; t++) tools.press(t);
+        for (QChar c : QStringLiteral("123456789AaCcFfHhKkMmNnOoPpQqRrSsTtUuVvXxYy")) tools.hotKey(QString(c));
+        QVERIFY(!tools.hotKey(QStringLiteral("z")));
+        QVERIFY(tools.hotKey(QStringLiteral("q")));  // not ported yet, but still a live-view hotkey (consumed)
+        QCOMPARE(tools.controlName(ircam::app::ToolController::MaxTrack), QStringLiteral("MaxTempTrackButton"));
+        QVERIFY(tools.toolTip(ircam::app::ToolController::Calibrate).endsWith(QStringLiteral("(not ported yet)")));
+        QVERIFY(!tools.ported(ircam::app::ToolController::Calibrate));
+        QVERIFY(tools.ported(ircam::app::ToolController::RunStop));
+        QCOMPARE(tools.toolTip(ircam::app::ToolController::UnitF), QStringLiteral("Change Temperature Unit: Fahrenheit\nHotKey: F"));
+    }
+
+    void controllerRunStopColours() {
+        LiveSession s;
+        ircam::app::StatusLog log;
+        ircam::app::ToolController tools(&s, &log);
+        using T = ircam::app::ToolController;
+        QCOMPARE(tools.border(T::RunStop), T::kStopped);  // nothing connected
+        QVERIFY(openSynthetic(s));
+        QCOMPARE(tools.border(T::RunStop), T::kOn);
+        tools.press(T::RunStop);
+        QCOMPARE(tools.border(T::RunStop), T::kStopped);
+        tools.triggerSingleFrame();
+        QCOMPARE(tools.border(T::RunStop), T::kSingle);
+        QTest::qWait(200);
+        QCOMPARE(tools.border(T::RunStop), T::kSingle);  // stays yellow until Run/Stop
+        QCOMPARE(tools.border(T::Sharpen), T::kOn);
+        QCOMPARE(tools.border(T::EnhancedRes), T::kOn);
+        QCOMPARE(tools.border(T::FixedAspect), T::kOn);
+        tools.press(T::EnhancedRes);
+        QCOMPARE(s.upscale(), ircam::render::Upscale::Nearest);
+        tools.press(T::FixedAspect);
+        QVERIFY(!s.fixedAspect());
+        s.close();
+    }
+
+    void controllerUnitMessagesAsLegacy() {
+        LiveSession s;
+        ircam::app::StatusLog log;
+        ircam::app::ToolController tools(&s, &log);
+        using T = ircam::app::ToolController;
+        QSignalSpy changed(&tools, &T::changed);
+        tools.press(T::UnitF);
+        QCOMPARE(log.lines().size(), 1);
+        QCOMPARE(log.lines().back().text, QStringLiteral("Temperature Measurement Unit Changed To: Fahrenheit."));
+        QCOMPARE(int(tools.unit()), int(T::Unit::Fahrenheit));
+        QCOMPARE(s.unit(), QStringLiteral("°F"));
+        QVERIFY(changed.count() >= 1);
+        tools.press(T::UnitF);
+        QCOMPARE(log.lines().size(), 1);  // already selected: nothing happens
+        QCOMPARE(tools.border(T::UnitF), T::kOn);
+        QCOMPARE(tools.border(T::UnitC), T::kIdle);
+        tools.hotKey(QStringLiteral("k"));
+        QCOMPARE(s.unit(), QStringLiteral("K"));
+        QCOMPARE(log.lines().back().text, QStringLiteral("Temperature Measurement Unit Changed To: Kelvin."));
+    }
+
+    void controllerTogglesTracking() {
+        LiveSession s;
+        ircam::app::StatusLog log;
+        ircam::app::ToolController tools(&s, &log);
+        tools.hotKey(QStringLiteral("1"));
+        tools.hotKey(QStringLiteral("3"));
+        QVERIFY(s.tracking().maximum && !s.tracking().minimum && s.tracking().centre);
+        QCOMPARE(tools.border(ircam::app::ToolController::MaxTrack), ircam::app::ToolController::kOn);
     }
 
     void trackingFlagsLiveInTheSession() {

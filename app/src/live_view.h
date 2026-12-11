@@ -47,8 +47,8 @@ public:
     bool singleFramePending() const { return session_.singleFramePending(); }
 
     // FixedLiveViewAspectRatio (default on): the image keeps its aspect ratio, centred, as RMH_OpenGL_Winforms.
-    bool fixedAspect() const { return fixedAspect_; }
-    void setFixedAspect(bool fixed);
+    bool fixedAspect() const { return session_.fixedAspect(); }
+    void setFixedAspect(bool fixed) { session_.setFixedAspect(fixed); }
     // The image's rectangle in a framebuffer of the given size (top-left origin).
     QRect imageRect(QSize framebuffer) const;
 
@@ -70,8 +70,8 @@ public:
     const QString& unit() const { return session_.unit(); }
 
     LiveViewSettings& settings() { return session_.settings(); }
-    void setUpscale(render::Upscale upscale);
-    render::Upscale upscale() const { return upscale_; }
+    void setUpscale(render::Upscale upscale) { session_.setUpscale(upscale); }
+    render::Upscale upscale() const { return session_.upscale(); }
 
     // Takes the newest frame, if any, through the pipeline; true if a new frame was processed. Driven by a timer;
     // public so that tests can step it.
@@ -99,9 +99,7 @@ private:
 
     LiveSession session_;
     render::ThermalRenderer renderer_;
-    render::Upscale upscale_ = render::Upscale::Bilinear;  // EnhancedResEnableFlag is on by default (GL_LINEAR)
     bool uploadPending_ = false;
-    bool fixedAspect_ = true;
 };
 
 }  // namespace ircam::app

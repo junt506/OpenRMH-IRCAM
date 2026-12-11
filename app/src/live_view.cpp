@@ -17,6 +17,7 @@ LiveView::LiveView(QWidget* parent) : QOpenGLWidget(parent) {
     connect(&session_, &LiveSession::frameProcessed, this, &LiveView::onFrame);
     connect(&session_, &LiveSession::pipelineChanged, this, &LiveView::pipelineChanged);
     connect(&session_, &LiveSession::cameraError, this, &LiveView::cameraError);
+    connect(&session_, &LiveSession::stateChanged, this, qOverload<>(&QWidget::update));
 }
 
 LiveView::~LiveView() {
@@ -30,15 +31,11 @@ QString LiveView::temperatureLabel(const char* name, double value, const QString
     return QString::fromLatin1(name) + QStringLiteral(": ") + QString::fromStdString(formatDotNetFixed(value, 3)) + QStringLiteral(" ") + unit;
 }
 
-void LiveView::setFixedAspect(bool fixed) {
-    fixedAspect_ = fixed;
-    update();
-}
 
 QRect LiveView::imageRect(QSize fb) const {
     const LiveFrame* f = lastFrame();
     if (!f) return {QPoint(0, 0), fb};
-    return fitImage(fb, QSize(int(f->width), int(f->height)), fixedAspect_);
+    return fitImage(fb, QSize(int(f->width), int(f->height)), session_.fixedAspect());
 }
 
 QRect fitImage(QSize fb, QSize image, bool fixedAspect) {
@@ -118,10 +115,6 @@ void LiveView::drawTracking(QPainter& p, const LiveFrame& f) {
     }
 }
 
-void LiveView::setUpscale(render::Upscale upscale) {
-    upscale_ = upscale;
-    update();
-}
 
 bool LiveView::processPendingFrame() {
     if (!session_.processPendingFrame()) return false;
@@ -162,7 +155,7 @@ void LiveView::paintGL() {
         // the paintGL viewport with truncation (588), so on fractionally scaled displays its viewport is one pixel short.
         const QSize fb = size() * devicePixelRatioF();
         const QRect r = imageRect(fb);
-        renderer_.draw(r.x(), fb.height() - r.y() - r.height(), r.width(), r.height(), frame->invertLive, upscale_);
+        renderer_.draw(r.x(), fb.height() - r.y() - r.height(), r.width(), r.height(), frame->invertLive, session_.upscale());
     }
     p.endNativePainting();
     if (draw) drawTracking(p, *frame);

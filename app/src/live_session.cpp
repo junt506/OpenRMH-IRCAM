@@ -89,6 +89,16 @@ void LiveSession::setUnit(const QString& unit, float scale, float offset) {
     emit stateChanged();
 }
 
+void LiveSession::setUpscale(render::Upscale upscale) {
+    upscale_ = upscale;
+    emit stateChanged();
+}
+
+void LiveSession::setFixedAspect(bool fixed) {
+    fixedAspect_ = fixed;
+    emit stateChanged();
+}
+
 void LiveSession::tick() {
     // Lost-camera watchdog: the backend has stopped delivering (unplugged, or a replay ran out).
     const std::uint64_t arrived = arrived_.load(std::memory_order_relaxed);
