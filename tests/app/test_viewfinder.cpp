@@ -110,7 +110,7 @@ private slots:
     void viewfinderShowsTheLiveImage() {
         ViewfinderApp app;
         if (!show(app)) {
-            if (std::getenv("IRCAM_REQUIRE_GL")) QFAIL("no window system / OpenGL");
+            if (qEnvironmentVariableIsSet("IRCAM_REQUIRE_GL")) QFAIL("no window system / OpenGL");
             QSKIP("no window system here");
         }
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");

@@ -47,7 +47,7 @@ private slots:
         view.resize(256 * 2, 192 * 2);  // 2x: each source pixel covers 2x2 screen pixels
         view.show();
         if (!QTest::qWaitForWindowExposed(&view) || !view.context() || !view.context()->isValid()) {
-            if (std::getenv("IRCAM_REQUIRE_GL")) QFAIL("no OpenGL context");
+            if (qEnvironmentVariableIsSet("IRCAM_REQUIRE_GL")) QFAIL("no OpenGL context");
             QSKIP("no OpenGL context here");
         }
         view.settings().sharpening = false;
@@ -249,7 +249,7 @@ private slots:
         view.resize(512, 384);
         view.show();
         if (!QTest::qWaitForWindowExposed(&view) || !view.context() || !view.context()->isValid()) {
-            if (std::getenv("IRCAM_REQUIRE_GL")) QFAIL("no OpenGL context");
+            if (qEnvironmentVariableIsSet("IRCAM_REQUIRE_GL")) QFAIL("no OpenGL context");
             QSKIP("no OpenGL context here");
         }
         view.setFixedAspect(false);
