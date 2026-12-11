@@ -26,9 +26,9 @@ constexpr Spec kSpecs[LiveViewTools::ButtonCount] = {
     {"LiveViewRunStopButton", 9, 12, 134, 48, "Live Vew Run/Stop\nRun/Stop HotKey: H\nSingle Trigger HotKey: O", true},
     {"CalibrateCameraButton", 9, 195, 64, 48, "Calibrate Camera\nHotKey: Q", false},
     {"TempRangeButton", 78, 195, 65, 48, "Change Temperature Range\nHotKey: T", false},
-    {"MaxTempTrackButton", 9, 249, 64, 48, "Track Maximum Temperature\nHotKey: 1", false},
-    {"MinTempTrackButton", 79, 249, 64, 48, "Track Minimum Temperature\nHotKey: 2", false},
-    {"CenterTempTrackButton", 9, 303, 64, 48, "Track Center Temperature\nHotKey: 3", false},
+    {"MaxTempTrackButton", 9, 249, 64, 48, "Track Maximum Temperature\nHotKey: 1", true},
+    {"MinTempTrackButton", 79, 249, 64, 48, "Track Minimum Temperature\nHotKey: 2", true},
+    {"CenterTempTrackButton", 9, 303, 64, 48, "Track Center Temperature\nHotKey: 3", true},
     {"AddTempMeasButton", 79, 303, 64, 48, "Add Temperature Measurement\nHotKey: 4", false},
     {"AddTempSpecLineButton", 9, 357, 64, 48, "Add Temperature Spectrum Line\nHotKey: 5", false},
     {"ShowLineHistButton", 79, 357, 64, 48, "Show Live View Histogram\nHotKey: 6", false},
@@ -134,6 +134,9 @@ void LiveViewTools::syncFromView() {
     setBorder(Sharpen, view_->settings().sharpening ? kOn : kIdle);
     setBorder(EnhancedRes, view_->upscale() != render::Upscale::Nearest ? kOn : kIdle);
     setBorder(FixedAspect, view_->fixedAspect() ? kOn : kIdle);
+    setBorder(MaxTrack, view_->tracking().maximum ? kOn : kIdle);
+    setBorder(MinTrack, view_->tracking().minimum ? kOn : kIdle);
+    setBorder(CentreTrack, view_->tracking().centre ? kOn : kIdle);
     setBorder(UnitC, unit_ == Unit::Celsius ? kOn : kIdle);
     setBorder(UnitF, unit_ == Unit::Fahrenheit ? kOn : kIdle);
     setBorder(UnitK, unit_ == Unit::Kelvin ? kOn : kIdle);
@@ -146,6 +149,9 @@ void LiveViewTools::press(Button b) {
         single_ = false;
         view_->setRunning(!view_->running());
         break;
+    case MaxTrack: view_->tracking().maximum = !view_->tracking().maximum; break;  // RMH_ThermalViewer_Toggle...Tracking
+    case MinTrack: view_->tracking().minimum = !view_->tracking().minimum; break;
+    case CentreTrack: view_->tracking().centre = !view_->tracking().centre; break;
     case Sharpen: view_->settings().sharpening = !view_->settings().sharpening; break;
     case EnhancedRes:  // RMH_OpenGL_EnableTextureLinearInterpolation
         view_->setUpscale(view_->upscale() == render::Upscale::Nearest ? render::Upscale::Bilinear : render::Upscale::Nearest);
@@ -157,6 +163,7 @@ void LiveViewTools::press(Button b) {
     default: break;
     }
     syncFromView();
+    view_->update();
 }
 
 void LiveViewTools::triggerSingleFrame() {
@@ -196,6 +203,9 @@ void LiveViewTools::changeUnit(Unit u) {
 
 bool LiveViewTools::handleHotKey(QChar key) {
     switch (key.toUpper().unicode()) {
+    case '1': press(MaxTrack); return true;
+    case '2': press(MinTrack); return true;
+    case '3': press(CentreTrack); return true;
     case 'H': press(RunStop); return true;
     case 'O': triggerSingleFrame(); return true;
     case 'Y': press(Sharpen); return true;
@@ -205,7 +215,7 @@ bool LiveViewTools::handleHotKey(QChar key) {
     case 'F': press(UnitF); return true;
     case 'K': press(UnitK); return true;
     // Hotkeys of features not ported yet: taken, so they do nothing else.
-    case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8': case '9':
+    case '4': case '5': case '6': case '7': case '8': case '9':
     case 'Q': case 'T': case 'U': case 'S': case 'V': case 'M': case 'N': case 'P': case 'R':
         return true;
     default: return false;

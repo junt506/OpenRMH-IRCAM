@@ -219,6 +219,15 @@ struct ThermalRenderer::Impl {
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindVertexArray(vao);
     }
+    // Leave the context as found, for whoever paints next (QPainter's GL engine).
+    void unbindInputs() {
+        gl->glBindVertexArray(0);
+        for (GLenum unit : {GL_TEXTURE2, GL_TEXTURE1, GL_TEXTURE0}) {
+            gl->glActiveTexture(unit);
+            gl->glBindTexture(GL_TEXTURE_2D, 0);
+        }
+        gl->glUseProgram(0);
+    }
 };
 
 ThermalRenderer::ThermalRenderer() : d_(std::make_unique<Impl>()) {}
@@ -282,6 +291,8 @@ bool uploadPalette(QOpenGLFunctions_3_3_Core* gl, GLuint texture, const std::uin
     gl->glBindTexture(GL_TEXTURE_2D, texture);
     gl->glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
     gl->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16UI, kPaletteSide, kPaletteSide, 0, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, rgba.data());
+    gl->glPixelStorei(GL_UNPACK_ALIGNMENT, 4);  // the default, which Qt's own uploads (glyph cache) rely on
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
     return gl->glGetError() == GL_NO_ERROR;
 }
 }  // namespace
@@ -333,6 +344,8 @@ void ThermalRenderer::uploadGray(const std::uint16_t* gray, std::uint32_t width,
     } else {
         gl->glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, GLsizei(width), GLsizei(height), GL_RED_INTEGER, GL_UNSIGNED_SHORT, gray);
     }
+    gl->glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 std::uint32_t ThermalRenderer::width() const { return d_->w; }
@@ -356,14 +369,16 @@ void ThermalRenderer::draw(int x, int y, int viewportWidth, int viewportHeight, 
     gl->glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     gl->glViewport(x, y, viewportWidth, viewportHeight);
     gl->glDrawArrays(GL_TRIANGLES, 0, 3);
+    d_->unbindInputs();
 }
 
 std::vector<std::uint16_t> ThermalRenderer::renderGray(int viewportWidth, int viewportHeight, Upscale upscale) {
     std::vector<std::uint16_t> out;
     if (!initialized() || d_->w == 0 || viewportWidth <= 0 || viewportHeight <= 0) return out;
     auto* gl = d_->gl;
-    GLint previousFbo = 0;
+    GLint previousFbo = 0, previousViewport[4] = {};
     gl->glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFbo);
+    gl->glGetIntegerv(GL_VIEWPORT, previousViewport);
     GLuint fbo = 0, target = 0;
     gl->glGenTextures(1, &target);
     gl->glBindTexture(GL_TEXTURE_2D, target);
@@ -379,6 +394,7 @@ std::vector<std::uint16_t> ThermalRenderer::renderGray(int viewportWidth, int vi
         std::vector<std::uint16_t> rgba(std::size_t(viewportWidth) * viewportHeight * 4);
         gl->glPixelStorei(GL_PACK_ALIGNMENT, 2);
         gl->glReadPixels(0, 0, viewportWidth, viewportHeight, GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, rgba.data());
+        gl->glPixelStorei(GL_PACK_ALIGNMENT, 4);
         if (gl->glGetError() == GL_NO_ERROR) {
             out.resize(std::size_t(viewportWidth) * viewportHeight);
             for (int y = 0; y < viewportHeight; y++)  // GL row 0 is the bottom of the view
@@ -386,7 +402,9 @@ std::vector<std::uint16_t> ThermalRenderer::renderGray(int viewportWidth, int vi
                     out[std::size_t(y) * viewportWidth + x] = rgba[(std::size_t(viewportHeight - 1 - y) * viewportWidth + x) * 4];
         }
     }
+    d_->unbindInputs();
     gl->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(previousFbo));
+    gl->glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
     gl->glDeleteFramebuffers(1, &fbo);
     gl->glDeleteTextures(1, &target);
     return out;
@@ -396,8 +414,9 @@ std::vector<std::uint16_t> ThermalRenderer::renderExact(bool invert) {
     std::vector<std::uint16_t> out;
     if (!initialized() || d_->w == 0) return out;
     auto* gl = d_->gl;
-    GLint previousFbo = 0;
+    GLint previousFbo = 0, previousViewport[4] = {};
     gl->glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFbo);
+    gl->glGetIntegerv(GL_VIEWPORT, previousViewport);
     GLuint fbo = 0, target = 0;
     gl->glGenTextures(1, &target);
     gl->glBindTexture(GL_TEXTURE_2D, target);
@@ -412,6 +431,7 @@ std::vector<std::uint16_t> ThermalRenderer::renderExact(bool invert) {
         std::vector<std::uint16_t> rgba(std::size_t(d_->w) * d_->h * 4);
         gl->glPixelStorei(GL_PACK_ALIGNMENT, 2);
         gl->glReadPixels(0, 0, GLsizei(d_->w), GLsizei(d_->h), GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, rgba.data());
+        gl->glPixelStorei(GL_PACK_ALIGNMENT, 4);
         if (gl->glGetError() == GL_NO_ERROR) {
             // GL row 0 is the bottom; the shader already flipped, so framebuffer row y holds frame row h-1-y.
             out.resize(std::size_t(d_->w) * d_->h * 3);
@@ -422,7 +442,9 @@ std::vector<std::uint16_t> ThermalRenderer::renderExact(bool invert) {
             }
         }
     }
+    d_->unbindInputs();
     gl->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(previousFbo));
+    gl->glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
     gl->glDeleteFramebuffers(1, &fbo);
     gl->glDeleteTextures(1, &target);
     return out;

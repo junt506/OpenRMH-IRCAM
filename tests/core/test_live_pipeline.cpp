@@ -74,6 +74,8 @@ TEST_CASE("live pipeline: automatic mode finds max/min/centre and spreads the ra
     CHECK(f.maximum == fx.temp(21000));
     CHECK(f.minimum == fx.temp(17000));
     CHECK(f.centre == fx.temp(rawAt(kW / 2, kImageH / 2)));
+    CHECK(rawAt(f.maxX, f.maxY) == 21000);  // the positions the crosshairs are drawn at
+    CHECK(rawAt(f.minX, f.minY) == 17000);
     CHECK(f.agc[at(100, 50)] == 16383);
     CHECK(f.agc[at(10, 150)] == 0);
     CHECK(fx.pipe->colorBar().maxRange() == static_cast<float>(f.maximum));

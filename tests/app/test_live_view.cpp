@@ -211,6 +211,12 @@ private slots:
         QTest::qWait(200);
         QCOMPARE(view->framesProcessed(), before + 1);
         QCOMPARE(tools->borderColour(T::RunStop), T::kSingle);  // stays yellow until H
+        // 1 / 2 / 3: max, min and centre tracking.
+        QTest::keyClick(&w, Qt::Key_1);
+        QTest::keyClick(&w, Qt::Key_3);
+        QVERIFY(view->tracking().maximum && !view->tracking().minimum && view->tracking().centre);
+        QCOMPARE(tools->borderColour(T::MaxTrack), T::kOn);
+        QCOMPARE(tools->borderColour(T::MinTrack), T::kIdle);
         // X / A: enhanced resolution and fixed aspect ratio toggle.
         QTest::keyClick(&w, Qt::Key_X);
         QCOMPARE(view->upscale(), ircam::render::Upscale::Nearest);
@@ -236,6 +242,46 @@ private slots:
         QTest::keyClick(&w, Qt::Key_K);
         QCOMPARE(tools->unit(), T::Unit::Fahrenheit);
         view->closeCamera();
+    }
+
+    void trackingCrosshairsSitOnTheFramesMaxMinAndCentre() {
+        LiveView view;
+        view.resize(512, 384);
+        view.show();
+        if (!QTest::qWaitForWindowExposed(&view) || !view.context() || !view.context()->isValid()) {
+            if (std::getenv("IRCAM_REQUIRE_GL")) QFAIL("no OpenGL context");
+            QSKIP("no OpenGL context here");
+        }
+        view.setFixedAspect(false);
+        view.labelBackground = false;
+        ircam::cam::SyntheticP2Backend::Options o;
+        auto backend = std::make_unique<ircam::cam::SyntheticP2Backend>(o);
+        const auto device = backend->enumerate().front();
+        QString error;
+        QVERIFY2(view.openCamera(std::move(backend), device, &error), qPrintable(error));
+        QTRY_VERIFY_WITH_TIMEOUT(view.framesProcessed() >= 2, 5000);
+        view.setRunning(false);
+        const ircam::LiveFrame* f = view.lastFrame();
+        QVERIFY(f);
+        // One unit added after scaling: the GL window was 4 x 1033 by 4 x 795 for a 256 x 192 frame.
+        QCOMPARE(view.fixedUnit(), QPointF(4 * 1033.0 / 256, 4 * 795.0 / 192));
+        QCOMPARE(view.imageToWidget(128, 96), QPointF(view.width() / 2.0, view.height() / 2.0));
+        view.tracking().maximum = true;
+        view.tracking().minimum = true;
+        view.tracking().centre = true;
+        view.update();
+        QTest::qWait(50);
+        const QImage shot = view.grabFramebuffer();
+        const double dpr = shot.width() / double(view.width());
+        // Each crosshair's vertical stroke, a little above its centre (crosshair size 2 * (256/384 + 192/288) / 2 units).
+        auto stroke = [&](double x, double y) {
+            const QPointF c = view.imageToWidget(x, y);
+            return shot.pixelColor(int(c.x() * dpr), int((c.y() - 0.4 * view.fixedUnit().y()) * dpr));
+        };
+        QCOMPARE(stroke(f->maxX, f->maxY), QColor(255, 0, 0));
+        QCOMPARE(stroke(f->minX, f->minY), QColor(0, 127, 255));
+        QCOMPARE(stroke(128, 96), QColor(255, 255, 255));
+        view.closeCamera();
     }
 
     void fixedAspectRatioCentresTheImage() {

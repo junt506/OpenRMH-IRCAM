@@ -9,6 +9,8 @@
 #include <memory>
 
 #include <QOpenGLWidget>
+#include <QColor>
+#include <QPointF>
 #include <QRect>
 #include <QString>
 #include <QTimer>
@@ -17,6 +19,8 @@
 #include "ircam/camera/triple_buffer.h"
 #include "ircam/live_pipeline.h"
 #include "ircam/render/thermal_renderer.h"
+
+class QPainter;
 
 namespace ircam::app {
 
@@ -42,6 +46,21 @@ public:
     void setFixedAspect(bool fixed);
     // The image's rectangle in a framebuffer of the given size (top-left origin).
     QRect imageRect(QSize framebuffer) const;
+
+    // Max/Min/Center temperature tracking (MaxTempTrackingEnableFlag, ...; buttons 1, 2, 3): a crosshair with its label
+    // on the image, drawn as RMH_OpenGL_RenderCrossHairWithLabel / ...CenterLabel. Off by default.
+    struct Tracking {
+        bool maximum = false, minimum = false, centre = false;
+    };
+    Tracking& tracking() { return tracking_; }
+    bool labelBackground = true;                                  // EnableLabelBackgroundFlag
+    QColor maxCrosshairColour{255, 0, 0}, minCrosshairColour{0, 127, 255}, centreCrosshairColour{255, 255, 255};
+
+    // The overlay geometry of RMH_OpenGL_Winforms. Image pixel (x, y) on the widget, inside imageRect; and the size in
+    // widget pixels of one image unit added *after* that scaling (label offsets, crosshair size): the GL window was
+    // created at 4x the LiveViewStreamPanel's designer size (1033 x 795) and spans the frame, so those stay fixed.
+    QPointF imageToWidget(double x, double y) const;
+    QPointF fixedUnit() const;
 
     // Temperature unit (TemperatureUnitScaleFactor / OffsetFactor, DefaultTempUnitString).
     void setUnit(const QString& unit, float scale, float offset);
@@ -71,6 +90,8 @@ protected:
     void paintGL() override;
 
 private:
+    void drawTracking(QPainter& p, const LiveFrame& f);
+
     std::unique_ptr<cam::ICameraBackend> backend_;
     std::unique_ptr<ThermalCameraDevice::IRCameraDeviceFormat> camera_;
     std::unique_ptr<LivePipeline> pipeline_;
@@ -81,6 +102,7 @@ private:
     QTimer timer_;
     bool running_ = false, haveFrame_ = false, uploadPending_ = false, lutPending_ = false, singleTrigger_ = false;
     bool fixedAspect_ = true;
+    Tracking tracking_;
     QString unit_ = QStringLiteral("°C");
     std::uint64_t processed_ = 0;
 };

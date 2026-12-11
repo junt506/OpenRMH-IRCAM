@@ -110,6 +110,10 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
     RMH_IRThermalCamera_ReadCalFrameMetaData(frame_.thermal.data(), &camera_, camera_.ThermalCameraSupportPool);
     haveFrame_ = true;
     readTemperatures(s.unitScale, s.unitOffset);
+    frame_.maxX = camera_.Tmax_X;
+    frame_.maxY = camera_.Tmax_Y;
+    frame_.minX = camera_.Tmin_X;
+    frame_.minY = camera_.Tmin_Y;
 
     // Colour bar range and AGC, per range mode.
     frame_.agc.assign(std::size_t(w) * h, 0);

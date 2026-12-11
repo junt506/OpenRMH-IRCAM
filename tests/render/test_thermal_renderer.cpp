@@ -295,3 +295,39 @@ TEST_CASE("renderer: formatted palette tables and the dual box are bit-exact to 
     CHECK(r.renderExact(false) == cpu);
     r.release();
 }
+
+TEST_CASE("renderer: leaves the GL state as Qt's painter expects it") {
+    // QPainter draws the overlay labels after the renderer in the same context. A pixel-store alignment left at 2 garbled
+    // its glyph uploads; a bound VAO, program or texture can break its draws.
+    if (!haveGl()) return;
+    auto* gl = QOpenGLVersionFunctionsFactory::get<QOpenGLFunctions_3_3_Core>(QOpenGLContext::currentContext());
+    REQUIRE(gl);
+    REQUIRE(gl->initializeOpenGLFunctions());
+    ThermalRenderer r;
+    REQUIRE(r.initialize());
+    const std::vector<std::uint16_t> gray = testFrame(7, 3);  // odd width: rows not 4-byte aligned
+    r.uploadGray(gray.data(), 7, 3);
+    REQUIRE(r.setPalette(3));
+    (void)r.renderExact(false);
+    (void)r.renderGray(14, 6, Upscale::Nearest);
+    r.draw(2, 3, 20, 10, false, Upscale::Bilinear);
+    auto get = [&](GLenum name) {
+        GLint v = -1;
+        gl->glGetIntegerv(name, &v);
+        return v;
+    };
+    CHECK(get(GL_UNPACK_ALIGNMENT) == 4);
+    CHECK(get(GL_PACK_ALIGNMENT) == 4);
+    CHECK(get(GL_VERTEX_ARRAY_BINDING) == 0);
+    CHECK(get(GL_CURRENT_PROGRAM) == 0);
+    CHECK(get(GL_ACTIVE_TEXTURE) == GL_TEXTURE0);
+    CHECK(get(GL_TEXTURE_BINDING_2D) == 0);
+    GLint viewport[4] = {};
+    gl->glGetIntegerv(GL_VIEWPORT, viewport);
+    CHECK(viewport[0] == 2);  // draw(x, y, ...) places the viewport; the readbacks restore it
+    CHECK(viewport[1] == 3);
+    (void)r.renderExact(false);
+    gl->glGetIntegerv(GL_VIEWPORT, viewport);
+    CHECK(viewport[2] == 20);
+    CHECK(get(GL_CURRENT_PROGRAM) == 0);
+}
