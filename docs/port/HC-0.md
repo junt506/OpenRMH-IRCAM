@@ -50,3 +50,17 @@ address` / `device not accepting address N, error -71` on root ports. It enumera
   connecting reliable; whether `old_scheme_first=Y` on a root port helps more than once. To be measured with replugs.
 - Lesson for users and `ircam-doctor`: a camera that never enumerates is invisible to software; the docs must point
   at `journalctl -k` (`error -71`) and suggest another computer or USB controller.
+
+## Packages installed at HC-0
+
+The list the owner installed (CI's `fedora-package-names` job checks that every name still exists on Fedora 42):
+
+```bash
+sudo dnf install -y git gh cmake ninja-build gcc-c++ clang clang-tools-extra ccache \
+  qt6-qtbase-devel qt6-qttools-devel qt6-qtsvg-devel qt6-qtmultimedia-devel \
+  opencv-devel libusb1-devel libv4l-devel v4l-utils \
+  mesa-libGL-devel mesa-libEGL-devel glfw-devel glew-devel \
+  python3-pip python3-numpy python3-pytest \
+  rpm-build rpmdevtools rpmlint appstream desktop-file-utils \
+  usbutils systemd-devel libcanberra-devel xorg-x11-server-Xvfb libasan libubsan
+```

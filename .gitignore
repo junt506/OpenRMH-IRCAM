@@ -65,3 +65,6 @@ __pycache__/
 # Hardware checkpoint outputs (HARDWARE_TEST_REQUEST.md); archived deliberately under docs/port/ or tests/fixtures/
 hc0-p2-info.txt
 hc1/
+
+# Cable check outputs (HARDWARE_TEST_REQUEST.md)
+cable/

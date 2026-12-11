@@ -1,140 +1,72 @@
 <!-- SPDX-License-Identifier: MIT -->
-# HARDWARE CHECKPOINTS HC-0 and HC-1 — packages and permissions, then first light with the P2
+# Cable check: the new ceiling cable on port 7-2, before mounting (≈ 15 min, no sudo)
 
-> **Done 2026-12-09: both passed.** Results: `docs/port/HC-0.md`, `docs/port/HC-1.md`. Kept for reference until the
-> next checkpoint request replaces this file.
+> HC-0 and HC-1 passed on 2026-12-09; their requests and results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`.
 
-**Goal (one sentence):** install the build dependencies and the camera udev rule (needs root, so only you can do it),
-and capture what the Thermal Master P2 reports about itself so Phase 2 and Phase 6 can be written against facts.
+**Goal (one sentence):** before the new cable goes into the ceiling, confirm the P2 connects through it on port 7-2
+(the CPU's USB controller) every time, and take a first look at the new viewer with the real camera.
 
-**HC-1 (section 7) needs no sudo and no new packages**: you can do it before, after or without HC-0. Work
-continues on the rest of Phase 2 while either is pending.
+Lay the cable out on the desk. Plug its PC end into the same port 7-2 socket that worked with the passive adapter,
+and the P2 into the far end, using the same adapters you will use in the ceiling. (Right now the INIU cable's hub
+is in port 7-2; it has to come out of that socket for this test. Use any other port for it.)
 
-## 1. Install packages (≈ 5 min, needs sudo)
-
-```bash
-sudo dnf install -y git gh cmake ninja-build gcc-c++ clang clang-tools-extra ccache \
-  qt6-qtbase-devel qt6-qttools-devel qt6-qtsvg-devel qt6-qtmultimedia-devel \
-  opencv-devel libusb1-devel libv4l-devel v4l-utils \
-  mesa-libGL-devel mesa-libEGL-devel glfw-devel glew-devel \
-  python3-pip python3-numpy python3-pytest \
-  rpm-build rpmdevtools rpmlint appstream desktop-file-utils \
-  usbutils systemd-devel libcanberra-devel xorg-x11-server-Xvfb libasan libubsan
-```
-
-If dnf says a package name is unknown, drop that one name, re-run, and paste the message back.
-
-## 2. Install the camera udev rule (≈ 1 min, needs sudo)
+Everything runs from the project folder:
 
 ```bash
 cd /home/qewave/Projects/thermal/OpenRMH-IRCAM
-sudo install -m 0644 packaging/linux/70-openrmh-ircam.rules /etc/udev/rules.d/
-sudo udevadm control --reload-rules && sudo udevadm trigger
-```
-
-Then **unplug and replug** the camera.
-
-## 3. Plug in the P2 and collect its description (≈ 2 min, no sudo)
-
-Copy-paste this whole block; it writes one file:
-
-```bash
-cd /home/qewave/Projects/thermal/OpenRMH-IRCAM
-{
-  echo "### lsusb";            lsusb -d 3474: ; echo
-  echo "### lsusb -v";         lsusb -d 3474: -v 2>&1 | head -400; echo
-  echo "### list-devices";     v4l2-ctl --list-devices; echo
-  echo "### symlink";          ls -l /dev/thermal-p2; echo
-  echo "### formats";          v4l2-ctl -d /dev/thermal-p2 --list-formats-ext; echo
-  echo "### controls";         v4l2-ctl -d /dev/thermal-p2 --list-ctrls-menus; echo
-  echo "### all";              v4l2-ctl -d /dev/thermal-p2 --all; echo
-  echo "### acl";              for d in /dev/video*; do getfacl -p "$d" 2>/dev/null | grep -E '^# file|^user:'; done; echo
-  echo "### usb power";        for d in /sys/bus/usb/devices/*; do [ "$(cat $d/idVendor 2>/dev/null)" = 3474 ] && echo "$d power/control=$(cat $d/power/control)"; done
-  echo "### kernel";           uname -r
-} > hc0-p2-info.txt 2>&1; echo "wrote $(wc -l < hc0-p2-info.txt) lines to hc0-p2-info.txt"
-```
-
-## 4. What to look for (pass / fail)
-
-| Check | Pass |
-|---|---|
-| `lsusb -d 3474:` | shows `3474:4281` |
-| `/dev/thermal-p2` | symlink exists (proves the udev rule matched) |
-| formats | lists `YUYV` with `256x386` at `25.000 fps` |
-| acl | your user appears on the `/dev/video*` nodes of the P2 |
-
-If `lsusb` shows a different product ID, that is important — say so; the code must not confuse the P2 with the
-P2 Pro (`0bda:5830`) or the P2 Max (`3474:42b2`).
-
-## 5. What to send back
-
-- The file `hc0-p2-info.txt` (paste it, or just say "done" — I can read it from the working folder).
-- Any dnf error from step 1.
-- **Two decisions only you can make:**
-  1. The DirectShow camera code in `src/` turned out to be from **kcwongjoe/directshow_camera** (MIT, © 2020 Ka Chun Wong).
-     I have credited it in `NOTICE.md` and added its licence file in the fork. Do you want to tell the upstream
-     maintainers (Cyclotronic) so they can fix the attribution too? I will not contact them unless you say so.
-  2. Release tag naming for the new app — `v4.0.0-qewave.N` is the default. Not needed until Phase 8; answer whenever.
-
-## 6. Time needed
-
-About **10 minutes** in total.
-
----
-
-# HC-1 — first light: does the port read the P2 correctly? (≈ 15 min, no sudo)
-
-**Goal (one sentence):** capture from the real P2 with the port's own V4L2 code and check frame rate, dropped
-frames, the frame layout and plausible temperatures.
-
-## 7. Build the two tools (≈ 2 min)
-
-```bash
-cd /home/qewave/Projects/thermal/OpenRMH-IRCAM
-git checkout main && git pull
+git checkout main && git pull --ff-only
 export PATH=/home/qewave/Projects/thermal/.venv-tools/bin:$PATH
-cmake --preset linux-gcc-release && cmake --build --preset linux-gcc-release --target ircam-doctor ircam-capture
+cmake --preset linux-gcc-release && cmake --build --preset linux-gcc-release --target ircam-doctor ircam-viewer
+mkdir -p cable
 ```
 
-## 8. Run them (≈ 10 min)
+## 1. Five plug-ins (≈ 5 min)
 
-Plug in the P2, point it at the room (not at a person or a window), and let it **warm up for 5 minutes**. Then:
+Start the watcher (3 minutes; it prints a line each time the camera appears or disappears):
 
 ```bash
-mkdir -p hc1
-build/linux-gcc-release/tools/ircam-doctor --frames 250 2>&1 | tee hc1/doctor.txt
-build/linux-gcc-release/tools/ircam-capture --frames 250 --raw-snapshot --raw-avi --out hc1 2>&1 | tee hc1/capture.txt
+build/linux-gcc-release/tools/ircam-doctor --no-grab --watch 180 2>&1 | tee cable/watch.txt
 ```
 
-Then hold your **open hand** about 30 cm in front of the lens, filling most of the picture, and run:
+While it runs, **unplug the P2 and plug it back in 5 times**. Wait about 10 s after each plug-in and about 5 s after
+each unplug.
+
+- **Pass:** 5 `ADDED` lines for `3474:4281`, each followed by a `REMOVED` line.
+- **Fail:** fewer than 5 `ADDED` lines. Then run this, which lists what the kernel saw:
+
+  ```bash
+  build/linux-gcc-release/tools/ircam-doctor --no-grab 2>&1 | tee cable/failures.txt
+  ```
+
+  It covers the whole boot, so entries from before the test (e.g. Dec 09) are old; only times during the test count.
+
+## 2. Frames through the cable (≈ 1 min)
+
+With the P2 plugged in:
 
 ```bash
-build/linux-gcc-release/tools/ircam-capture --frames 50 --raw-snapshot --out hc1/hand 2>&1 | tee hc1/hand.txt
+build/linux-gcc-release/tools/ircam-doctor --frames 250 2>&1 | tee cable/frames.txt
 ```
 
-Last, the replug check. Run this, and within its 20 seconds **unplug the P2, wait 3 seconds, plug it back in**:
+**Pass:** the USB path shows port `7-2` on the Raphael (CPU) controller; the grab line says about 25 fps with
+`lost 0`; the firmware temperatures look like your room.
+
+## 3. First look at the new viewer (≈ 5 min, optional)
 
 ```bash
-build/linux-gcc-release/tools/ircam-doctor --no-grab --watch 20 2>&1 | tee hc1/replug.txt
+build/linux-gcc-release/app/ircam-viewer
 ```
 
-## 9. What to look for (pass / fail)
+1. **Settings** page: choose the P2 in the list and press **Connect**. The Stream page should open with the live image.
+2. Try the keys **H** (stop/run), **O** (one frame), **C**, **F** and **K** (units), **X** (smooth) and **A** (aspect).
+   Drag the grey MAX/MIN tags on the colour bar.
+3. Close the window when done.
 
-| Check | Where | Pass |
-|---|---|---|
-| Camera found | `doctor.txt` | lists `3474:4281` with `camera 18: Thermal Master P2, pool 4` and `access: read/write OK` |
-| Frame rate | `doctor.txt`, `capture.txt` | `25.00 ± 0.5 fps` over the 250 frames (10 s) |
-| Dropped frames | same | `lost 0` |
-| Frame layout | same | `row 193 marker: found` |
-| Room temperature | `capture.txt` | `firmware temperature ... mean` between 15 and 35 °C |
-| Hand | `hand.txt` | `max` between 30 and 36 °C |
-| Replug | `replug.txt` | one `REMOVED` and one `ADDED` line for `3474:4281` |
+Greyed-out tool buttons are features not ported yet. Tell me anything that looks wrong or feels slow.
 
-A fail is useful too: send it back exactly as it is. Don't retry until it passes.
+## What to send back
 
-## 10. What to send back
+- `cable/watch.txt` and `cable/frames.txt` (and `cable/failures.txt` if step 1 failed).
+- One line about the viewer: did the image appear, and did anything misbehave?
 
-Say **"HC-1 done"**. Everything is in `hc1/` in the working folder, which I can read: `doctor.txt`, `capture.txt`,
-`hand.txt`, `replug.txt`, the `SnapShotRAW_*.png` files and the `RAWRecording_*.avi`. If you can, also tell me the room
-temperature from any thermometer. The room snapshot becomes the first P2 test fixture (`tests/fixtures/`, following
-`docs/HARDWARE-VALIDATION.md`); nothing leaves your machine unless you agree to commit it.
+**Mount the cable only if steps 1 and 2 pass.**
