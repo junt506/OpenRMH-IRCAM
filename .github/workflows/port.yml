@@ -176,7 +176,7 @@ jobs:
         run: python tests/static/check_source.py
 
   fedora-package-names:
-    # The owner installs these at HC-0 (HARDWARE_TEST_REQUEST.md); prove every name exists on Fedora 42.
+    # The owner installed these at HC-0 (docs/port/HC-0.md); prove every name exists on Fedora 42.
     runs-on: ubuntu-latest
     container: fedora:42
     timeout-minutes: 15
@@ -184,7 +184,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check HC-0 package names
         run: |
-          pkgs=$(sed -n '/^sudo dnf install -y/,/^```/p' HARDWARE_TEST_REQUEST.md | sed 's/sudo dnf install -y//; s/\\//g; s/```//g' | tr -s ' \n' '\n' | grep -v '^$')
+          pkgs=$(sed -n '/^sudo dnf install -y/,/^```/p' docs/port/HC-0.md | sed 's/sudo dnf install -y//; s/\\//g; s/```//g' | tr -s ' \n' '\n' | grep -v '^$')
           echo "$pkgs" | sort -u > wanted.txt
           dnf -q repoquery --qf '%{name}\n' $(cat wanted.txt) | sort -u > found.txt
           missing=$(comm -23 wanted.txt found.txt)
