@@ -14,14 +14,13 @@
 namespace ircam::app {
 
 LiveView::LiveView(QWidget* parent) : QOpenGLWidget(parent) {
-    timer_.setInterval(5);  // well under the camera's 40 ms; each tick takes at most the newest frame
-    connect(&timer_, &QTimer::timeout, this, [this] {
-        if (processPendingFrame()) update();
-    });
+    connect(&session_, &LiveSession::frameProcessed, this, &LiveView::onFrame);
+    connect(&session_, &LiveSession::pipelineChanged, this, &LiveView::pipelineChanged);
+    connect(&session_, &LiveSession::cameraError, this, &LiveView::cameraError);
 }
 
 LiveView::~LiveView() {
-    closeCamera();
+    session_.close();
     makeCurrent();
     renderer_.release();
     doneCurrent();
@@ -31,62 +30,6 @@ QString LiveView::temperatureLabel(const char* name, double value, const QString
     return QString::fromLatin1(name) + QStringLiteral(": ") + QString::fromStdString(formatDotNetFixed(value, 3)) + QStringLiteral(" ") + unit;
 }
 
-bool LiveView::openCamera(std::unique_ptr<cam::ICameraBackend> backend, const cam::DeviceInfo& device, QString* error, int cameraIndex) {
-    closeCamera();
-    std::string message;
-    if (!backend || !backend->open(device, &message)) {
-        if (error) *error = QString::fromStdString(message.empty() ? "could not open the camera" : message);
-        return false;
-    }
-    const cam::FrameFormat f = backend->format();
-    const int index = cameraIndex >= 0 ? cameraIndex : (device.models.empty() ? -1 : device.models.front());
-    auto setup = setupLiveCamera(index, f.width, f.height, &message);
-    if (!setup) {
-        backend->close();
-        if (error) *error = QString::fromStdString(message);
-        return false;
-    }
-    camera_ = std::move(*setup);
-    pipeline_ = std::make_unique<LivePipeline>(*camera_);
-    emit pipelineChanged(pipeline_.get());
-    backend_ = std::move(backend);
-    lutPending_ = true;  // the legacy connect runs the calibrate sequence on the first frame
-    haveFrame_ = false;
-    processed_ = 0;
-    if (!backend_->start([this](const cam::Frame& frame) {
-            buffer_.back() = frame;
-            buffer_.publish();
-        },
-                         &message)) {
-        closeCamera();
-        if (error) *error = QString::fromStdString(message);
-        return false;
-    }
-    running_ = true;
-    timer_.start();
-    return true;
-}
-
-void LiveView::closeCamera() {
-    timer_.stop();
-    if (backend_) {
-        backend_->stop();
-        backend_->close();
-    }
-    backend_.reset();
-    running_ = false;
-}
-
-void LiveView::setRunning(bool run) {
-    running_ = run;
-    singleTrigger_ = false;
-}
-
-void LiveView::triggerSingleFrame() {
-    running_ = false;
-    singleTrigger_ = true;
-}
-
 void LiveView::setFixedAspect(bool fixed) {
     fixedAspect_ = fixed;
     update();
@@ -94,9 +37,14 @@ void LiveView::setFixedAspect(bool fixed) {
 
 QRect LiveView::imageRect(QSize fb) const {
     const LiveFrame* f = lastFrame();
-    if (!fixedAspect_ || !f || f->width == 0 || f->height == 0) return {QPoint(0, 0), fb};
+    if (!f) return {QPoint(0, 0), fb};
+    return fitImage(fb, QSize(int(f->width), int(f->height)), fixedAspect_);
+}
+
+QRect fitImage(QSize fb, QSize image, bool fixedAspect) {
+    if (!fixedAspect || image.width() <= 0 || image.height() <= 0) return {QPoint(0, 0), fb};
     // CurrentPanelWidth/HeightFixedAspect: pillarbox when the panel is wider than the image, else letterbox.
-    const double w = f->width, h = f->height;
+    const double w = image.width(), h = image.height();
     const double fitWidth = w * fb.height() / h;
     if (fitWidth <= fb.width()) {
         const int iw = int(std::lround(fitWidth));
@@ -121,7 +69,7 @@ QPointF LiveView::fixedUnit() const {
 }
 
 void LiveView::drawTracking(QPainter& p, const LiveFrame& f) {
-    if (!tracking_.maximum && !tracking_.minimum && !tracking_.centre) return;
+    if (!session_.tracking().maximum && !session_.tracking().minimum && !session_.tracking().centre) return;
     // RMH_OpenGL_Winforms sizes against a 384 x 288 reference frame (RefFrameWidth/HeightToCurrentRatio).
     const float w = static_cast<float>(f.width), h = static_cast<float>(f.height);
     const float rw = w / 384.0f, rh = h / 288.0f;
@@ -157,23 +105,17 @@ void LiveView::drawTracking(QPainter& p, const LiveFrame& f) {
         p.drawText(at, label);
         cross(c, colour);
     };
-    if (tracking_.maximum) withLabel(f.maxX, f.maxY, temperatureLabel("Max", f.maximum, unit_), maxCrosshairColour);
-    if (tracking_.minimum) withLabel(f.minX, f.minY, temperatureLabel("Min", f.minimum, unit_), minCrosshairColour);
-    if (tracking_.centre) {
+    if (session_.tracking().maximum) withLabel(f.maxX, f.maxY, temperatureLabel("Max", f.maximum, session_.unit()), maxCrosshairColour);
+    if (session_.tracking().minimum) withLabel(f.minX, f.minY, temperatureLabel("Min", f.minimum, session_.unit()), minCrosshairColour);
+    if (session_.tracking().centre) {
         // RMH_OpenGL_RenderCrossHairCenterLabel at the frame centre, label above-left.
         const QPointF c = imageToWidget(w * 0.5, h * 0.5);
         const QPointF at(c.x() + (-4.0f * rw) * unit.x(), c.y() + (2.8f * rh) * unit.y());
         background(at, 0.3, 1.1, 9.8, 1.5);
         p.setPen(Qt::white);
-        p.drawText(at, temperatureLabel("Center", f.centre, unit_));
+        p.drawText(at, temperatureLabel("Center", f.centre, session_.unit()));
         cross(c, centreCrosshairColour);
     }
-}
-
-void LiveView::setUnit(const QString& unit, float scale, float offset) {
-    unit_ = unit;
-    settings_.unitScale = scale;
-    settings_.unitOffset = offset;
 }
 
 void LiveView::setUpscale(render::Upscale upscale) {
@@ -182,20 +124,16 @@ void LiveView::setUpscale(render::Upscale upscale) {
 }
 
 bool LiveView::processPendingFrame() {
-    if (!pipeline_ || !buffer_.update()) return false;
-    if (!running_ && !singleTrigger_) return false;  // Stop: the newest frame is taken and dropped
-    singleTrigger_ = false;
-    const cam::Frame& frame = buffer_.front();
-    if (lutPending_) {
-        pipeline_->regenerateLookUpTable(frame.data);
-        lutPending_ = false;
-    }
-    const LiveFrame& f = pipeline_->process(frame.data, settings_);
-    haveFrame_ = true;
-    uploadPending_ = true;
-    processed_++;
-    emit frameProcessed(f.maximum, f.minimum, f.centre);
+    if (!session_.processPendingFrame()) return false;
+    onFrame();
     return true;
+}
+
+void LiveView::onFrame() {
+    uploadPending_ = true;
+    update();
+    const LiveFrame& f = *session_.lastFrame();
+    emit frameProcessed(f.maximum, f.minimum, f.centre);
 }
 
 void LiveView::initializeGL() {

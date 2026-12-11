@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The live camera session, without any drawing: an ICameraBackend delivers frames on its capture thread into a
+// TripleBuffer; on the GUI thread the newest is taken through LivePipeline (the legacy per-frame sequence). Run/Stop
+// and the single trigger (LiveViewRunStopFlag, LiveViewSingleFrameTriggerFlag), the temperature unit and the
+// Max/Min/Center tracking flags live here, so the Widgets live view and the Qt Quick viewfinder share one behaviour.
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+
+#include <QElapsedTimer>
+#include <QObject>
+#include <QString>
+#include <QTimer>
+
+#include "ircam/camera/backend.h"
+#include "ircam/camera/triple_buffer.h"
+#include "ircam/live_pipeline.h"
+
+namespace ircam::app {
+
+class LiveSession : public QObject {
+    Q_OBJECT
+public:
+    explicit LiveSession(QObject* parent = nullptr);
+    ~LiveSession() override;
+
+    // Opens and starts the device (Run). The camera table entry comes from the device; cameraIndex overrides it.
+    bool open(std::unique_ptr<cam::ICameraBackend> backend, const cam::DeviceInfo& device, QString* error = nullptr,
+              int cameraIndex = -1);
+    void close();
+    bool isOpen() const { return backend_ != nullptr; }
+    const cam::DeviceInfo& device() const { return device_; }
+
+    bool running() const { return running_; }
+    void setRunning(bool run);  // Run/Stop: when stopped, frames are dropped and the last one stays
+    void triggerSingleFrame();  // RMH_ThermalViewer_TriggerLiveViewSingleFrameCapture: stop after the next frame
+    bool singleFramePending() const { return singleTrigger_; }
+
+    LiveViewSettings& settings() { return settings_; }
+
+    // Temperature unit (TemperatureUnitScaleFactor / OffsetFactor, DefaultTempUnitString).
+    void setUnit(const QString& unit, float scale, float offset);
+    const QString& unit() const { return unit_; }
+
+    // Max/Min/Center temperature tracking (MaxTempTrackingEnableFlag, ...; buttons 1, 2, 3). Off by default.
+    struct Tracking {
+        bool maximum = false, minimum = false, centre = false;
+    };
+    Tracking& tracking() { return tracking_; }
+
+    // Takes the newest frame, if any, through the pipeline; true if a new frame was processed. Driven by a timer;
+    // public so that tests can step it.
+    bool processPendingFrame();
+    const LiveFrame* lastFrame() const { return haveFrame_ ? &pipeline_->frame() : nullptr; }
+    LivePipeline* pipeline() { return pipeline_.get(); }
+    std::uint64_t framesProcessed() const { return processed_; }
+
+    // No frame from the backend for this long while open counts as a lost camera.
+    static constexpr int kLostAfterMs = 2000;
+
+signals:
+    void frameProcessed();
+    void pipelineChanged(ircam::LivePipeline* pipeline);  // a camera was opened: the colour bar drives its model
+    void cameraError(const QString& message);             // "Connection To The Thermal Camera Was Lost!"
+    void stateChanged();                                  // running, single trigger or unit changed
+
+private:
+    void tick();
+
+    std::unique_ptr<cam::ICameraBackend> backend_;
+    cam::DeviceInfo device_;
+    std::unique_ptr<ThermalCameraDevice::IRCameraDeviceFormat> camera_;
+    std::unique_ptr<LivePipeline> pipeline_;
+    cam::TripleBuffer<cam::Frame> buffer_;
+    std::atomic<std::uint64_t> arrived_{0};  // frames delivered by the backend (capture thread)
+    std::uint64_t arrivedSeen_ = 0;
+    QElapsedTimer sinceArrival_;
+    bool lostReported_ = false;
+    LiveViewSettings settings_;
+    QTimer timer_;
+    bool running_ = false, haveFrame_ = false, lutPending_ = false, singleTrigger_ = false;
+    Tracking tracking_;
+    QString unit_ = QStringLiteral("°C");
+    std::uint64_t processed_ = 0;
+};
+
+}  // namespace ircam::app

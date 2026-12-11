@@ -8,3 +8,11 @@ add_test(NAME app.live_view COMMAND ircam_app_tests)
 # Needs a window system (QOpenGLWidget is not supported on the "offscreen" platform): the desktop session locally,
 # Xvfb (xcb) on CI. Mesa is not ASan-instrumented, so its leak reports are not ours.
 set_tests_properties(app.live_view PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+
+# The UI-neutral session objects shared by the Widgets and Quick interfaces.
+add_executable(ircam_session_tests test_live_session.cpp)
+target_link_libraries(ircam_session_tests PRIVATE ircam_app Qt6::Test)
+target_compile_definitions(ircam_session_tests PRIVATE IRCAM_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
+ircam_set_warnings(ircam_session_tests)
+add_test(NAME app.live_session COMMAND ircam_session_tests)
+set_tests_properties(app.live_session PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0;QT_QPA_PLATFORM=offscreen")
