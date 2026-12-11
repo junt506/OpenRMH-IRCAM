@@ -300,6 +300,15 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - Fixed: `ThermalRenderer::draw` now sets its own GL state; blending left on by the previous paint's QPainter overlay
   mixed the image with the clear colour (invisible while that was black; caught by the colour test under Xvfb).
 
+### 4.7 Max/Min/Center tracking (2026-12-10, branch `port/4-tracking`)
+- Buttons and hotkeys 1, 2, 3 draw the crosshairs at the frame's max/min positions (now in `LiveFrame`) and the frame
+  centre, with "Max: … °C" labels placed by quadrant as `RMH_OpenGL_RenderCrossHairWithLabel`. Offsets and sizes added
+  after scaling stay fixed pixels, as the original's 4x GL window made them. Colours are red, blue (0, 127, 255) and
+  white, on a translucent grey label background. The always-on corner labels (a placeholder) are gone.
+- Fixed: overlay text came out garbled. The renderer left `GL_UNPACK_ALIGNMENT` at 2 (Qt's glyph uploads assume 4) and
+  its VAO, program and textures bound. It now leaves the context as it found it (tested), and the live view wraps its
+  GL calls in QPainter native painting.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

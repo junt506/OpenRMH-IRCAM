@@ -47,6 +47,7 @@ struct LiveFrame {
     std::uint32_t width = 0, height = 0;   // the thermal image (FrameWidth x FrameHeight - FrameMetadataSize)
     std::vector<std::uint16_t> thermal;    // FrameThermalDataRaw (image, then the appended max/min/centre data)
     double maximum = 0.0, minimum = 0.0, centre = 0.0, average = 0.0;  // in the selected unit
+    std::uint16_t maxX = 0, maxY = 0, minX = 0, minY = 0;  // IRCamera.Tmax_X/Y, Tmin_X/Y (image pixels)
     std::vector<std::uint16_t> agc;        // AGCFrameDataArray: width x height, 0..16383 (what the GPU maps)
     const PaletteTable* livePalette = nullptr;  // FormattedLiveViewPalette
     const PaletteTable* dualPalette = nullptr;  // FormattedDualLiveViewPalette (when the dual palette is on)

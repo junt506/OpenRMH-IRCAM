@@ -39,7 +39,7 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | ID | Item | Legacy source | Linux | Win | Verified by |
 |---|---|---|---|---|---|
 | LV-01 | Run/Stop (H) and single trigger (O) | `LiveViewTools.h`, `RMH_ThermalViewer_TriggerLiveViewSingleFrameCapture` | app (`LiveViewTools` Run/Stop button and H: lime/red; O single trigger: yellow until H) | — | `tests/app` hotkeys test |
-| LV-02 | Max (1), Min (2), Centre (3) labels | `LiveViewTools.h` | — | — | |
+| LV-02 | Max (1), Min (2), Centre (3) labels | `LiveViewTools.h` | core (`LiveFrame` max/min positions); app (buttons and hotkeys 1, 2, 3: crosshairs with labels drawn as `RMH_OpenGL_RenderCrossHairWithLabel` / `...CenterLabel`, legacy colours, label background) | — | `test_live_pipeline.cpp`; `tests/app` crosshair pixels, hotkeys |
 | LV-03 | Up to 10 spot points TM1–TM10 (4), movable | `RMH_OpenGL_Winforms.h` | — | — | |
 | LV-04 | Up to 5 lines (5), max/min/avg along the line, movable/resizable | same | core (walk, stats) | — | `test_live_logic.cpp` (8 line types, rotation, unit conversion); drawing in Phase 3/4 |
 | LV-05 | Up to 10 ROIs (7), max/min/avg, movable/resizable | same | — | — | |
