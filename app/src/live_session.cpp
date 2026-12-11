@@ -2,6 +2,10 @@
 // Copyright (c) 2026 qewave and contributors
 #include "live_session.h"
 
+#include "element_geometry.h"
+
+#include <algorithm>
+
 #include "ircam/camera/usb_path.h"
 #include "ircam/live_camera.h"
 #include "ircam/palettes.h"
@@ -145,6 +149,38 @@ void LiveSession::setSmoothUpscale(render::Upscale upscale) {
     emit stateChanged();
 }
 
+void LiveSession::setDualPaletteEnabled(bool on) {
+    settings_.dualPaletteEnabled = on;
+    emit stateChanged();
+}
+
+void LiveSession::setDualBox(QRectF box) {
+    dualBox_ = keepRectInFrame(box, frameSize());
+    emit stateChanged();
+}
+
+void LiveSession::noteFrameSize(QSize size) {
+    if (size == frameSize_) return;
+    frameSize_ = size;
+    setDualBox(dualBox_);  // a smaller camera: keep the box on the image
+    emit frameSizeChanged(size);
+}
+
+void LiveSession::setInvertLive(bool on) {
+    settings_.invertLive = on;
+    emit stateChanged();
+}
+
+void LiveSession::setInvertDual(bool on) {
+    settings_.invertDual = on;
+    emit stateChanged();
+}
+
+void LiveSession::setInvertBackground(bool on) {
+    settings_.invertBackground = on;
+    emit stateChanged();
+}
+
 void LiveSession::setNoiseReduction(bool on) {
     noiseReduction_ = on;
     emit stateChanged();
@@ -195,6 +231,7 @@ bool LiveSession::processPendingFrame() {
     pipeline_->process(frame.data, settings_);
     haveFrame_ = true;
     processed_++;
+    noteFrameSize(QSize(int(pipeline_->frame().width), int(pipeline_->frame().height)));
     if (single) emit stateChanged();
     return true;
 }

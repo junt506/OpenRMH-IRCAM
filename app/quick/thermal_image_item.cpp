@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "thermal_image_item.h"
 
+#include <cmath>
+
 #include <memory>
 #include <vector>
 
@@ -39,6 +41,9 @@ public:
         }
         upscale_ = s->upscale();
         fixed_ = s->fixedAspect();
+        dualOn_ = s->dualPaletteEnabled();
+        dualInvert_ = s->settings().invertDual;
+        dualBox_ = s->dualBox();
         const LiveFrame* f = s->lastFrame();
         if (!f) {
             have_ = false;
@@ -76,6 +81,10 @@ public:
                 if (dual_) renderer_.setDualPalette(dual_->rgb);
                 uploadPending_ = false;
             }
+            // The dual-palette box in image pixels (RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData).
+            // Rounded like the legacy rectangles (RMH_Math_Round), so the box drawn is the box outlined.
+            renderer_.setDualBox(dualOn_ && dual_ != nullptr, unsigned(std::lround(dualBox_.x())), unsigned(std::lround(dualBox_.y())),
+                                 unsigned(std::lround(dualBox_.width())), unsigned(std::lround(dualBox_.height())), dualInvert_);
             const QRect r = fitImage(fbSize_, QSize(int(width_), int(height_)), fixed_);
             renderer_.draw(r.x(), fbSize_.height() - r.y() - r.height(), r.width(), r.height(), invert_, upscale_);
         }
@@ -94,6 +103,8 @@ private:
 
     render::ThermalRenderer renderer_;
     bool initialised_ = false, have_ = false, uploadPending_ = false, invert_ = false, fixed_ = true;
+    bool dualOn_ = false, dualInvert_ = false;
+    QRectF dualBox_;
     render::Upscale upscale_ = render::Upscale::Bilinear;
     std::uint64_t seen_ = ~std::uint64_t(0), generation_ = ~std::uint64_t(0);
     TemporalDenoise denoise_;
@@ -146,9 +157,28 @@ QPointF ThermalImageItem::imageToItem(double x, double y) const {
     return {r.x() + x * r.width() / f->width, r.y() + y * r.height() / f->height};
 }
 
+QPointF ThermalImageItem::itemToImage(double x, double y) const {
+    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
+    const QRectF r = imageRect();
+    if (!f || f->width == 0 || f->height == 0 || r.width() <= 0 || r.height() <= 0) return {x, y};
+    return {(x - r.x()) * f->width / r.width(), (y - r.y()) * f->height / r.height()};
+}
+
+QSize ThermalImageItem::frameSize() const {
+    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
+    return f ? QSize(int(f->width), int(f->height)) : QSize();
+}
+
+void ThermalImageItem::setOverlayRight(qreal x) {
+    if (x == overlayRight_) return;
+    overlayRight_ = x;
+    emit overlayRightChanged();
+}
+
 void ThermalImageItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickFramebufferObject::geometryChange(newGeometry, oldGeometry);
     emit imageRectChanged();
+    if (overlayRight_ < 0 && newGeometry.width() != oldGeometry.width()) emit overlayRightChanged();
 }
 
 }  // namespace ircam::app

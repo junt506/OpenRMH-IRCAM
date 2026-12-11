@@ -40,3 +40,10 @@ target_link_libraries(ircam_display_filter_tests PRIVATE ircam_app Qt6::Test)
 ircam_set_warnings(ircam_display_filter_tests)
 add_test(NAME app.display_filter COMMAND ircam_display_filter_tests)
 set_tests_properties(app.display_filter PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The live view's measurement elements.
+add_executable(ircam_measurement_tests test_measurements.cpp)
+target_link_libraries(ircam_measurement_tests PRIVATE ircam_app Qt6::Test)
+ircam_set_warnings(ircam_measurement_tests)
+add_test(NAME app.measurements COMMAND ircam_measurement_tests)
+set_tests_properties(app.measurements PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0;QT_QPA_PLATFORM=offscreen")

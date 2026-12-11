@@ -44,6 +44,16 @@ qt_add_qml_module(ircam_quick
         qml/ToolGrid.qml
         qml/SettingsScreen.qml
         qml/PendingScreen.qml
+        qml/ElementLabel.qml
+        qml/CrossMark.qml
+        qml/ExtremeMark.qml
+        qml/SpotItem.qml
+        qml/LineItem.qml
+        qml/BoxFrame.qml
+        qml/RoiItem.qml
+        qml/DualBoxItem.qml
+        qml/CursorLabel.qml
+        qml/LiveContextMenu.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

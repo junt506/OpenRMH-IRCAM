@@ -186,3 +186,16 @@ the main UI.
 **Consequences.** The Widgets `ircam-viewer` stays buildable and tested until the parity map is fully ported, then
 retires in the Phase 10 clean-up. Qt Quick (`qt6-qtdeclarative-devel`) joins the build dependencies (already on the
 owner's machine); Windows CI installs Qt to compile both apps. No port to Qt's RHI.
+
+## ADR-017 — Live-view elements: edge reach and stacking (2026-12-11)
+
+**Context.** The original keeps measurement elements away from the image border: ROIs 2 px inside
+(`ROIRectangleLiveViewBorderPixelPadding`), line ends 3 px (`LineTextureBorderPadding`), spots at least 1 px, and
+spot drags past the edge read the wrong pixel (D32). It draws elements by index, and nothing comes to the front when
+grabbed.
+**Decision.** In the port, spots, line ends and ROIs may reach every pixel of the image, including the edge rows and
+columns (readings clamp to the image, D32 fixed). Within a kind, the element last grabbed is drawn on top and selected.
+Between kinds, "Change Drawing Order" keeps the original's three settings (ROI boxes in front by default).
+**Consequences.** An edge pixel, e.g. a hot component at the frame's border, can be measured. Readings inside the
+image are the original's; only the reachable area grew. Overlapping elements of one kind behave like windows (the
+last touched on top) instead of by index.

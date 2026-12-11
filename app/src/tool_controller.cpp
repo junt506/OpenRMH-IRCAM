@@ -3,6 +3,7 @@
 #include "tool_controller.h"
 
 #include "live_session.h"
+#include "measurement_model.h"
 #include "status_log.h"
 
 namespace ircam::app {
@@ -21,12 +22,12 @@ constexpr Spec kSpecs[ToolController::ToolCount] = {
     {"MaxTempTrackButton", "Track Maximum Temperature\nHotKey: 1", true},
     {"MinTempTrackButton", "Track Minimum Temperature\nHotKey: 2", true},
     {"CenterTempTrackButton", "Track Center Temperature\nHotKey: 3", true},
-    {"AddTempMeasButton", "Add Temperature Measurement\nHotKey: 4", false},
-    {"AddTempSpecLineButton", "Add Temperature Spectrum Line\nHotKey: 5", false},
+    {"AddTempMeasButton", "Add Temperature Measurement\nHotKey: 4", true},
+    {"AddTempSpecLineButton", "Add Temperature Spectrum Line\nHotKey: 5", true},
     {"ShowLineHistButton", "Show Live View Histogram\nHotKey: 6", false},
-    {"AddROIMeasButton", "Add Region Of Interest\nAdjustable Box\nHotKey: 7", false},
-    {"CursorTempTrackButton", "Track Mouse Cursor \nTemperature\nHotKey: 8", false},
-    {"DualColorPaletteButton", "Toggle Live View\nDual Color Palette Box\nHotKey: 9", false},
+    {"AddROIMeasButton", "Add Region Of Interest\nAdjustable Box\nHotKey: 7", true},
+    {"CursorTempTrackButton", "Track Mouse Cursor \nTemperature\nHotKey: 8", true},
+    {"DualColorPaletteButton", "Toggle Live View\nDual Color Palette Box\nHotKey: 9", true},
     {"UltraResolutionButton", "Toggle Ultra \nResolution Mode\nHotKey: U", false},
     {"ImageSharpButton", "Toggle Live View \nImage Sharpening\nHotKey: Y", true},
     {"EnhancedResButton", "Toggle Enhanced \nResolution Mode\nHotKey: X", true},
@@ -54,7 +55,18 @@ ToolController::ToolController(LiveSession* session, StatusLog* log, QObject* pa
     });
 }
 
-bool ToolController::ported(int tool) const { return valid(tool) && kSpecs[tool].ported; }
+bool ToolController::ported(int tool) const {
+    if (!valid(tool) || !kSpecs[tool].ported) return false;
+    const bool needsModel = tool == AddSpot || tool == AddLine || tool == AddRoi || tool == CursorTrack;
+    return !needsModel || measurements_ != nullptr;
+}
+
+void ToolController::setMeasurements(MeasurementModel* measurements) {
+    if (measurements_) disconnect(measurements_, nullptr, this, nullptr);
+    measurements_ = measurements;
+    if (measurements_) connect(measurements_, &MeasurementModel::changed, this, &ToolController::changed);
+    emit changed();
+}
 
 QString ToolController::toolTip(int tool) const {
     if (!valid(tool)) return {};
@@ -80,6 +92,14 @@ QColor ToolController::border(int tool) const {
         case UnitC: return on(unit_ == Unit::Celsius);
         case UnitF: return on(unit_ == Unit::Fahrenheit);
         case UnitK: return on(unit_ == Unit::Kelvin);
+        case DualPalette: return on(s.dualPaletteEnabled());
+        case CursorTrack: return on(measurements_ && measurements_->cursorEnabled());
+        case AddSpot: case AddLine: case AddRoi: {
+            if (!measurements_) return kIdle;
+            const ElementKind k = tool == AddSpot ? ElementKind::Spot : tool == AddLine ? ElementKind::Line : ElementKind::Roi;
+            if (measurements_->refused(k)) return QColor(255, 0, 255);  // Magenta: the limit was reached
+            return on(measurements_->count(k) > 0);
+        }
         default: return kIdle;
     }
 }
@@ -100,6 +120,11 @@ void ToolController::press(int tool) {
             s.setUpscale(s.upscale() == render::Upscale::Nearest ? s.smoothUpscale() : render::Upscale::Nearest);
             break;
         case FixedAspect: s.setFixedAspect(!s.fixedAspect()); break;
+        case DualPalette: s.setDualPaletteEnabled(!s.dualPaletteEnabled()); break;  // DualColorPaletteButton_Click
+        case AddSpot: measurements_->add(int(ElementKind::Spot)); break;            // ...AddTemperatureMeasurement...
+        case AddLine: measurements_->add(int(ElementKind::Line)); break;            // ...AddTemperatureLine...
+        case AddRoi: measurements_->add(int(ElementKind::Roi)); break;              // ...AddRegionOfInterestBox...
+        case CursorTrack: measurements_->setCursorEnabled(!measurements_->cursorEnabled()); break;
         case UnitC: changeUnit(Unit::Celsius); break;
         case UnitF: changeUnit(Unit::Fahrenheit); break;
         case UnitK: changeUnit(Unit::Kelvin); break;
@@ -157,6 +182,11 @@ bool ToolController::hotKey(const QString& key) {
         case '1': press(MaxTrack); return true;
         case '2': press(MinTrack); return true;
         case '3': press(CentreTrack); return true;
+        case '4': press(AddSpot); return true;
+        case '5': press(AddLine); return true;
+        case '7': press(AddRoi); return true;
+        case '8': press(CursorTrack); return true;
+        case '9': press(DualPalette); return true;
         case 'H': press(RunStop); return true;
         case 'O': triggerSingleFrame(); return true;
         case 'Y': press(Sharpen); return true;
@@ -166,7 +196,7 @@ bool ToolController::hotKey(const QString& key) {
         case 'F': press(UnitF); return true;
         case 'K': press(UnitK); return true;
         // Hotkeys of features not ported yet: taken, so they do nothing else.
-        case '4': case '5': case '6': case '7': case '8': case '9':
+        case '6':
         case 'Q': case 'T': case 'U': case 'S': case 'V': case 'M': case 'N': case 'P': case 'R':
             return true;
         default: return false;

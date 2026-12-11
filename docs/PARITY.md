@@ -43,11 +43,11 @@ Nothing is removed; a feature may only be replaced by something that does strict
 |---|---|---|---|---|---|
 | LV-01 | Run/Stop (H) and single trigger (O) | `LiveViewTools.h`, `RMH_ThermalViewer_TriggerLiveViewSingleFrameCapture` | app (`LiveViewTools` Run/Stop button and H: lime/red; O single trigger: yellow until H) | — | `tests/app` hotkeys test |
 | LV-02 | Max (1), Min (2), Centre (3) labels | `LiveViewTools.h` | core (`LiveFrame` max/min positions); app (buttons and hotkeys 1, 2, 3: crosshairs with labels drawn as `RMH_OpenGL_RenderCrossHairWithLabel` / `...CenterLabel`, legacy colours, label background) | — | `test_live_pipeline.cpp`; `tests/app` crosshair pixels, hotkeys |
-| LV-03 | Up to 10 spot points TM1–TM10 (4), movable | `RMH_OpenGL_Winforms.h` | — | — | |
-| LV-04 | Up to 5 lines (5), max/min/avg along the line, movable/resizable | same | core (walk, stats) | — | `test_live_logic.cpp` (8 line types, rotation, unit conversion); drawing in Phase 3/4 |
-| LV-05 | Up to 10 ROIs (7), max/min/avg, movable/resizable | same | — | — | |
-| LV-06 | Mouse-cursor temperature with X/Y (8) | same | — | — | |
-| LV-07 | Dual-palette box (9), movable, resizable | same | — | — | |
+| LV-03 | Up to 10 spot points TM1–TM10 (4), movable | `RMH_OpenGL_Winforms.h` | core (`spotTemperature`, edge clamp D32); app (`MeasurementModel`, viewfinder `SpotItem`: drag, select, bring to front) | — | `test_measurements.cpp` (core, app); `tests/app` `dragASpotMovesItsReading`, `grabbingAnElementBringsItToFront` |
+| LV-04 | Up to 5 lines (5), max/min/avg along the line, movable/resizable | same | core (walk, stats); app (`MeasurementModel`, viewfinder `LineItem`: end handles, body, Max/Min marks) | — | `test_live_logic.cpp` (8 line types, rotation, unit conversion); `tests/app` `dragALineEndAndBody` |
+| LV-05 | Up to 10 ROIs (7), max/min/avg, movable/resizable | same | core (`roiStatistics`); app (`MeasurementModel`, viewfinder `RoiItem`: body, four edges and corners, minimum size, Max/Min marks; edges rounded as drawn) | — | `test_measurements.cpp`; `tests/app` `resizeAnRoiFromTheCorner` |
+| LV-06 | Mouse-cursor temperature with X/Y (8) | same | app (`MeasurementModel` cursor "Temp: …: X: … Y: …", viewfinder `CursorLabel`, image only) | — | `tests/app` `cursorToolEnablesTheCursorLabel`, `cursorLabelFollowsThePointer` |
+| LV-07 | Dual-palette box (9), movable, resizable | same | app (`LiveSession` dual box, renderer box, viewfinder `DualBoxItem`) | — | `tests/app` `dualPaletteBoxIsDrawnWithTheDualPalette`, `dualBoxDragsAndResizes` |
 | LV-08 | Split view with zoom window and draggable border | `RMH_LiveView_ZoomWindow.h` | — | — | |
 | LV-09 | ULTRA resolution (U): bilinear upscale on secondary thread | `SecondaryProcessingThread_DoWork` | core (bilinear routine) | — | `test_image_processing.cpp`; thread in Phase 7 |
 | LV-10 | Enhanced resolution (X): live texture `GL_NEAREST` → `GL_LINEAR` | `RMH_OpenGL_EnableTextureLinearInterpolation` | app (Enhanced Resolution button and X: bilinear, on by default as `EnhancedResEnableFlag`) | — | `tests/app` hotkeys test |
@@ -56,10 +56,10 @@ Nothing is removed; a feature may only be replaced by something that does strict
 | LV-13 | Median, Gaussian 3×3, Laplacian filters | same | core | — | `test_image_processing.cpp` (median fixed, D16) |
 | LV-14 | Fixed aspect ratio (A) | `LiveViewTools.h` | app (button and A; `LiveView::imageRect`, centred as `CurrentPanelWidth/HeightFixedAspect`, on by default) | — | `tests/app` aspect test |
 | LV-15 | Rotate CW (R) / CCW, rotation by mouse wheel | `RMH_OpenGL_RotateLiveViewCW` | — | — | |
-| LV-16 | Palette inversion | `LiveViewTools.h` | — | — | |
-| LV-17 | Label backgrounds on/off, element colours, element rendering order | `LiveViewStream.h` context menu | — | — | |
+| LV-16 | Palette inversion | `LiveViewTools.h` | app (Widgets context menu; viewfinder `LiveContextMenu` live, dual and colour-bar background) | — | `tests/app` `invertEntriesFlipTheSettings` |
+| LV-17 | Label backgrounds on/off, element colours, element rendering order | `LiveViewStream.h` context menu | app (viewfinder `LiveContextMenu`: label background, label and background colours, element colours, drawing order between kinds) | — | `tests/app` `contextMenuDeletesAndToggles` |
 | LV-18 | Undockable tools panel; show/hide colour bar and tools | `HandleFormsOpeningDockingAndUndocking` | — | — | |
-| LV-19 | Context menus: delete one / all elements, Bring To Front / drawing order, crosshair colours (passive, selected, max, min, centre), label colours and backgrounds | `LiveViewStream.h` (58 handlers) | — | — | |
+| LV-19 | Context menus: delete one / all elements, Bring To Front / drawing order, crosshair colours (passive, selected, max, min, centre), label colours and backgrounds | `LiveViewStream.h` (58 handlers) | app, in part (viewfinder `LiveContextMenu`: delete one / all lines, ROIs and temperature labels, Delete All, crosshair, line, ROI and label colours, drawing order; the view, rotation, sharpening and split-view entries come with later plans) | — | `tests/app` `contextMenuDeletesAndToggles`, `contextMenuWithNothingIsSafe` |
 | LV-20 | Units °C (C), °F (F), K (K) | `TempUnitCButton_Click` | core (`LivePipeline::readTemperatures`); app (C/F/K buttons and hotkeys, legacy messages, manual range restart) | — | `test_live_pipeline.cpp`; `tests/app` hotkeys test |
 | LV-21 | Hotkeys `1–9`, `A C F H K M N O P Q R S T U V X Y` exactly as `HandleLiveViewButtonsHotKeyFunctions` (6 = histogram, P = periodic trigger, T = temp range, S = snapshot, V = record, M/N = logging) | `LiveViewStream.h:119` | — | — | |
 | LV-22 | Statistics window: name, size, FPS, frame count, max/min/avg/span, range usage, drift and drift error, cal values, always-in-front | `StatisticsWindow.h` | — | — | |

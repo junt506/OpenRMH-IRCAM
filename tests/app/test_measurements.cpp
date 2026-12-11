@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The live view's measurement elements (spots TM1-TM10, lines 1-5, ROIs 1-10, cursor) with the original's rules.
+#include <cmath>
+#include <memory>
+
+#include <QSignalSpy>
+#include <QTest>
+
+#include "ircam/camera/synthetic_backend.h"
+#include "ircam/line_analysis.h"
+#include "ircam/measurements.h"
+#include "ircam/text_format.h"
+#include "live_session.h"
+#include "live_view.h"
+#include "measurement_model.h"
+#include "status_log.h"
+#include "tool_controller.h"
+
+using ircam::app::ElementKind;
+using ircam::app::LiveSession;
+using ircam::app::MeasurementModel;
+
+namespace {
+
+constexpr int kSpot = int(ElementKind::Spot), kLine = int(ElementKind::Line), kRoi = int(ElementKind::Roi);
+
+struct Rig {
+    LiveSession session;
+    ircam::app::StatusLog log;
+    MeasurementModel model{&session, &log};
+    ircam::app::ToolController tools{&session, &log};
+    Rig() { tools.setMeasurements(&model); }
+    bool start() {
+        ircam::cam::SyntheticP2Backend::Options o;
+        o.realtime = true;
+        auto backend = std::make_unique<ircam::cam::SyntheticP2Backend>(o);
+        const auto device = backend->enumerate().front();
+        if (!session.open(std::move(backend), device)) return false;
+        if (!QTest::qWaitFor([&] { return session.framesProcessed() >= 2; }, 5000)) return false;
+        session.setRunning(false);
+        QTest::qWait(50);
+        return true;
+    }
+    ircam::LiveFrame frame() { return *session.lastFrame(); }
+};
+
+}  // namespace
+
+class TestMeasurements : public QObject {
+    Q_OBJECT
+private slots:
+    void addsTakeTheFirstFreeIndexUpToTheLimit() {
+        Rig r;
+        QVERIFY(r.start());
+        for (int i = 0; i < 10; i++) QCOMPARE(r.model.add(kSpot), i);
+        QCOMPARE(r.model.add(kSpot), -1);
+        QVERIFY(r.model.refused(ElementKind::Spot));
+        QCOMPARE(r.log.lines().back().text, QStringLiteral("Maximum Number Of Temperature Measurements Reached!"));
+        QCOMPARE(r.log.lines().back().type, ircam::StatusType::Warning);
+        r.model.remove(kSpot, 3);
+        QCOMPARE(r.model.count(ElementKind::Spot), 9);
+        QVERIFY(!r.model.refused(ElementKind::Spot));
+        QCOMPARE(r.model.add(kSpot), 3);
+    }
+
+    void limitsAndMessagesForLinesAndRois() {
+        Rig r;
+        QVERIFY(r.start());
+        for (int i = 0; i < 5; i++) QCOMPARE(r.model.add(kLine), i);
+        QCOMPARE(r.model.add(kLine), -1);
+        QCOMPARE(r.log.lines().back().text, QStringLiteral("Maximum Number Of Lines Reached!"));
+        for (int i = 0; i < 10; i++) QCOMPARE(r.model.add(kRoi), i);
+        QCOMPARE(r.model.add(kRoi), -1);
+        QCOMPARE(r.log.lines().back().text, QStringLiteral("Maximum Number Of ROI Reached!"));
+        r.model.removeAll(kRoi);
+        QCOMPARE(r.model.count(ElementKind::Roi), 0);
+        r.model.removeAllElements();
+        QCOMPARE(r.model.count(ElementKind::Line), 0);
+    }
+
+    void newElementsStartWhereTheOriginalPutsThem() {
+        Rig r;
+        QVERIFY(r.start());
+        const int s = r.model.add(kSpot), l = r.model.add(kLine), q = r.model.add(kRoi);
+        QCOMPARE(r.model.spot(s).value(QStringLiteral("pos")).toPointF(), QPointF(128, 96));
+        QCOMPARE(r.model.line(l).value(QStringLiteral("p0")).toPointF(), QPointF(78, 96));
+        QCOMPARE(r.model.line(l).value(QStringLiteral("p1")).toPointF(), QPointF(178, 96));
+        // InitialRectWidth = 48 x (256/384 + 192/288)/2 = 32; height = 32 x 192/256 = 24.
+        QCOMPARE(r.model.roi(q).value(QStringLiteral("rect")).toRectF(), QRectF(10, 10, 32, 24));
+    }
+
+    void spotReadingAndLabelFollowTheFrameAndUnit() {
+        Rig r;
+        QVERIFY(r.start());
+        const int s = r.model.add(kSpot);
+        r.model.moveSpot(s, QPointF(40.6, 30.2));
+        ircam::LiveFrame f = r.frame();
+        const double expected = ircam::spotTemperature(r.session.pipeline()->camera(), f.thermal.data(), f.width, f.height, 40.6, 30.2, 1.0f, 0.0f);
+        QCOMPARE(r.model.spot(s).value(QStringLiteral("value")).toDouble(), expected);
+        QCOMPARE(r.model.spot(s).value(QStringLiteral("label")).toString(),
+                 QStringLiteral("TM1: ") + QString::fromStdString(ircam::formatDotNetFixed(expected, 3)) + QStringLiteral(" °C"));
+        r.tools.press(ircam::app::ToolController::UnitF);  // stopped: no new frame
+        QVERIFY(r.model.spot(s).value(QStringLiteral("label")).toString().endsWith(QStringLiteral(" °F")));
+        QCOMPARE(r.model.spot(s).value(QStringLiteral("value")).toDouble(), expected * 1.8f + 32.0f);
+    }
+
+    void roiAndLineReadingsMatchTheCore() {
+        Rig r;
+        QVERIFY(r.start());
+        r.model.add(kRoi);
+        r.model.add(kRoi);
+        r.model.add(kRoi);
+        const int q = r.model.add(kRoi);  // index 3: "ROI 4"
+        r.model.setRoi(q, QRectF(100, 60, 40, 30));
+        const int l = r.model.add(kLine);
+        r.model.moveLine(l, QPointF(20, 20), QPointF(200, 150));
+        ircam::LiveFrame f = r.frame();
+        auto* cam = r.session.pipeline()->camera();
+        const ircam::RoiStatistics rs = ircam::roiStatistics(cam, f.thermal.data(), f.width, f.height, 100, 60, 40, 30, 1.0f, 0.0f);
+        const QVariantMap roi = r.model.roi(q);
+        QCOMPARE(roi.value(QStringLiteral("title")).toString(), QStringLiteral("ROI 4"));
+        QCOMPARE(roi.value(QStringLiteral("max")).toDouble(), rs.max);
+        QCOMPARE(roi.value(QStringLiteral("maxPos")).toPointF(), QPointF(rs.maxX, rs.maxY));
+        QCOMPARE(roi.value(QStringLiteral("maxLabel")).toString(), ircam::app::LiveView::temperatureLabel("Max", rs.max, QStringLiteral("°C")));
+        QCOMPARE(roi.value(QStringLiteral("minLabel")).toString(), ircam::app::LiveView::temperatureLabel("Min", rs.min, QStringLiteral("°C")));
+        const ircam::LineSpecs spec = ircam::linePixelCoordinates(20, 20, 200, 150);
+        const ircam::LineStatistics ls = ircam::lineStatistics(cam, f.thermal.data(), spec, 0, f.width, f.height,
+                                                               double(f.width) / f.height, 1.0f, 0.0f);
+        const QVariantMap line = r.model.line(l);
+        QCOMPARE(line.value(QStringLiteral("max")).toDouble(), ls.max);
+        QCOMPARE(line.value(QStringLiteral("average")).toDouble(), ls.average);
+        QCOMPARE(line.value(QStringLiteral("maxPos")).toPointF(), QPointF(ls.maxX, ls.maxY));
+        QCOMPARE(line.value(QStringLiteral("minLabel")).toString(), ircam::app::LiveView::temperatureLabel("Min", ls.min, QStringLiteral("°C")));
+    }
+
+    void movesAreClampedInsideTheImage() {
+        Rig r;
+        QVERIFY(r.start());
+        const int s = r.model.add(kSpot);
+        r.model.moveSpot(s, QPointF(500, -20));
+        QCOMPARE(r.model.spot(s).value(QStringLiteral("pos")).toPointF(), QPointF(255, 0));
+        const int q = r.model.add(kRoi);
+        r.model.setRoi(q, QRectF(250, 10, 32, 24));  // keeps its size, ends inside
+        QCOMPARE(r.model.roi(q).value(QStringLiteral("rect")).toRectF(), QRectF(224, 10, 32, 24));
+        r.model.setRoi(q, QRectF(30, 30, 5, 5));  // MinimumRectWidth/Height = 20 x 256/384, 20 x 192/288
+        const QRectF small = r.model.roi(q).value(QStringLiteral("rect")).toRectF();
+        QVERIFY(std::abs(small.width() - 20.0 * 256 / 384) < 1e-9);
+        QVERIFY(std::abs(small.height() - 20.0 * 192 / 288) < 1e-9);
+        const int l = r.model.add(kLine);
+        r.model.moveLine(l, QPointF(-10, 50), QPointF(300, 400));
+        QCOMPARE(r.model.line(l).value(QStringLiteral("p0")).toPointF(), QPointF(0, 50));
+        QCOMPARE(r.model.line(l).value(QStringLiteral("p1")).toPointF(), QPointF(255, 191));
+    }
+
+    void bringToFrontOrdersBackToFront() {
+        Rig r;
+        QVERIFY(r.start());
+        r.model.add(kSpot);
+        r.model.add(kSpot);
+        r.model.add(kSpot);
+        QCOMPARE(r.model.order(kSpot), QVariantList({0, 1, 2}));
+        r.model.bringToFront(kSpot, 0);
+        QCOMPARE(r.model.order(kSpot), QVariantList({1, 2, 0}));
+        QCOMPARE(r.model.spot(0).value(QStringLiteral("colour")).value<QColor>(), QColor(0, 255, 0));    // selected
+        QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), QColor(255, 255, 255));  // passive
+        r.model.remove(kSpot, 2);
+        QCOMPARE(r.model.order(kSpot), QVariantList({1, 0}));
+    }
+
+    void cursorLabel() {
+        Rig r;
+        QVERIFY(r.start());
+        QVERIFY(!r.model.cursorEnabled());
+        r.model.setCursor(QPointF(50, 60));
+        QVERIFY(r.model.cursorLabel().isEmpty());  // the tool is off
+        r.model.setCursorEnabled(true);
+        r.model.setCursor(QPointF(50, 60));
+        ircam::LiveFrame f = r.frame();
+        const double t = ircam::spotTemperature(r.session.pipeline()->camera(), f.thermal.data(), f.width, f.height, 50, 60, 1.0f, 0.0f);
+        // The legacy label: DisplayString + ": X: " + CursorTrackXPos + " Y: " + CursorTrackYPos (whole pixels).
+        QCOMPARE(r.model.cursorLabel(), ircam::app::LiveView::temperatureLabel("Temp", t, QStringLiteral("°C")) + QStringLiteral(": X: 50 Y: 60"));
+        r.model.setCursor(QPointF(50.8, 60.3));
+        QCOMPARE(r.model.cursorLabel(), ircam::app::LiveView::temperatureLabel("Temp", t, QStringLiteral("°C")) + QStringLiteral(": X: 50 Y: 60"));
+        r.model.clearCursor();
+        QVERIFY(r.model.cursorLabel().isEmpty());
+    }
+
+    void dualBoxAndElementsFollowAFrameOfAnotherSize() {
+        Rig r;
+        QSignalSpy sizes(&r.session, &LiveSession::frameSizeChanged);
+        QVERIFY(r.start());  // two or more frames
+        QCOMPARE(sizes.count(), 1);  // the first frame only
+        QCOMPARE(sizes.at(0).at(0).toSize(), QSize(256, 192));
+        r.session.setDualBox(QRectF(200, 150, 50, 40));
+        const int s = r.model.add(kSpot);
+        r.model.moveSpot(s, QPointF(250, 190));
+        r.session.noteFrameSize(QSize(160, 120));  // what a smaller camera's first frame does
+        QCOMPARE(sizes.count(), 2);
+        const QRectF d = r.session.dualBox();
+        QVERIFY2(d.right() <= 160 && d.bottom() <= 120, qPrintable(QStringLiteral("%1,%2").arg(d.right()).arg(d.bottom())));
+        QCOMPARE(d.size(), QSizeF(50, 40));
+        QCOMPARE(r.model.spot(s).value(QStringLiteral("pos")).toPointF(), QPointF(159, 119));
+        r.session.noteFrameSize(QSize(160, 120));  // the same size again: nothing to do
+        QCOMPARE(sizes.count(), 2);
+    }
+
+    void positionsSurviveACameraOfAnotherSize() {
+        Rig r;
+        QVERIFY(r.start());
+        const int s = r.model.add(kSpot);
+        r.model.moveSpot(s, QPointF(250, 190));
+        const int q = r.model.add(kRoi);
+        r.model.setRoi(q, QRectF(220, 160, 32, 24));
+        r.model.clampTo(QSize(160, 120));  // what a smaller camera's first frame does
+        QCOMPARE(r.model.spot(s).value(QStringLiteral("pos")).toPointF(), QPointF(159, 119));
+        const QRectF rect = r.model.roi(q).value(QStringLiteral("rect")).toRectF();
+        QVERIFY(rect.right() <= 160 && rect.bottom() <= 120);
+    }
+
+    void toolsAddElementsAndShowTheLegacyBorders() {
+        Rig r;
+        QVERIFY(r.start());
+        using T = ircam::app::ToolController;
+        const QColor magenta(255, 0, 255);
+        for (int tool : {int(T::AddSpot), int(T::AddLine), int(T::AddRoi), int(T::CursorTrack), int(T::DualPalette)})
+            QVERIFY2(r.tools.ported(tool), qPrintable(r.tools.controlName(tool)));
+        QCOMPARE(r.tools.border(T::AddSpot), T::kIdle);
+        r.tools.press(T::AddSpot);
+        QCOMPARE(r.model.count(ElementKind::Spot), 1);
+        QCOMPARE(r.tools.border(T::AddSpot), T::kOn);
+        for (int i = 0; i < 10; i++) r.tools.press(T::AddSpot);
+        QCOMPARE(r.model.count(ElementKind::Spot), 10);
+        QCOMPARE(r.tools.border(T::AddSpot), magenta);
+        r.model.removeAll(kSpot);
+        QCOMPARE(r.tools.border(T::AddSpot), T::kIdle);
+        QVERIFY(r.tools.hotKey(QStringLiteral("5")));
+        QCOMPARE(r.model.count(ElementKind::Line), 1);
+        QCOMPARE(r.tools.border(T::AddLine), T::kOn);
+        QVERIFY(r.tools.hotKey(QStringLiteral("7")));
+        QCOMPARE(r.model.count(ElementKind::Roi), 1);
+        QVERIFY(r.tools.hotKey(QStringLiteral("4")));
+        QCOMPARE(r.model.count(ElementKind::Spot), 1);
+    }
+
+    void cursorToolEnablesTheCursorLabel() {
+        Rig r;
+        QVERIFY(r.start());
+        using T = ircam::app::ToolController;
+        r.tools.press(T::CursorTrack);
+        QVERIFY(r.model.cursorEnabled());
+        QCOMPARE(r.tools.border(T::CursorTrack), T::kOn);
+        r.model.setCursor(QPointF(10, 10));
+        QVERIFY(r.model.cursorLabel().startsWith(QStringLiteral("Temp: ")));
+        QVERIFY(r.tools.hotKey(QStringLiteral("8")));
+        QVERIFY(!r.model.cursorEnabled());
+        QVERIFY(r.model.cursorLabel().isEmpty());
+    }
+
+    void dualPaletteToolTogglesTheBox() {
+        Rig r;
+        QVERIFY(r.start());
+        using T = ircam::app::ToolController;
+        QVERIFY(!r.session.settings().dualPaletteEnabled);
+        QCOMPARE(r.session.dualBox(), QRectF(10, 10, 32, 24));  // as the original's rectangle id 1, InitialRectWidth
+        r.tools.press(T::DualPalette);
+        QVERIFY(r.session.settings().dualPaletteEnabled);
+        QCOMPARE(r.tools.border(T::DualPalette), T::kOn);
+        r.session.setDualBox(QRectF(300, 300, 5, 5));  // kept inside, at the minimum size
+        const QRectF box = r.session.dualBox();
+        QVERIFY(box.right() <= 256 && box.bottom() <= 192 && box.width() >= 13.3 && box.height() >= 13.3);
+        QVERIFY(r.tools.hotKey(QStringLiteral("9")));
+        QVERIFY(!r.session.settings().dualPaletteEnabled);
+    }
+
+    void noCameraIsSafe() {
+        LiveSession session;
+        ircam::app::StatusLog log;
+        MeasurementModel model(&session, &log);
+        QCOMPARE(model.add(kSpot), 0);  // placed on the default 256 x 192 frame
+        QCOMPARE(model.spot(0).value(QStringLiteral("pos")).toPointF(), QPointF(128, 96));
+        QVERIFY(std::isnan(model.spot(0).value(QStringLiteral("value")).toDouble()));
+        QCOMPARE(model.spot(0).value(QStringLiteral("label")).toString(), QStringLiteral("TM1: --"));
+        model.removeAllElements();
+    }
+};
+
+QTEST_MAIN(TestMeasurements)
+#include "test_measurements.moc"

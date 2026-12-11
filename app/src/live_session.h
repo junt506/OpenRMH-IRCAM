@@ -13,6 +13,8 @@
 
 #include <QElapsedTimer>
 #include <QObject>
+#include <QRectF>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -35,6 +37,12 @@ class LiveSession : public QObject {
     Q_PROPERTY(int backgroundPalette READ backgroundPalette WRITE setBackgroundPalette NOTIFY stateChanged)
     Q_PROPERTY(QStringList paletteNames READ paletteNames CONSTANT)
     Q_PROPERTY(bool noiseReduction READ noiseReduction WRITE setNoiseReduction NOTIFY stateChanged)
+    // "Invert Color Palette": the live, dual and colour-bar background palettes.
+    Q_PROPERTY(bool invertLive READ invertLive WRITE setInvertLive NOTIFY stateChanged)
+    Q_PROPERTY(bool invertDual READ invertDual WRITE setInvertDual NOTIFY stateChanged)
+    Q_PROPERTY(bool invertBackground READ invertBackground WRITE setInvertBackground NOTIFY stateChanged)
+    Q_PROPERTY(bool dualPaletteEnabled READ dualPaletteEnabled WRITE setDualPaletteEnabled NOTIFY stateChanged)
+    Q_PROPERTY(QRectF dualBox READ dualBox WRITE setDualBox NOTIFY stateChanged)
     Q_PROPERTY(int smoothUpscaleMode READ smoothUpscaleMode WRITE setSmoothUpscaleMode NOTIFY stateChanged)
 public:
     explicit LiveSession(QObject* parent = nullptr);
@@ -66,9 +74,22 @@ public:
     void setSmoothUpscale(render::Upscale upscale);
     int smoothUpscaleMode() const { return static_cast<int>(smooth_); }
     void setSmoothUpscaleMode(int mode) { setSmoothUpscale(static_cast<render::Upscale>(mode)); }
+    // The dual-palette box (DualColorPaletteEnableFlag, the original's rectangle id 1 "Palette"), in image pixels.
+    // It starts where the original's rectangles start and keeps inside the frame at the original's minimum size.
+    bool dualPaletteEnabled() const { return settings_.dualPaletteEnabled; }
+    void setDualPaletteEnabled(bool on);
+    QRectF dualBox() const { return dualBox_; }
+    void setDualBox(QRectF box);
+
     // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.
     bool noiseReduction() const { return noiseReduction_; }
     void setNoiseReduction(bool on);
+    bool invertLive() const { return settings_.invertLive; }
+    bool invertDual() const { return settings_.invertDual; }
+    bool invertBackground() const { return settings_.invertBackground; }
+    void setInvertLive(bool on);
+    void setInvertDual(bool on);
+    void setInvertBackground(bool on);
 
     // The live, dual and colour-bar background palettes (the three LiveViewTools boxes), and the 52 names in order.
     int livePalette() const { return settings_.livePalette; }
@@ -94,6 +115,10 @@ public:
     // public so that tests can step it.
     bool processPendingFrame();
     const LiveFrame* lastFrame() const { return haveFrame_ ? &pipeline_->frame() : nullptr; }
+    // The processed frames' size (the P2's 256 x 192 before the first). A frame of a new size re-clamps the dual box
+    // and emits frameSizeChanged before frameProcessed; processPendingFrame calls this, tests may too.
+    QSize frameSize() const { return frameSize_.isValid() ? frameSize_ : QSize(256, 192); }
+    void noteFrameSize(QSize size);
     LivePipeline* pipeline() { return pipeline_.get(); }
     std::uint64_t framesProcessed() const { return processed_; }
     std::uint64_t generation() const { return generation_; }  // counts open() calls: tells sessions apart
@@ -110,6 +135,7 @@ public:
 
 signals:
     void frameProcessed();
+    void frameSizeChanged(QSize size);
     void pipelineChanged(ircam::LivePipeline* pipeline);  // a camera was opened: the colour bar drives its model
     void cameraError(const QString& message);             // "Connection To The Thermal Camera Was Lost!"
     void stateChanged();                                  // running, single trigger or unit changed
@@ -140,6 +166,8 @@ private:
     render::Upscale smooth_ = render::Upscale::Bilinear;
     bool fixedAspect_ = true;
     bool noiseReduction_ = true;
+    QRectF dualBox_{10, 10, 32, 24};
+    QSize frameSize_;
     QString unit_ = QStringLiteral("°C");
     std::uint64_t processed_ = 0;
     std::uint64_t generation_ = 0;
