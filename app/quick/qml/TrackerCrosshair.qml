@@ -10,6 +10,9 @@ Item {
     required property Tracker tracker
     required property ThermalImageItem image
     property bool labelBackground: true   // EnableLabelBackgroundFlag
+    property color colour: tracker.colour  // Max/Min/CenterCrosshairColor
+    property color labelColour: "white"    // CommonLabelColor
+    property color labelBackgroundColour: Qt.rgba(35 / 255, 35 / 255, 35 / 255, 1)  // CommonLabelBackgroundColor
 
     width: 40
     height: 40
@@ -45,7 +48,7 @@ Item {
         radius: width / 2
         color: "transparent"
         border.width: 2.5
-        border.color: cross.tracker.colour
+        border.color: cross.colour
         SequentialAnimation on scale {
             loops: Animation.Infinite
             running: cross.visible
@@ -53,8 +56,8 @@ Item {
             NumberAnimation { from: 1.12; to: 1.0; duration: 1100; easing.type: Easing.InOutSine }
         }
     }
-    Rectangle { anchors.centerIn: parent; width: 3; height: 18; color: cross.tracker.colour }
-    Rectangle { anchors.centerIn: parent; width: 18; height: 3; color: cross.tracker.colour }
+    Rectangle { anchors.centerIn: parent; width: 3; height: 18; color: cross.colour }
+    Rectangle { anchors.centerIn: parent; width: 18; height: 3; color: cross.colour }
 
     Rectangle {
         id: label
@@ -65,14 +68,14 @@ Item {
         y: above ? -height - 2 : cross.height + 2
         width: text.implicitWidth + 12
         height: text.implicitHeight + 6
-        color: cross.labelBackground ? Qt.rgba(35 / 255, 35 / 255, 35 / 255, 180 / 255) : "transparent"
+        color: cross.labelBackground ? Qt.rgba(cross.labelBackgroundColour.r, cross.labelBackgroundColour.g, cross.labelBackgroundColour.b, 180 / 255) : "transparent"
         Behavior on x { SpringAnimation { spring: 5; damping: 0.45 } }
         Behavior on y { SpringAnimation { spring: 5; damping: 0.45 } }
         Text {
             id: text
             anchors.centerIn: parent
             text: cross.tracker.label
-            color: "white"   // CommonLabelColor
+            color: cross.labelColour
             font.family: Theme.numberFont
             font.pixelSize: 12
         }

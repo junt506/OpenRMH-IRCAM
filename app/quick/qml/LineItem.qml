@@ -94,7 +94,7 @@ Item {
         pixel: line.info.maxPos !== undefined ? line.info.maxPos : Qt.point(0, 0)
         colour: line.measurements.maxColour
         text: line.info.maxLabel !== undefined ? line.info.maxLabel : ""
-        labelBackground: line.measurements.labelBackground
+        measurements: line.measurements
     }
     ExtremeMark {
         objectName: "line." + (line.index + 1) + ".min"
@@ -102,6 +102,6 @@ Item {
         pixel: line.info.minPos !== undefined ? line.info.minPos : Qt.point(0, 0)
         colour: line.measurements.minColour
         text: line.info.minLabel !== undefined ? line.info.minLabel : ""
-        labelBackground: line.measurements.labelBackground
+        measurements: line.measurements
     }
 }

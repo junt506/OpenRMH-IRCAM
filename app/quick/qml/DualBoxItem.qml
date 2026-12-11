@@ -7,13 +7,11 @@ import IrcamUi
 BoxFrame {
     id: dual
     property LiveSession session
-    property MeasurementModel measurements
     objectName: "dualBox"
     visible: session !== null && session.dualPaletteEnabled
     area: session ? session.dualBox : Qt.rect(0, 0, 0, 0)
     minimumSize: { measurements.revision; return measurements.minimumRoiSize(); }
     colour: Theme.lime
     title: "Palette"
-    labelBackground: measurements.labelBackground
     onChangeRequested: (area) => { dual.session.dualBox = area; }
 }

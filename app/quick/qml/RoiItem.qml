@@ -22,7 +22,7 @@ Item {
         minimumSize: { roi.measurements.revision; return roi.measurements.minimumRoiSize(); }
         colour: roi.info.colour !== undefined ? roi.info.colour : "white"
         title: roi.info.title !== undefined ? roi.info.title : ""
-        labelBackground: roi.measurements.labelBackground
+        measurements: roi.measurements
         onGrabbed: roi.measurements.bringToFront(2, roi.index)
         onChangeRequested: (area) => roi.measurements.setRoi(roi.index, area)
     }
@@ -32,7 +32,7 @@ Item {
         pixel: roi.info.maxPos !== undefined ? roi.info.maxPos : Qt.point(0, 0)
         colour: roi.measurements.maxColour
         text: roi.info.maxLabel !== undefined ? roi.info.maxLabel : ""
-        labelBackground: roi.measurements.labelBackground
+        measurements: roi.measurements
     }
     ExtremeMark {
         objectName: "roi." + (roi.index + 1) + ".min"
@@ -40,6 +40,6 @@ Item {
         pixel: roi.info.minPos !== undefined ? roi.info.minPos : Qt.point(0, 0)
         colour: roi.measurements.minColour
         text: roi.info.minLabel !== undefined ? roi.info.minLabel : ""
-        labelBackground: roi.measurements.labelBackground
+        measurements: roi.measurements
     }
 }

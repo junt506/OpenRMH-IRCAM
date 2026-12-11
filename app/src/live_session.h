@@ -36,6 +36,10 @@ class LiveSession : public QObject {
     Q_PROPERTY(int backgroundPalette READ backgroundPalette WRITE setBackgroundPalette NOTIFY stateChanged)
     Q_PROPERTY(QStringList paletteNames READ paletteNames CONSTANT)
     Q_PROPERTY(bool noiseReduction READ noiseReduction WRITE setNoiseReduction NOTIFY stateChanged)
+    // "Invert Color Palette": the live, dual and colour-bar background palettes.
+    Q_PROPERTY(bool invertLive READ invertLive WRITE setInvertLive NOTIFY stateChanged)
+    Q_PROPERTY(bool invertDual READ invertDual WRITE setInvertDual NOTIFY stateChanged)
+    Q_PROPERTY(bool invertBackground READ invertBackground WRITE setInvertBackground NOTIFY stateChanged)
     Q_PROPERTY(bool dualPaletteEnabled READ dualPaletteEnabled WRITE setDualPaletteEnabled NOTIFY stateChanged)
     Q_PROPERTY(QRectF dualBox READ dualBox WRITE setDualBox NOTIFY stateChanged)
     Q_PROPERTY(int smoothUpscaleMode READ smoothUpscaleMode WRITE setSmoothUpscaleMode NOTIFY stateChanged)
@@ -79,6 +83,12 @@ public:
     // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.
     bool noiseReduction() const { return noiseReduction_; }
     void setNoiseReduction(bool on);
+    bool invertLive() const { return settings_.invertLive; }
+    bool invertDual() const { return settings_.invertDual; }
+    bool invertBackground() const { return settings_.invertBackground; }
+    void setInvertLive(bool on);
+    void setInvertDual(bool on);
+    void setInvertBackground(bool on);
 
     // The live, dual and colour-bar background palettes (the three LiveViewTools boxes), and the 52 names in order.
     int livePalette() const { return settings_.livePalette; }

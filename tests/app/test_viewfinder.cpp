@@ -887,10 +887,134 @@ private slots:
         QTRY_VERIFY(m.cursorLabel().startsWith(QStringLiteral("Temp: ")));
         QVERIFY(std::abs(m.cursorPos().x() - 100) <= 1 && std::abs(m.cursorPos().y() - 80) <= 1);
         const double x0 = label->x();
-        QTest::mouseMove(app.window(), a + QPoint(60, 20));
-        QTRY_VERIFY(label->x() > x0 + 40);
+        QTest::mouseMove(app.window(), a + QPoint(-60, 20));
+        QTRY_VERIFY(label->x() < x0 - 40);
         app.tools().press(ircam::app::ToolController::CursorTrack);
         QTRY_VERIFY(!label->isVisible());
+        app.session().close();
+    }
+
+    void contextMenuDeletesAndToggles() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QCOMPARE(m.add(1), 0);
+        QCOMPARE(m.add(1), 1);
+        QCOMPARE(m.add(2), 0);
+        QCOMPARE(m.add(0), 0);
+        auto* menu = find<QObject>(app, "liveContextMenu");
+        QVERIFY(menu);
+        // Right-click on the image (away from the elements) opens it.
+        QTest::mouseClick(app.window(), Qt::RightButton, {}, image->mapToScene(image->imageToItem(100, 150)).toPoint());
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto item = [&](const char* name) {
+            QObject* o = find<QObject>(app, (QByteArray("menu.") + name).constData());
+            if (!o) qWarning("no menu.%s", name);
+            return o;
+        };
+        QVERIFY(item("deleteLineToolStripMenuItem")->property("enabled").toBool());
+        QVERIFY(item("line2ToolStripMenuItem")->property("enabled").toBool());
+        QVERIFY(!item("line3ToolStripMenuItem")->property("enabled").toBool());
+        QVERIFY(item("rOI1ToolStripMenuItem")->property("enabled").toBool());
+        QVERIFY(!item("rOI2ToolStripMenuItem")->property("enabled").toBool());
+        QVERIFY(item("tempMeas1ToolStripMenuItem")->property("enabled").toBool());
+        QCOMPARE(item("line2ToolStripMenuItem")->property("text").toString(), QStringLiteral("Line 2"));
+        QVERIFY(QMetaObject::invokeMethod(item("line2ToolStripMenuItem"), "triggered"));
+        QCOMPARE(m.countOf(1), 1);
+        QVERIFY(!m.line(1).value(QStringLiteral("active")).toBool());
+        QVERIFY(QMetaObject::invokeMethod(item("deleteAllToolStripMenuItem2"), "triggered"));
+        QCOMPARE(m.countOf(0) + m.countOf(1) + m.countOf(2), 0);
+        // Enable Label Background: the model and the trackers.
+        auto* tracker = find<QQuickItem>(app, "tracker.maximum");
+        QVERIFY(tracker->property("labelBackground").toBool());
+        QVERIFY(QMetaObject::invokeMethod(item("disableBackgroundToolStripMenuItem"), "triggered"));
+        QVERIFY(!m.labelBackground());
+        QTRY_VERIFY(!tracker->property("labelBackground").toBool());
+        QVERIFY(QMetaObject::invokeMethod(item("enableBackgroundToolStripMenuItem"), "triggered"));
+        QVERIFY(m.labelBackground());
+        QTRY_VERIFY(tracker->property("labelBackground").toBool());
+        // Change Drawing Order: the legacy kinds (ROI boxes in front by default).
+        QCOMPARE(m.property("zOrder").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(item("bringToFrontToolStripMenuItem1"), "triggered"));
+        QCOMPARE(m.property("zOrder").toInt(), 2);
+        QVERIFY(QMetaObject::invokeMethod(item("bringToFrontToolStripMenuItem"), "triggered"));
+        QCOMPARE(m.property("zOrder").toInt(), 0);
+        // Colours: what each colour entry sets once its dialog is accepted.
+        QVERIFY(QMetaObject::invokeMethod(menu, "applyColour", Q_ARG(QVariant, QStringLiteral("changeAllLabelsToolStripMenuItem")),
+                                          Q_ARG(QVariant, QColor(10, 20, 30))));
+        for (const char* p : {"maxColour", "minColour", "centreColour", "spotPassive"})
+            QCOMPARE(m.property(p).value<QColor>(), QColor(10, 20, 30));
+        QTRY_COMPARE(tracker->property("colour").value<QColor>(), QColor(10, 20, 30));
+        QVERIFY(QMetaObject::invokeMethod(menu, "applyColour", Q_ARG(QVariant, QStringLiteral("selectedColorToolStripMenuItem1")),
+                                          Q_ARG(QVariant, QColor(1, 2, 3))));
+        QCOMPARE(m.property("lineSelected").value<QColor>(), QColor(1, 2, 3));
+        QVERIFY(QMetaObject::invokeMethod(menu, "applyColour", Q_ARG(QVariant, QStringLiteral("changeLabelBackgroundColorToolStripMenuItem")),
+                                          Q_ARG(QVariant, QColor(4, 5, 6))));
+        QCOMPARE(m.property("labelBackgroundColour").value<QColor>(), QColor(4, 5, 6));
+        QVERIFY(QMetaObject::invokeMethod(menu, "applyColour", Q_ARG(QVariant, QStringLiteral("changeLabelColorsToolStripMenuItem")),
+                                          Q_ARG(QVariant, QColor(7, 8, 9))));
+        QCOMPARE(m.property("labelColour").value<QColor>(), QColor(7, 8, 9));
+        QTest::keyClick(app.window(), Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("opened").toBool());
+        app.session().close();
+    }
+
+    void contextMenuWithNothingIsSafe() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        auto* menu = find<QObject>(app, "liveContextMenu");
+        QVERIFY(menu);
+        QTest::mouseClick(app.window(), Qt::RightButton, {}, QPoint(320, 300));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        for (const char* name : {"menu.deleteLineToolStripMenuItem", "menu.deleteROIToolStripMenuItem",
+                                 "menu.deleteTempLabelToolStripMenuItem", "menu.deleteAllToolStripMenuItem2",
+                                 "menu.changeLineColorsToolStripMenuItem", "menu.changeROIColorsToolStripMenuItem",
+                                 "menu.line1ToolStripMenuItem", "menu.rOI1ToolStripMenuItem", "menu.tempMeas1ToolStripMenuItem"}) {
+            QObject* o = find<QObject>(app, name);
+            QVERIFY2(o, name);
+            QVERIFY2(!o->property("enabled").toBool(), name);
+        }
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.deleteAllToolStripMenuItem2"), "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.deleteAllToolStripMenuItem3"), "triggered"));
+        QTest::keyClick(app.window(), Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("opened").toBool());
+    }
+
+    void invertEntriesFlipTheSettings() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto& s = app.session().settings();
+        auto trigger = [&](const char* name) { QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, name), "triggered")); };
+        QVERIFY(!s.invertLive && !s.invertDual && !s.invertBackground);
+        trigger("menu.invertLiveViewPaletteToolStripMenuItem");
+        QVERIFY(s.invertLive && !s.invertDual && !s.invertBackground);
+        trigger("menu.invertLiveViewDualPaletteToolStripMenuItem");
+        QVERIFY(s.invertDual);
+        trigger("menu.invertColorBarBackgroundPaletteToolStripMenuItem");
+        QVERIFY(s.invertBackground);
+        trigger("menu.invertLiveViewPaletteToolStripMenuItem");
+        QVERIFY(!s.invertLive);
+        QCOMPARE(find<QObject>(app, "menu.invertColorPaletteToolStripMenuItem")->property("title").toString(),
+                 QStringLiteral("Invert Color Palette"));
+    }
+
+    void labelsStayLeftOfTheTape() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        QCOMPARE(m.add(0), 0);
+        m.moveSpot(0, QPointF(170, 100));  // its label would reach under the tape at 640 x 480
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        QQuickItem* spot = nullptr;
+        QTRY_VERIFY((spot = find<QQuickItem>(app, "spot.1")) && spot->isVisible());
+        QQuickItem* label = nullptr;
+        for (QQuickItem* child : spot->childItems())
+            if (child->property("text").toString().startsWith(QStringLiteral("TM1"))) label = child;
+        QVERIFY(label);
+        const double tapeLeft = tape->mapToScene(QPointF(0, 0)).x();
+        QTRY_VERIFY(label->mapToScene(QPointF(label->width(), 0)).x() <= tapeLeft);
         app.session().close();
     }
 

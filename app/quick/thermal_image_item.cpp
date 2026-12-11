@@ -166,9 +166,16 @@ QSize ThermalImageItem::frameSize() const {
     return f ? QSize(int(f->width), int(f->height)) : QSize();
 }
 
+void ThermalImageItem::setOverlayRight(qreal x) {
+    if (x == overlayRight_) return;
+    overlayRight_ = x;
+    emit overlayRightChanged();
+}
+
 void ThermalImageItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickFramebufferObject::geometryChange(newGeometry, oldGeometry);
     emit imageRectChanged();
+    if (overlayRight_ < 0 && newGeometry.width() != oldGeometry.width()) emit overlayRightChanged();
 }
 
 }  // namespace ircam::app

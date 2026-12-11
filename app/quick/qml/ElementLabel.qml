@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
-// A measurement label: white text (CommonLabelColor) on the translucent legacy label background when
-// EnableLabelBackgroundFlag is on.
+// A measurement label: text in CommonLabelColor on the translucent CommonLabelBackgroundColor (alpha 180) when
+// EnableLabelBackgroundFlag is on; all three come from the model when one is given.
 import QtQuick
 import IrcamUi
 
 Rectangle {
     property alias text: label.text
-    property bool labelBackground: true
-    property color textColour: "white"
+    property MeasurementModel measurements
+    property bool labelBackground: measurements ? measurements.labelBackground : true
+    property color textColour: measurements ? measurements.labelColour : "white"
+    property color backgroundColour: measurements ? measurements.labelBackgroundColour : Qt.rgba(35 / 255, 35 / 255, 35 / 255, 1)
     width: label.implicitWidth + 10
     height: label.implicitHeight + 4
-    color: labelBackground ? Qt.rgba(35 / 255, 35 / 255, 35 / 255, 180 / 255) : "transparent"
+    color: labelBackground ? Qt.rgba(backgroundColour.r, backgroundColour.g, backgroundColour.b, 180 / 255) : "transparent"
     visible: label.text.length > 0
     Text {
         id: label

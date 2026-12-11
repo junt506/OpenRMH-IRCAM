@@ -45,6 +45,12 @@ class MeasurementModel : public QObject {
     Q_PROPERTY(QColor roiPassive MEMBER roiPassive_ NOTIFY changed)
     Q_PROPERTY(QColor maxColour MEMBER maxColour_ NOTIFY changed)
     Q_PROPERTY(QColor minColour MEMBER minColour_ NOTIFY changed)
+    Q_PROPERTY(QColor centreColour MEMBER centreColour_ NOTIFY changed)                    // CenterCrosshairColor
+    Q_PROPERTY(QColor labelColour MEMBER labelColour_ NOTIFY changed)                      // CommonLabelColor
+    Q_PROPERTY(QColor labelBackgroundColour MEMBER labelBackgroundColour_ NOTIFY changed)  // CommonLabelBackgroundColor
+    // MovableObjectsRenderZOrder: which kind is drawn (and grabbed) in front, _ZOrden_CrosshairsInFront (0),
+    // _ZOrden_RectanglesInFront (1, the default) or _ZOrden_LinesInFront (2).
+    Q_PROPERTY(int zOrder MEMBER zOrder_ NOTIFY changed)
     Q_PROPERTY(int revision READ revision NOTIFY changed)  // bumps on every change, for QML bindings
 public:
     static constexpr int kMaxSpots = 10, kMaxLines = 5, kMaxRois = 10;  // _MaxNumberOfMovable...
@@ -131,7 +137,9 @@ private:
     QColor spotSelected_{0, 255, 0}, spotPassive_{255, 255, 255};
     QColor lineSelected_{0, 255, 0}, linePassive_{255, 255, 255};
     QColor roiSelected_{0, 255, 0}, roiPassive_{255, 255, 255};
-    QColor maxColour_{255, 0, 0}, minColour_{0, 127, 255};
+    QColor maxColour_{255, 0, 0}, minColour_{0, 127, 255}, centreColour_{255, 255, 255};
+    QColor labelColour_{255, 255, 255}, labelBackgroundColour_{35, 35, 35};
+    int zOrder_ = 1;
 };
 
 }  // namespace ircam::app

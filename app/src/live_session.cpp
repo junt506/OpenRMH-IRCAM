@@ -160,6 +160,21 @@ void LiveSession::setDualBox(QRectF box) {
     emit stateChanged();
 }
 
+void LiveSession::setInvertLive(bool on) {
+    settings_.invertLive = on;
+    emit stateChanged();
+}
+
+void LiveSession::setInvertDual(bool on) {
+    settings_.invertDual = on;
+    emit stateChanged();
+}
+
+void LiveSession::setInvertBackground(bool on) {
+    settings_.invertBackground = on;
+    emit stateChanged();
+}
+
 void LiveSession::setNoiseReduction(bool on) {
     noiseReduction_ = on;
     emit stateChanged();

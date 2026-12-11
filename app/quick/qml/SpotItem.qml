@@ -24,10 +24,10 @@ Item {
 
     CrossMark { anchors.centerIn: parent; colour: spot.colour }
     ElementLabel {
-        x: spot.width - 4
+        x: spot.x + spot.width - 4 + width > spot.image.overlayRight ? 4 - width : spot.width - 4
         y: spot.height - 6
         text: spot.info.label !== undefined ? spot.info.label : ""
-        labelBackground: spot.measurements.labelBackground
+        measurements: spot.measurements
     }
 
     MouseArea {

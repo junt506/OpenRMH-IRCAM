@@ -13,7 +13,7 @@ Item {
     property size minimumSize: Qt.size(1, 1)
     property color colour: "white"
     property string title
-    property bool labelBackground: true
+    property MeasurementModel measurements
     signal grabbed()
     signal changeRequested(rect area)
 
@@ -29,11 +29,11 @@ Item {
     Rectangle { anchors.fill: parent; anchors.margins: -1.5; color: "transparent"; border.width: 4; border.color: Qt.rgba(0, 0, 0, 0.55) }
     Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1.5; border.color: box.colour }
     ElementLabel {
-        x: 0
+        x: Math.min(0, box.image.overlayRight - box.x - width)
         y: -height - 3
         text: box.title
         textColour: box.colour
-        labelBackground: box.labelBackground
+        measurements: box.measurements
     }
 
     MouseArea {
