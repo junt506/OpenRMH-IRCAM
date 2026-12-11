@@ -224,8 +224,11 @@ int run(const Args& a) {
             if (failures.empty()) std::printf("  none\n");
             std::set<std::string> shown;  // each note once
             for (const auto& f : failures) {
-                std::printf("  port %s: %u failed step%s%s, last at %s\n", f.port.c_str(), f.errors, f.errors == 1 ? "" : "s",
-                            f.gaveUp ? ", the kernel gave up" : "", f.lastTime.c_str());
+                if (f.videoFailed && f.errors == 0 && !f.gaveUp)
+                    std::printf("  port %s: found, but its video driver failed to start, last at %s\n", f.port.c_str(), f.lastTime.c_str());
+                else
+                    std::printf("  port %s: %u failed step%s%s, last at %s\n", f.port.c_str(), f.errors, f.errors == 1 ? "" : "s",
+                                f.gaveUp ? ", the kernel gave up" : "", f.lastTime.c_str());
                 if (const auto path = usbPath(a.sys, f.port)) {
                     std::string where = "    on " + controllerName(path->controller);
                     for (const auto& hub : path->hubs)
@@ -240,6 +243,17 @@ int run(const Args& a) {
             if (!failures.empty())
                 std::printf("  A device that fails here never appears as a camera. Try a port on another USB controller, with "
                             "no hub or hub-based cable in between (docs/port/HC-0.md).\n");
+        }
+
+        // Seen on USB but no video device: lsusb lists the camera, yet no app can open it.
+        const auto unbound = unboundVideoDevices(a.sys);
+        if (!unbound.empty()) {
+            std::printf("\nCameras on USB whose video could not start:\n");
+            for (const auto& d : unbound)
+                std::printf("  %s  %s:%s  %s\n", d.port.c_str(), hex4(d.id.vid).c_str(), hex4(d.id.pid).c_str(), d.product.c_str());
+            std::printf("  The computer sees these devices, but their video driver could not start them, so they have no /dev/video\n"
+                        "  and no app can open them. Error -71 here is a signal problem: try another cable, remove couplers or\n"
+                        "  extensions, or use another USB port.\n");
         }
     }
 #else

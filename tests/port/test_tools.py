@@ -68,6 +68,24 @@ class Tools(unittest.TestCase):
         out = run(TOOLS / "ircam-doctor", "--sys", self.sys, "--no-grab", "--kernel-log", self.dir / "missing.log")
         self.assertIn("kernel log not readable", out.stdout)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the kernel log check is Linux-only")
+    def test_doctor_reports_a_camera_whose_video_could_not_start(self):
+        # Seen on USB (lsusb lists it) but uvcvideo failed: no /dev/video, so no app can open it.
+        log = self.dir / "kernel.log"
+        log.write_text("Dec 11 13:36:16 host kernel: usb 5-1: New USB device found, idVendor=3474, idProduct=4281\n"
+                       "Dec 11 13:36:16 host kernel: uvcvideo 5-1:1.0: probe with driver uvcvideo failed with error -71\n")
+        cam = self.sys / "bus" / "usb" / "devices" / "5-1"
+        for name, text in (("idVendor", "3474"), ("idProduct", "4281"), ("product", "Camera")):
+            (cam / name).parent.mkdir(parents=True, exist_ok=True)
+            (cam / name).write_text(text + "\n")
+        (cam / "5-1:1.0").mkdir()
+        (cam / "5-1:1.0" / "bInterfaceClass").write_text("0e\n")
+        out = run(TOOLS / "ircam-doctor", "--sys", self.sys, "--no-grab", "--kernel-log", log)
+        self.assertIn("port 5-1: found, but its video driver failed to start", out.stdout)
+        self.assertIn("Cameras on USB whose video could not start:", out.stdout)
+        self.assertIn("5-1  3474:4281  Camera", out.stdout)
+        self.assertIn("cable", out.stdout)
+
     @unittest.skipUnless(sys.platform.startswith("linux"), "hot-plug watch is V4L2-only so far")
     def test_doctor_watch_ends_on_time(self):
         out = run(TOOLS / "ircam-doctor", "--sys", self.sys, "--no-grab", "--watch", "1")

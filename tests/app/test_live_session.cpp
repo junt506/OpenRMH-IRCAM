@@ -8,7 +8,10 @@
 #include <memory>
 #include <thread>
 
+#include <QDir>
+#include <QFile>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QUrl>
 #include <QTest>
 
@@ -408,6 +411,33 @@ private slots:
         QCOMPARE(s.upscale(), ircam::render::Upscale::Bicubic);
         s.setNoiseReduction(false);
         QVERIFY(!s.noiseReduction());
+    }
+
+    void catalogExplainsACameraWhoseVideoCouldNotStart() {
+        // The camera is on USB (lsusb lists it) but no /dev/video exists: Settings says why instead of showing nothing.
+#ifndef __linux__
+        QSKIP("sysfs is Linux-only (and ':' cannot appear in Windows file names)");
+#endif
+        QTemporaryDir sys;
+        const QString cam = sys.path() + QStringLiteral("/bus/usb/devices/5-1");
+        QDir().mkpath(cam + QStringLiteral("/5-1:1.0"));
+        auto put = [](const QString& path, const char* text) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(text);
+        };
+        put(cam + QStringLiteral("/idVendor"), "3474\n");
+        put(cam + QStringLiteral("/idProduct"), "4281\n");
+        put(cam + QStringLiteral("/product"), "Camera\n");
+        put(cam + QStringLiteral("/5-1:1.0/bInterfaceClass"), "0e\n");
+        SourceCatalog catalog;
+        catalog.setSysRootForTest(sys.path());
+        catalog.refresh();
+        QVERIFY2(catalog.problem().contains(QStringLiteral("5-1")), qPrintable(catalog.problem()));
+        QVERIFY(catalog.problem().contains(QStringLiteral("cable")));
+        QFile::remove(cam + QStringLiteral("/5-1:1.0/bInterfaceClass"));
+        catalog.refresh();
+        QVERIFY(catalog.problem().isEmpty());
     }
 
     void trackingFlagsLiveInTheSession() {
