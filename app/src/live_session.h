@@ -94,7 +94,8 @@ public:
     QString statusText() const;
 
     // No frame from the backend for this long while open counts as a lost camera.
-    static constexpr int kLostAfterMs = 2000;
+    // (5 s: the P2 pauses about 2.8 s after frame 0 of a stream for its shutter calibration, which is not a loss.)
+    static constexpr int kLostAfterMs = 5000;
 
 signals:
     void frameProcessed();

@@ -20,6 +20,9 @@ if(TARGET Qt6::Svg)
     target_link_libraries(ircam_quick PUBLIC Qt6::Svg)
 endif()
 ircam_set_warnings(ircam_quick)
+if(MSVC)
+    target_compile_options(ircam_quick PRIVATE /wd4702)  # qmlcachegen's generated sources (see IrcamWarnings.cmake)
+endif()
 
 qt_policy(SET QTP0001 NEW)  # modules under :/qt/qml/, the engine's default import path
 qt_policy(SET QTP0004 NEW)  # a qmldir for the qml/ subdirectory too

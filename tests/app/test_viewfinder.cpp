@@ -26,6 +26,8 @@
 #include "temperature_tape_item.h"
 #include "thermal_image_item.h"
 #include "tracker_model.h"
+#include "status_log.h"
+#include "tool_controller.h"
 #include "viewfinder_app.h"
 
 Q_IMPORT_QML_PLUGIN(IrcamUiPlugin)
@@ -271,6 +273,24 @@ private slots:
         session.close();
     }
 
+    void trackerLabelsFollowAUnitChangeWhileStopped() {
+        ircam::app::LiveSession session;
+        ircam::app::StatusLog log;
+        ircam::app::ToolController tools(&session, &log);
+        ircam::app::TrackerModel trackers(&session);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        session.setRunning(false);
+        QTest::qWait(100);
+        const auto frames = session.framesProcessed();
+        tools.press(ircam::app::ToolController::UnitF);  // re-reads the frozen frame in °F
+        QCOMPARE(session.framesProcessed(), frames);
+        const ircam::LiveFrame* f = session.lastFrame();
+        QCOMPARE(trackers.maximum()->label(), ircam::app::LiveView::temperatureLabel("Max", f->maximum, QStringLiteral("°F")));
+        QCOMPARE(trackers.centre()->label(), ircam::app::LiveView::temperatureLabel("Center", f->centre, QStringLiteral("°F")));
+        session.close();
+    }
+
     void trackerGlidesBetweenFrames() {
         ircam::app::LiveSession session;
         ircam::app::TrackerModel trackers(&session);
@@ -384,6 +404,20 @@ private slots:
         QTRY_VERIFY(rail->property("open").toBool());
     }
 
+    void railHidesAfterAQuickVisitToTheEdge() {
+        // The pointer touches the left edge and leaves to the right before the panel has slid under it.
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* rail = find<QQuickItem>(app, "rail");
+        QVERIFY(rail);
+        rail->setProperty("autoHideMs", 100);
+        QTest::mouseMove(app.window(), QPoint(300, 240));
+        QTest::mouseMove(app.window(), QPoint(2, 240));
+        QTRY_VERIFY(rail->property("open").toBool());
+        QTest::mouseMove(app.window(), QPoint(600, 240));
+        QTRY_VERIFY_WITH_TIMEOUT(!rail->property("open").toBool(), 1500);
+    }
+
     void toolGridHasEveryTool() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
@@ -416,6 +450,12 @@ private slots:
         auto* history = find<QQuickItem>(app, "statusHistory");
         QVERIFY(history);
         QTRY_COMPARE(history->property("count").toInt(), int(app.statusLog().lines().size()));
+        // The lines are shown, not just counted.
+        QQuickItem* last = nullptr;
+        QTRY_VERIFY(QMetaObject::invokeMethod(history, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, last),
+                                              Q_ARG(int, history->property("count").toInt() - 1)) && last);
+        QCOMPARE(last->property("text").toString(), QStringLiteral("Thermal Camera Is Connected And Ready."));
+        QVERIFY(last->property("contentWidth").toDouble() > 0);
         app.session().close();
     }
 

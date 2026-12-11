@@ -118,28 +118,37 @@ void ToolController::changeUnit(Unit u) {
     // RMH_ThermalViewer_ChangeTemperatureUnit: nothing happens when the unit is already selected.
     if (u == unit_) return;
     unit_ = u;
+    QString unit;
+    float scale = 1.0f, offset = 0.0f;
+    const char* message = "";
     switch (u) {
         case Unit::Celsius:
-            session_->setUnit(QStringLiteral("°C"), 1.0f, 0.0f);
-            log_->writeLine("Temperature Measurement Unit Changed To: Celsius.", StatusType::Normal);
+            unit = QStringLiteral("°C");
+            message = "Temperature Measurement Unit Changed To: Celsius.";
             break;
         case Unit::Fahrenheit:
-            session_->setUnit(QStringLiteral("°F"), 1.8f, 32.0f);
-            log_->writeLine("Temperature Measurement Unit Changed To: Fahrenheit.", StatusType::Normal);
+            unit = QStringLiteral("°F");
+            scale = 1.8f;
+            offset = 32.0f;
+            message = "Temperature Measurement Unit Changed To: Fahrenheit.";
             break;
         case Unit::Kelvin:
-            session_->setUnit(QStringLiteral("K"), 1.0f, 273.15f);
-            log_->writeLine("Temperature Measurement Unit Changed To: Kelvin.", StatusType::Normal);
+            unit = QStringLiteral("K");
+            offset = 273.15f;
+            message = "Temperature Measurement Unit Changed To: Kelvin.";
             break;
     }
     // TempUnitCButton_Click: re-read the frame's temperatures in the new unit and restart the manual colour-bar range
-    // from them (ColorBarInitialManualRangeMax/MinTemp).
+    // from them (ColorBarInitialManualRangeMax/MinTemp). Done before the unit is announced, so nothing shows a value
+    // in one unit with the other's symbol.
     if (const LiveFrame* f = session_->lastFrame()) {
         LiveViewSettings& st = session_->settings();
-        session_->pipeline()->readTemperatures(st.unitScale, st.unitOffset);
+        session_->pipeline()->readTemperatures(scale, offset);
         st.manualMax = f->maximum;
         st.manualMin = f->minimum;
     }
+    session_->setUnit(unit, scale, offset);
+    log_->writeLine(message, StatusType::Normal);
 }
 
 bool ToolController::hotKey(const QString& key) {

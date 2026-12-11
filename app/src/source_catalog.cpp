@@ -4,6 +4,8 @@
 
 #include <memory>
 
+#include <QRegularExpression>
+
 #include "ircam/camera/replay_backend.h"
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/cameras.h"
@@ -48,6 +50,13 @@ bool SourceCatalog::connectTo(int index, LiveSession* session, StatusLog* log) {
     if (connect(index, *session, *log, &error)) return true;
     log->writeLine(error.toStdString(), StatusType::Error);
     return false;
+}
+
+void SourceCatalog::setOpenedFileUrl(const QUrl& url) {
+    QString path = url.toLocalFile();
+    static const QRegularExpression drive(QStringLiteral("^/[A-Za-z]:/"));
+    if (drive.match(path).hasMatch()) path.remove(0, 1);
+    openedFile_ = path;
 }
 
 void SourceCatalog::addForTest(const QString& name, const QString& key) {

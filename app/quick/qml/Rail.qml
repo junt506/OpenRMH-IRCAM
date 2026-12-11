@@ -25,6 +25,8 @@ Item {
         height: parent.height
         hoverEnabled: true
         onEntered: { rail.open = true; hide.stop(); }
+        // Leaving the edge starts the countdown; the panel's own hover stops it if the pointer is over the rail.
+        onExited: hide.restart()
     }
 
     Timer {

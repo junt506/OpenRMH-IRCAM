@@ -3,9 +3,13 @@
 //
 // The UI-neutral objects both interfaces share: LiveSession (camera -> frames), and later StatusLog, SourceCatalog and
 // ToolController.
+#include <atomic>
+#include <chrono>
 #include <memory>
+#include <thread>
 
 #include <QSignalSpy>
+#include <QUrl>
 #include <QTest>
 
 #include "ircam/camera/replay_backend.h"
@@ -31,6 +35,92 @@ bool openSynthetic(LiveSession& s) {
     if (!ok) qWarning("%s", qPrintable(error));
     return ok;
 }
+
+
+// A camera that delivers one frame from start() itself, before any event loop runs: lets a test leave a frame in the
+// session's buffer at the moment it closes.
+class OneShotBackend final : public ircam::cam::ICameraBackend {
+public:
+    explicit OneShotBackend(bool deliver) : deliver_(deliver) {}
+    std::string_view name() const override { return "oneshot"; }
+    std::vector<ircam::cam::DeviceInfo> enumerate() override {
+        ircam::cam::DeviceInfo d;
+        d.backend = "oneshot";
+        d.id = d.name = "one-shot";
+        d.models = {ircam::kThermalMasterP2};
+        return {d};
+    }
+    bool open(const ircam::cam::DeviceInfo&, std::string* = nullptr) override { return open_ = true; }
+    void close() override { open_ = false; }
+    bool isOpen() const override { return open_; }
+    ircam::cam::FrameFormat format() const override {
+        return {ircam::cam::SyntheticP2Backend::kWidth, ircam::cam::SyntheticP2Backend::kHeight, ircam::cam::kFourccYUYV, 25.0};
+    }
+    bool start(ircam::cam::FrameCallback onFrame, std::string* = nullptr) override {
+        if (deliver_) {
+            ircam::cam::Frame f;
+            f.format = format();
+            f.data = ircam::cam::SyntheticP2Backend::makeFrame(7);
+            onFrame(f);
+        }
+        return true;
+    }
+    void stop() override {}
+
+private:
+    bool deliver_, open_ = false;
+};
+
+
+// The P2 pauses about 2.8 s after frame 0 of every stream except the first after plug-in (shutter calibration):
+// frame 0, a 3 s pause, then 25 fps.
+class PausingBackend final : public ircam::cam::ICameraBackend {
+public:
+    ~PausingBackend() override { stop(); }
+    std::string_view name() const override { return "pausing"; }
+    std::vector<ircam::cam::DeviceInfo> enumerate() override {
+        ircam::cam::DeviceInfo d;
+        d.backend = "pausing";
+        d.id = d.name = "pausing";
+        d.models = {ircam::kThermalMasterP2};
+        return {d};
+    }
+    bool open(const ircam::cam::DeviceInfo&, std::string* = nullptr) override { return open_ = true; }
+    void close() override { open_ = false; }
+    bool isOpen() const override { return open_; }
+    ircam::cam::FrameFormat format() const override {
+        return {ircam::cam::SyntheticP2Backend::kWidth, ircam::cam::SyntheticP2Backend::kHeight, ircam::cam::kFourccYUYV, 25.0};
+    }
+    bool start(ircam::cam::FrameCallback onFrame, std::string* = nullptr) override {
+        stop_ = false;
+        thread_ = std::thread([this, onFrame] {
+            std::uint64_t seq = 0;
+            auto send = [&] {
+                ircam::cam::Frame f;
+                f.format = format();
+                f.sequence = seq;
+                f.data = ircam::cam::SyntheticP2Backend::makeFrame(seq++);
+                onFrame(f);
+            };
+            send();
+            for (int i = 0; i < 300 && !stop_; i++) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            while (!stop_) {
+                send();
+                std::this_thread::sleep_for(std::chrono::milliseconds(40));
+            }
+        });
+        return true;
+    }
+    void stop() override {
+        stop_ = true;
+        if (thread_.joinable()) thread_.join();
+    }
+
+private:
+    bool open_ = false;
+    std::atomic<bool> stop_{false};
+    std::thread thread_;
+};
 
 }  // namespace
 
@@ -260,6 +350,45 @@ private slots:
         QVERIFY2(text.contains(QStringLiteral(" FPS · LOST 0")), qPrintable(text));
         s.close();
         QCOMPARE(s.statusText(), QStringLiteral("NO CAMERA"));
+    }
+
+    void reopeningDropsTheOldSourcesLastFrame() {
+        // A frame the old source delivered just before close() must not become the new source's first frame (it would
+        // also calibrate the new session's look-up table from the old source).
+        LiveSession s;
+        auto first = std::make_unique<OneShotBackend>(true);
+        const auto d1 = first->enumerate().front();
+        QVERIFY(s.open(std::move(first), d1));  // its frame is waiting in the buffer, unprocessed
+        s.close();
+        auto second = std::make_unique<OneShotBackend>(false);  // delivers nothing
+        const auto d2 = second->enumerate().front();
+        QVERIFY(s.open(std::move(second), d2));
+        QVERIFY(!s.processPendingFrame());
+        QVERIFY(!s.lastFrame());
+        s.close();
+    }
+
+    void catalogTakesFileUrlsOnEveryPlatform() {
+        // A file dialog gives a URL; on Windows "file:///C:/..." must become "C:/...", not "/C:/...".
+        SourceCatalog catalog;
+        catalog.setOpenedFileUrl(QUrl(QStringLiteral("file:///C:/Users/me/SnapShotRAW_1.png")));
+        catalog.refresh();
+        QCOMPARE(catalog.keys().back(), QStringLiteral("file:C:/Users/me/SnapShotRAW_1.png"));
+        catalog.setOpenedFileUrl(QUrl::fromLocalFile(QStringLiteral("/home/me/RAWRecording_2.avi")));
+        catalog.refresh();
+        QCOMPARE(catalog.keys().back(), QStringLiteral("file:/home/me/RAWRecording_2.avi"));
+    }
+
+    void startupPauseIsNotALostCamera() {
+        LiveSession s;
+        QSignalSpy errors(&s, &LiveSession::cameraError);
+        auto backend = std::make_unique<PausingBackend>();
+        const auto d = backend->enumerate().front();
+        QVERIFY(s.open(std::move(backend), d));
+        QTest::qWait(3600);  // through the pause and into streaming
+        QCOMPARE(errors.count(), 0);
+        QVERIFY(s.framesProcessed() >= 2);
+        s.close();
     }
 
     void trackingFlagsLiveInTheSession() {

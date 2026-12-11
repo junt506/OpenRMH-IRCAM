@@ -83,6 +83,8 @@ LiveViewTools::LiveViewTools(LiveView* view, StatusPanel* status, QWidget* paren
     buttons_[RunStop]->setText(QStringLiteral("  Live View\n  Run/Stop"));
     buttons_[RunStop]->setLayoutDirection(Qt::RightToLeft);
     connect(&controller_, &ToolController::changed, this, &LiveViewTools::syncFromView);
+    // The legacy buttons refresh the (possibly frozen) image, e.g. a tracker switched on while stopped.
+    connect(&controller_, &ToolController::changed, view_, qOverload<>(&QWidget::update));
 
     auto label = [this](const char* text, int y, int w) {
         auto* l = new QLabel(QString::fromLatin1(text), this);

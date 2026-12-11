@@ -112,9 +112,9 @@ Rectangle {
                     clip: true
                     model: ListModel { id: lines }
                     delegate: Text {
-                        required property string text
+                        required property string message   // not "text": that would shadow Text.text
                         required property string colour
-                        text: text
+                        text: message
                         color: colour
                         font.family: Theme.numberFont
                         font.pixelSize: 12
@@ -135,18 +135,22 @@ Rectangle {
         id: fileDialog
         title: "Open a RAW snapshot or recording"
         nameFilters: ["RAW files (SnapShotRAW_*.png RAWRecording_*.avi)", "All files (*)"]
-        onAccepted: settings.openFile(decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")))
+        onAccepted: {
+            settings.sources.setOpenedFileUrl(selectedFile);  // the path conversion is done in C++ (Windows drive letters)
+            settings.sources.refresh();
+            settings.sources.connectTo(settings.sources.names.length - 1, settings.session, settings.statusLog);
+        }
     }
 
     function reload() {
         lines.clear();
         const all = statusLog.snapshot();
-        for (let i = 0; i < all.length; i++) lines.append(all[i]);
+        for (let i = 0; i < all.length; i++) lines.append({ message: all[i].text, colour: all[i].colour });
     }
     Component.onCompleted: reload()
     Connections {
         target: settings.statusLog
-        function onLineWritten(text, type) { lines.append({ text: text, colour: String(settings.statusLog.colourOf(type)) }); }
+        function onLineWritten(text, type) { lines.append({ message: text, colour: String(settings.statusLog.colourOf(type)) }); }
         function onCleared() { lines.clear(); }
     }
 }

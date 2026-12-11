@@ -303,6 +303,32 @@ private slots:
         view.closeCamera();
     }
 
+    void trackingToggleRepaintsWhileStopped() {
+        // The legacy tool buttons refresh the frozen image when a tracker is switched on or off.
+        MainWindow w;
+        w.show();
+        if (!QTest::qWaitForWindowExposed(&w)) QSKIP("no window system");
+        QString error;
+        QVERIFY2(w.connectSource(0, &error), qPrintable(error));
+        QTRY_VERIFY_WITH_TIMEOUT(w.liveView()->framesProcessed() >= 2, 5000);
+        w.liveViewTools()->press(ircam::app::LiveViewTools::RunStop);  // stop: no more frames, no more repaints
+        QTest::qWait(300);
+        struct PaintCounter : QObject {
+            int paints = 0;
+            bool eventFilter(QObject*, QEvent* e) override {
+                if (e->type() == QEvent::Paint) paints++;
+                return false;
+            }
+        } counter;
+        w.liveView()->installEventFilter(&counter);
+        QTest::qWait(200);
+        counter.paints = 0;
+        w.liveViewTools()->press(ircam::app::LiveViewTools::MaxTrack);
+        QTRY_VERIFY_WITH_TIMEOUT(counter.paints > 0, 1000);
+        w.liveView()->removeEventFilter(&counter);
+        w.liveView()->closeCamera();
+    }
+
     void mainWindowConnectsTheSyntheticSource() {
         MainWindow w;
         w.show();

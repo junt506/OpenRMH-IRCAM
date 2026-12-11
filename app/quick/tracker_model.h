@@ -86,6 +86,7 @@ signals:
 
 private:
     void onFrame();
+    void relabel();  // the labels from the last frame in the current unit
 
     LiveSession* session_;
     Tracker max_{QColor(255, 0, 0)}, min_{QColor(0, 127, 255)}, centre_{QColor(255, 255, 255)};  // legacy colours

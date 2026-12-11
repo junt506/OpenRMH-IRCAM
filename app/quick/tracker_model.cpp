@@ -32,6 +32,7 @@ int Tracker::quadrantFor(QPointF pos, QSizeF frame, int current) {
 
 TrackerModel::TrackerModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
     connect(session_, &LiveSession::frameProcessed, this, &TrackerModel::onFrame);
+    connect(session_, &LiveSession::stateChanged, this, &TrackerModel::relabel);  // e.g. C/F/K while stopped
     connect(session_, &LiveSession::pipelineChanged, this, [this] {
         stickyMax_.reset();
         stickyMin_.reset();
@@ -91,6 +92,18 @@ void TrackerModel::onFrame() {
     centre_.measured_ = QPointF(f->width * 0.5 - 0.5, f->height * 0.5 - 0.5);
     centre_.label_ = LiveView::temperatureLabel("Center", f->centre, unit);
     place(centre_, centre_.measured_);
+}
+
+void TrackerModel::relabel() {
+    const LiveFrame* f = session_->lastFrame();
+    if (!f) return;
+    const QString& unit = session_->unit();
+    max_.label_ = LiveView::temperatureLabel("Max", f->maximum, unit);
+    min_.label_ = LiveView::temperatureLabel("Min", f->minimum, unit);
+    centre_.label_ = LiveView::temperatureLabel("Center", f->centre, unit);
+    emit max_.changed();
+    emit min_.changed();
+    emit centre_.changed();
 }
 
 void TrackerModel::advance(double dt) {

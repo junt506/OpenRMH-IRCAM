@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 
 #include "live_session.h"
 #include "status_log.h"
@@ -24,6 +25,9 @@ public:
     const QStringList& names() const { return names_; }
     const QStringList& keys() const { return keys_; }  // "synthetic", "v4l2:<id>", "directshow:<id>", "file:<path>"
     Q_INVOKABLE void setOpenedFile(const QString& path) { openedFile_ = path; }
+    // From a file dialog: the local path, with a drive letter kept as Windows writes it ("file:///C:/x.png" is
+    // "C:/x.png", as QUrl::toLocalFile gives on Windows; the same on every platform, so it is testable).
+    Q_INVOKABLE void setOpenedFileUrl(const QUrl& url);
 
     // As choosing an entry and pressing Connect. On success writes "Thermal Camera Is Connected And Ready."
     bool connect(int index, LiveSession& session, StatusLog& log, QString* error = nullptr);

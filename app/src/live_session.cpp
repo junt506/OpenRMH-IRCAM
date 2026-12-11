@@ -71,10 +71,13 @@ bool LiveSession::open(std::unique_ptr<cam::ICameraBackend> backend, const cam::
 void LiveSession::close() {
     timer_.stop();
     if (backend_) {
-        backend_->stop();
+        backend_->stop();  // no callback runs after this returns
         backend_->close();
     }
     backend_.reset();
+    // Drop a frame the old source delivered after the last tick, so the next source does not show it (or calibrate
+    // its look-up table from it).
+    buffer_.update();
     const bool wasOpen = device_.backend.size() > 0;
     running_ = false;
     singleTrigger_ = false;
