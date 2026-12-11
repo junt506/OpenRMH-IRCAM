@@ -111,6 +111,43 @@ private slots:
         app.session().close();
     }
 
+    void statusLineShowsCameraAndRate() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* line = find<QQuickItem>(app, "statusLine");
+        QVERIFY(line);
+        QCOMPARE(line->property("text").toString(), QStringLiteral("NO CAMERA"));
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(line->property("text").toString().contains(QStringLiteral(" FPS · LOST 0")), 3000);
+        app.session().close();
+        QTRY_COMPARE(line->property("text").toString(), QStringLiteral("NO CAMERA"));
+    }
+
+    void unitChangeShowsAToastInTheLegacyColour() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* toasts = find<QQuickItem>(app, "toasts");
+        QVERIFY(toasts);
+        app.tools().press(ircam::app::ToolController::UnitF);
+        QTRY_VERIFY(toasts->property("texts").toStringList().contains(
+            QStringLiteral("Temperature Measurement Unit Changed To: Fahrenheit.")));
+        QCOMPARE(toasts->property("colours").toList().last().value<QColor>(), QColor(Qt::white));
+        app.statusLog().writeLine("Connection To The Thermal Camera Was Lost!", ircam::StatusType::Error);
+        QTRY_COMPARE(toasts->property("colours").toList().last().value<QColor>(), QColor(Qt::red));
+        for (int i = 0; i < 6; i++) app.statusLog().writeLine("line " + std::to_string(i), ircam::StatusType::Normal);
+        QTRY_VERIFY(toasts->property("texts").toStringList().size() <= 4);  // at most 4 on screen
+    }
+
+    void lostCameraShowsAnErrorToast() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* toasts = find<QQuickItem>(app, "toasts");
+        QVERIFY(toasts);
+        emit app.session().cameraError(QStringLiteral("Connection To The Thermal Camera Was Lost!"));
+        QTRY_VERIFY(toasts->property("texts").toStringList().contains(QStringLiteral("Connection To The Thermal Camera Was Lost!")));
+        QCOMPARE(app.statusLog().lines().back().type, ircam::StatusType::Error);
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 #include "live_session.h"
 
+#include "ircam/camera/usb_path.h"
 #include "ircam/live_camera.h"
 
 namespace ircam::app {
@@ -38,11 +39,19 @@ bool LiveSession::open(std::unique_ptr<cam::ICameraBackend> backend, const cam::
     processed_ = 0;
     arrived_ = 0;
     arrivedSeen_ = 0;
+    lost_ = 0;
+    fps_ = 0.0;
+    windowStart_ = 0;
+    window_.start();
+    usbPort_.clear();
+    if (device.backend == "v4l2")
+        if (const auto port = cam::usbPortOf(device.id)) usbPort_ = QString::fromStdString(*port);
     lostReported_ = false;
     sinceArrival_.start();
     if (!backend_->start([this](const cam::Frame& frame) {
             buffer_.back() = frame;
             buffer_.publish();
+            lost_.fetch_add(frame.lost, std::memory_order_relaxed);
             arrived_.fetch_add(1, std::memory_order_relaxed);
         },
                          &message)) {
@@ -54,6 +63,7 @@ bool LiveSession::open(std::unique_ptr<cam::ICameraBackend> backend, const cam::
     singleTrigger_ = false;
     timer_.start();
     emit stateChanged();
+    emit statsChanged();
     return true;
 }
 
@@ -64,10 +74,15 @@ void LiveSession::close() {
         backend_->close();
     }
     backend_.reset();
-    const bool wasRunning = running_;
+    const bool wasOpen = device_.backend.size() > 0;
     running_ = false;
     singleTrigger_ = false;
-    if (wasRunning) emit stateChanged();
+    device_ = {};
+    fps_ = 0.0;
+    if (wasOpen) {
+        emit stateChanged();
+        emit statsChanged();
+    }
 }
 
 void LiveSession::setRunning(bool run) {
@@ -110,7 +125,20 @@ void LiveSession::tick() {
         lostReported_ = true;
         emit cameraError(QStringLiteral("Connection To The Thermal Camera Was Lost!"));
     }
+    if (window_.elapsed() >= 500) {
+        fps_ = double(arrived - windowStart_) * 1000.0 / double(window_.restart());
+        windowStart_ = arrived;
+        emit statsChanged();
+    }
     if (processPendingFrame()) emit frameProcessed();
+}
+
+QString LiveSession::statusText() const {
+    if (!isOpen()) return QStringLiteral("NO CAMERA");
+    QString text = QString::fromStdString(device_.name);
+    if (!usbPort_.isEmpty()) text += QStringLiteral(" · ") + usbPort_;
+    text += QStringLiteral(" · %1 FPS · LOST %2").arg(fps_, 0, 'f', 1).arg(lostFrames());
+    return text;
 }
 
 bool LiveSession::processPendingFrame() {

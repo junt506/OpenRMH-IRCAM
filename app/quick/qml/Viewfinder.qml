@@ -7,6 +7,7 @@ import IrcamUi
 Item {
     id: viewfinder
     property LiveSession session
+    property StatusLog statusLog
     property alias image: image
 
     ThermalImageItem {
@@ -14,5 +15,23 @@ Item {
         objectName: "thermalImage"
         anchors.fill: parent
         session: viewfinder.session
+    }
+
+    Brackets { anchors.fill: parent }
+
+    StatusLine {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.leftMargin: 52
+        anchors.rightMargin: 52
+        anchors.topMargin: 20
+        elide: Text.ElideMiddle
+        session: viewfinder.session
+    }
+
+    Toasts {
+        anchors.fill: parent
+        statusLog: viewfinder.statusLog
     }
 }

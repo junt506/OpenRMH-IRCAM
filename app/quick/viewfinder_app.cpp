@@ -28,7 +28,12 @@ void ViewfinderApp::loadFonts() {
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/MartianMono.ttf"));
 }
 
-ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) { sources_.refresh(); }
+ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
+    sources_.refresh();
+    // "Connection To The Thermal Camera Was Lost!" as the legacy status box shows it (an error).
+    connect(&session_, &LiveSession::cameraError, this,
+            [this](const QString& message) { log_.writeLine(message.toStdString(), StatusType::Error); });
+}
 
 ViewfinderApp::~ViewfinderApp() {
     session_.close();

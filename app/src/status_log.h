@@ -28,6 +28,7 @@ public:
     int lineCount() const { return lines_; }  // RichTextBoxNumberOfLines
     const QList<Line>& lines() const { return content_; }
     static QColor colour(StatusType type);
+    Q_INVOKABLE QColor colourOf(int type) const { return colour(static_cast<StatusType>(type)); }
 
 signals:
     void lineWritten(const QString& text, int type);

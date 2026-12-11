@@ -25,6 +25,10 @@ namespace ircam::app {
 
 class LiveSession : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString statusText READ statusText NOTIFY statsChanged)
+    Q_PROPERTY(bool open READ isOpen NOTIFY stateChanged)
+    Q_PROPERTY(bool running READ running NOTIFY stateChanged)
+    Q_PROPERTY(QString unit READ unit NOTIFY stateChanged)
 public:
     explicit LiveSession(QObject* parent = nullptr);
     ~LiveSession() override;
@@ -69,6 +73,12 @@ public:
     LivePipeline* pipeline() { return pipeline_.get(); }
     std::uint64_t framesProcessed() const { return processed_; }
 
+    // The camera's delivery rate over the last half second, and the frames it reported lost since opening.
+    double fps() const { return fps_; }
+    std::uint64_t lostFrames() const { return lost_.load(std::memory_order_relaxed); }
+    // The viewfinder's status line: "<camera> · <USB port> · <fps> FPS · LOST <n>", or "NO CAMERA".
+    QString statusText() const;
+
     // No frame from the backend for this long while open counts as a lost camera.
     static constexpr int kLostAfterMs = 2000;
 
@@ -77,6 +87,7 @@ signals:
     void pipelineChanged(ircam::LivePipeline* pipeline);  // a camera was opened: the colour bar drives its model
     void cameraError(const QString& message);             // "Connection To The Thermal Camera Was Lost!"
     void stateChanged();                                  // running, single trigger or unit changed
+    void statsChanged();                                  // fps / lost updated (twice a second)
 
 private:
     void tick();
@@ -88,6 +99,11 @@ private:
     cam::TripleBuffer<cam::Frame> buffer_;
     std::atomic<std::uint64_t> arrived_{0};  // frames delivered by the backend (capture thread)
     std::uint64_t arrivedSeen_ = 0;
+    std::atomic<std::uint64_t> lost_{0};
+    double fps_ = 0.0;
+    std::uint64_t windowStart_ = 0;
+    QElapsedTimer window_;
+    QString usbPort_;
     QElapsedTimer sinceArrival_;
     bool lostReported_ = false;
     LiveViewSettings settings_;

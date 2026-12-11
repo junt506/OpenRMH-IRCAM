@@ -19,14 +19,19 @@ endif()
 ircam_set_warnings(ircam_quick)
 
 qt_policy(SET QTP0001 NEW)  # modules under :/qt/qml/, the engine's default import path
+qt_policy(SET QTP0004 NEW)  # a qmldir for the qml/ subdirectory too
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(ircam_quick
     URI IrcamUi
     VERSION 1.0
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/IrcamUi"
     QML_FILES
         qml/Main.qml
         qml/Viewfinder.qml
         qml/Theme.qml
+        qml/StatusLine.qml
+        qml/Brackets.qml
+        qml/Toasts.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

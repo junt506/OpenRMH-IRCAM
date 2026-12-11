@@ -248,6 +248,20 @@ private slots:
         QCOMPARE(tools.border(ircam::app::ToolController::MaxTrack), ircam::app::ToolController::kOn);
     }
 
+    void statusTextReportsRateAndLost() {
+        LiveSession s;
+        QCOMPARE(s.statusText(), QStringLiteral("NO CAMERA"));
+        QVERIFY(openSynthetic(s));
+        QTRY_VERIFY_WITH_TIMEOUT(s.fps() > 20.0, 3000);
+        QVERIFY(s.fps() < 30.0);
+        QCOMPARE(s.lostFrames(), std::uint64_t(0));
+        const QString text = s.statusText();
+        QVERIFY2(text.startsWith(QString::fromStdString(s.device().name)), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral(" FPS · LOST 0")), qPrintable(text));
+        s.close();
+        QCOMPARE(s.statusText(), QStringLiteral("NO CAMERA"));
+    }
+
     void trackingFlagsLiveInTheSession() {
         LiveSession s;
         QVERIFY(!s.tracking().maximum && !s.tracking().minimum && !s.tracking().centre);

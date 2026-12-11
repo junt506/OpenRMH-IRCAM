@@ -19,5 +19,6 @@ Window {
     Viewfinder {
         anchors.fill: parent
         session: root.session
+        statusLog: root.statusLog
     }
 }
