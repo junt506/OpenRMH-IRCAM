@@ -39,15 +39,26 @@ Item {
         session: viewfinder.session
     }
 
-    StatusLine {
-        anchors.left: parent.left
+    // Camera · port · rate · lost, top centre on its own dark pill (clear of the rail, the tape and the labels).
+    Rectangle {
+        id: statusPill
+        objectName: "statusPill"
+        anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.leftMargin: 52
-        anchors.rightMargin: 52
-        anchors.topMargin: 20
-        elide: Text.ElideMiddle
-        session: viewfinder.session
+        anchors.topMargin: 14
+        width: Math.min(statusLine.implicitWidth + 28, parent.width / 2 - 20)
+        height: statusLine.implicitHeight + 12
+        radius: height / 2
+        color: Qt.rgba(0.078, 0.082, 0.075, 0.82)
+        border.color: Theme.line
+        StatusLine {
+            id: statusLine
+            anchors.centerIn: parent
+            width: parent.width - 28
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideMiddle
+            session: viewfinder.session
+        }
     }
 
     Toasts {

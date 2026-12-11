@@ -34,6 +34,8 @@ class LiveSession : public QObject {
     Q_PROPERTY(int dualPalette READ dualPalette WRITE setDualPalette NOTIFY stateChanged)
     Q_PROPERTY(int backgroundPalette READ backgroundPalette WRITE setBackgroundPalette NOTIFY stateChanged)
     Q_PROPERTY(QStringList paletteNames READ paletteNames CONSTANT)
+    Q_PROPERTY(bool noiseReduction READ noiseReduction WRITE setNoiseReduction NOTIFY stateChanged)
+    Q_PROPERTY(int smoothUpscaleMode READ smoothUpscaleMode WRITE setSmoothUpscaleMode NOTIFY stateChanged)
 public:
     explicit LiveSession(QObject* parent = nullptr);
     ~LiveSession() override;
@@ -59,6 +61,14 @@ public:
     void setUpscale(render::Upscale upscale);
     bool fixedAspect() const { return fixedAspect_; }
     void setFixedAspect(bool fixed);
+    // The method enhanced resolution uses (bilinear, as the original's GL_LINEAR, unless chosen otherwise).
+    render::Upscale smoothUpscale() const { return smooth_; }
+    void setSmoothUpscale(render::Upscale upscale);
+    int smoothUpscaleMode() const { return static_cast<int>(smooth_); }
+    void setSmoothUpscaleMode(int mode) { setSmoothUpscale(static_cast<render::Upscale>(mode)); }
+    // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.
+    bool noiseReduction() const { return noiseReduction_; }
+    void setNoiseReduction(bool on);
 
     // The live, dual and colour-bar background palettes (the three LiveViewTools boxes), and the 52 names in order.
     int livePalette() const { return settings_.livePalette; }
@@ -86,6 +96,7 @@ public:
     const LiveFrame* lastFrame() const { return haveFrame_ ? &pipeline_->frame() : nullptr; }
     LivePipeline* pipeline() { return pipeline_.get(); }
     std::uint64_t framesProcessed() const { return processed_; }
+    std::uint64_t generation() const { return generation_; }  // counts open() calls: tells sessions apart
 
     // The camera's delivery rate over the last half second, and the frames it reported lost since opening.
     double fps() const { return fps_; }
@@ -126,9 +137,12 @@ private:
     bool running_ = false, haveFrame_ = false, lutPending_ = false, singleTrigger_ = false;
     Tracking tracking_;
     render::Upscale upscale_ = render::Upscale::Bilinear;
+    render::Upscale smooth_ = render::Upscale::Bilinear;
     bool fixedAspect_ = true;
+    bool noiseReduction_ = true;
     QString unit_ = QStringLiteral("°C");
     std::uint64_t processed_ = 0;
+    std::uint64_t generation_ = 0;
 };
 
 }  // namespace ircam::app

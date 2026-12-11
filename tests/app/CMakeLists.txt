@@ -33,3 +33,10 @@ if(TARGET ircam_quick)
     add_test(NAME app.viewfinder COMMAND ircam_viewfinder_tests)
     set_tests_properties(app.viewfinder PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
 endif()
+
+# Display-only temporal noise filter.
+add_executable(ircam_display_filter_tests test_display_filter.cpp)
+target_link_libraries(ircam_display_filter_tests PRIVATE ircam_app Qt6::Test)
+ircam_set_warnings(ircam_display_filter_tests)
+add_test(NAME app.display_filter COMMAND ircam_display_filter_tests)
+set_tests_properties(app.display_filter PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

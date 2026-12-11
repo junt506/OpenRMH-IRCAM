@@ -36,6 +36,7 @@ bool LiveSession::open(std::unique_ptr<cam::ICameraBackend> backend, const cam::
     backend_ = std::move(backend);
     device_ = device;
     lutPending_ = true;  // the legacy connect runs the calibrate sequence on the first frame
+    generation_++;
     haveFrame_ = false;
     processed_ = 0;
     arrived_ = 0;
@@ -134,6 +135,18 @@ QStringList LiveSession::paletteNames() {
 
 void LiveSession::setUpscale(render::Upscale upscale) {
     upscale_ = upscale;
+    emit stateChanged();
+}
+
+void LiveSession::setSmoothUpscale(render::Upscale upscale) {
+    if (upscale == render::Upscale::Nearest) return;  // "smooth" means one of the interpolating methods
+    smooth_ = upscale;
+    if (upscale_ != render::Upscale::Nearest) upscale_ = upscale;
+    emit stateChanged();
+}
+
+void LiveSession::setNoiseReduction(bool on) {
+    noiseReduction_ = on;
     emit stateChanged();
 }
 

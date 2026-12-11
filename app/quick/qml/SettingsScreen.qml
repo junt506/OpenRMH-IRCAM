@@ -29,16 +29,21 @@ Rectangle {
     }
 
     Flickable {
+        id: flick
         anchors.fill: parent
-        anchors.margins: 48
-        anchors.leftMargin: 64
+        anchors.topMargin: 56
+        anchors.bottomMargin: 32
+        contentWidth: width
         contentHeight: column.implicitHeight
         clip: true
 
+        // Centred in the space beside the docked rail, at a readable width.
         Column {
             id: column
-            width: Math.min(parent.width, 760)
-            spacing: 14
+            objectName: "settingsContent"
+            width: Math.min(flick.width - 96, 900)
+            x: (flick.width - width) / 2
+            spacing: 16
 
             Text {
                 text: "SETTINGS"
@@ -55,7 +60,7 @@ Rectangle {
                 ComboBox {
                     id: sourcesBox
                     objectName: "sources"
-                    width: 420
+                    width: column.width - 260
                     model: settings.sources ? settings.sources.names : []
                     font.family: Theme.numberFont
                     font.pixelSize: 12
@@ -76,7 +81,7 @@ Rectangle {
                 TextField {
                     id: rawPath
                     objectName: "rawPath"
-                    width: 420
+                    width: column.width - 130
                     placeholderText: "RAW snapshot or recording (SnapShotRAW_*.png, RAWRecording_*.avi)"
                     font.family: Theme.numberFont
                     font.pixelSize: 12
@@ -85,6 +90,36 @@ Rectangle {
                     objectName: "openRaw"
                     text: "OPEN RAW"
                     onClicked: rawPath.text.length > 0 ? settings.openFile(rawPath.text) : fileDialog.open()
+                }
+            }
+
+            Heading { text: "DISPLAY" }
+            Switch {
+                objectName: "noiseReduction"
+                text: "Noise reduction (display only: readings are never smoothed)"
+                checked: settings.session ? settings.session.noiseReduction : true
+                onToggled: settings.session.noiseReduction = checked
+                font.family: Theme.numberFont
+                font.pixelSize: 12
+            }
+            Row {
+                spacing: 10
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Smoothing when Enhanced Resolution (X) is on"
+                    color: Theme.text
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                ComboBox {
+                    objectName: "smoothing"
+                    width: 220
+                    // index + 1 = render::Upscale (Bilinear, Bicubic, Lanczos3)
+                    model: ["Bilinear (original)", "Bicubic", "Lanczos-3 (sharpest)"]
+                    currentIndex: settings.session ? settings.session.smoothUpscaleMode - 1 : 0
+                    onActivated: (index) => settings.session.smoothUpscaleMode = index + 1
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
                 }
             }
 
