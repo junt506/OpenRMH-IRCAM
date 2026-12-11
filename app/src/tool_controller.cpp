@@ -97,7 +97,7 @@ void ToolController::press(int tool) {
         case CentreTrack: s.tracking().centre = !s.tracking().centre; break;
         case Sharpen: s.settings().sharpening = !s.settings().sharpening; break;
         case EnhancedRes:  // RMH_OpenGL_EnableTextureLinearInterpolation
-            s.setUpscale(s.upscale() == render::Upscale::Nearest ? render::Upscale::Bilinear : render::Upscale::Nearest);
+            s.setUpscale(s.upscale() == render::Upscale::Nearest ? s.smoothUpscale() : render::Upscale::Nearest);
             break;
         case FixedAspect: s.setFixedAspect(!s.fixedAspect()); break;
         case UnitC: changeUnit(Unit::Celsius); break;

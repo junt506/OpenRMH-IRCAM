@@ -120,6 +120,7 @@ private slots:
         app.session().settings().sharpening = false;
         app.session().setUpscale(ircam::render::Upscale::Nearest);
         app.session().setFixedAspect(false);
+        app.session().setNoiseReduction(false);  // compare the drawn image with the CPU mapping of this very frame
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
         app.session().setRunning(false);
@@ -384,6 +385,7 @@ private slots:
     void railOpensOnTabAndHidesItself() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));  // the rail slides only there
         auto* rail = find<QQuickItem>(app, "rail");
         QVERIFY(rail);
         QVERIFY(!rail->property("open").toBool());
@@ -397,6 +399,7 @@ private slots:
     void railHotZoneOpensIt() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));  // the rail slides only there
         auto* rail = find<QQuickItem>(app, "rail");
         QVERIFY(rail);
         QTest::mouseMove(app.window(), QPoint(300, 240));
@@ -408,6 +411,7 @@ private slots:
         // The pointer touches the left edge and leaves to the right before the panel has slid under it.
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));  // the rail slides only there
         auto* rail = find<QQuickItem>(app, "rail");
         QVERIFY(rail);
         rail->setProperty("autoHideMs", 100);
@@ -416,6 +420,68 @@ private slots:
         QTRY_VERIFY(rail->property("open").toBool());
         QTest::mouseMove(app.window(), QPoint(600, 240));
         QTRY_VERIFY_WITH_TIMEOUT(!rail->property("open").toBool(), 1500);
+    }
+
+    void railDocksOffTheLiveScreen() {
+        // Off the live screen the rail stays docked and the page sits beside it, so it never covers the page.
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1400, 800);
+        auto* rail = find<QQuickItem>(app, "rail");
+        rail->setProperty("autoHideMs", 100);
+        QCOMPARE(app.window()->property("currentScreen").toString(), QStringLiteral("settings"));
+        QTRY_VERIFY(rail->property("open").toBool());
+        QTest::mouseMove(app.window(), QPoint(900, 400));
+        QTest::qWait(600);
+        QVERIFY(rail->property("open").toBool());  // docked: no auto-hide
+        auto* content = find<QQuickItem>(app, "settingsContent");
+        QVERIFY(content);
+        const QRectF r = content->mapRectToScene(QRectF(0, 0, content->width(), content->height()));
+        QVERIFY2(r.left() >= rail->width(), qPrintable(QString::number(r.left())));
+        // Centred in the space beside the rail.
+        const double middle = (rail->width() + app.window()->width()) / 2.0;
+        QVERIFY2(std::abs(r.center().x() - middle) <= 2.0, qPrintable(QStringLiteral("%1 vs %2").arg(r.center().x()).arg(middle)));
+        // On the live screen it slides away again.
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        QTRY_VERIFY_WITH_TIMEOUT(!rail->property("open").toBool(), 1500);
+    }
+
+    void statusLineSitsTopCentre() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        auto* line = find<QQuickItem>(app, "statusLine");
+        QVERIFY(line);
+        QTRY_VERIFY(line->isVisible());
+        // A compact pill around the text, centred: not a full-width line starting under the rail.
+        auto* pill = find<QQuickItem>(app, "statusPill");
+        QVERIFY(pill);
+        QVERIFY2(pill->width() < app.window()->width() / 2.0, qPrintable(QString::number(pill->width())));
+        const QRectF r = pill->mapRectToScene(QRectF(0, 0, pill->width(), pill->height()));
+        QVERIFY2(std::abs(r.center().x() - app.window()->width() / 2.0) <= 2.0, qPrintable(QString::number(r.center().x())));
+    }
+
+    void crosshairsHaveAnOutline() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* cross = find<QQuickItem>(app, "tracker.maximum");
+        QVERIFY(cross);
+        QVERIFY(cross->width() >= 36);
+        QVERIFY(findItem(cross, QStringLiteral("crosshairOutline")));
+    }
+
+    void settingsDisplayOptions() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* noise = find<QQuickItem>(app, "noiseReduction");
+        auto* smoothing = find<QQuickItem>(app, "smoothing");
+        QVERIFY(noise && smoothing);
+        QVERIFY(noise->property("checked").toBool());
+        click(app, noise);
+        QTRY_VERIFY(!app.session().noiseReduction());
+        QVERIFY(QMetaObject::invokeMethod(smoothing, "activated", Q_ARG(int, 2)));  // Lanczos-3
+        QCOMPARE(app.session().smoothUpscale(), ircam::render::Upscale::Lanczos3);
+        QCOMPARE(smoothing->property("currentIndex").toInt(), 2);
     }
 
     void toolGridHasEveryTool() {
@@ -488,7 +554,7 @@ private slots:
         QTest::keyClick(app.window(), Qt::Key_C);
         QTest::keyClick(app.window(), Qt::Key_Tab);
         QTest::keyClick(app.window(), Qt::Key_F);
-        QVERIFY(!rail->property("open").toBool());
+        QVERIFY(rail->property("open").toBool());  // docked on Settings, and Tab did not toggle it
         QCOMPARE(int(app.tools().unit()), int(ircam::app::ToolController::Unit::Celsius));
         QVERIFY(field->property("text").toString().startsWith(QStringLiteral("c")));
     }
@@ -515,6 +581,7 @@ private slots:
     void viewfinderToolButtonsToggleTheirFeatures() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));  // the rail slides only there
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 1, 5000);
         auto* rail = find<QQuickItem>(app, "rail");
@@ -567,6 +634,7 @@ private slots:
     void railScreensSwitch() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));  // the rail slides only there
         auto* rail = find<QQuickItem>(app, "rail");
         rail->setProperty("autoHideMs", 60000);
         QMetaObject::invokeMethod(rail, "toggle");

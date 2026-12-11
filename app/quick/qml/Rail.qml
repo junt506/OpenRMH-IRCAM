@@ -9,13 +9,17 @@ Item {
     id: rail
     objectName: "rail"
     property bool open: false
+    // Docked (every screen but Live): always shown, beside the page rather than over it.
+    property bool docked: false
+    // Back on the live screen it slides away at once, unless the pointer is on it.
+    onDockedChanged: { hide.stop(); open = docked || panelHover.hovered; if (open && !docked) hide.restart(); }
     property int autoHideMs: 3000
     property string currentScreen: "live"
     property ToolController tools
     property LiveSession session
     signal screenChosen(string name)
 
-    function toggle() { open = !open; if (open) hide.restart(); }
+    function toggle() { if (docked) return; open = !open; if (open) hide.restart(); }
 
     width: 250
 
@@ -32,7 +36,7 @@ Item {
     Timer {
         id: hide
         interval: rail.autoHideMs
-        onTriggered: if (!panelHover.hovered) rail.open = false
+        onTriggered: if (!panelHover.hovered && !rail.docked) rail.open = false
     }
 
     Rectangle {
@@ -46,7 +50,7 @@ Item {
 
         HoverHandler {
             id: panelHover
-            onHoveredChanged: hovered ? hide.stop() : hide.restart()
+            onHoveredChanged: hovered || rail.docked ? hide.stop() : hide.restart()
         }
 
         Column {

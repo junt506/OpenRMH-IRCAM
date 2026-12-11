@@ -39,6 +39,7 @@ Window {
 
     SettingsScreen {
         anchors.fill: parent
+        anchors.leftMargin: rail.docked ? rail.width : 0
         visible: root.currentScreen === "settings"
         session: root.session
         statusLog: root.statusLog
@@ -48,12 +49,15 @@ Window {
 
     PendingScreen {
         anchors.fill: parent
+        anchors.leftMargin: rail.docked ? rail.width : 0
         visible: root.currentScreen !== "live" && root.currentScreen !== "settings"
         name: root.currentScreen === "3d" ? "3D Surface" : root.currentScreen
     }
 
     Rail {
+        id: rail
         height: parent.height
+        docked: root.currentScreen !== "live"
         currentScreen: root.currentScreen
         tools: root.tools
         session: root.session

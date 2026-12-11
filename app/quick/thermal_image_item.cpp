@@ -12,6 +12,7 @@
 
 #include "ircam/live_pipeline.h"
 #include "ircam/render/thermal_renderer.h"
+#include "display_filter.h"
 #include "live_session.h"
 #include "live_view.h"
 
@@ -43,9 +44,16 @@ public:
             have_ = false;
             return;
         }
-        if (s->framesProcessed() != seen_ || !have_) {
+        if (s->framesProcessed() != seen_ || s->generation() != generation_ || !have_) {
+            if (s->generation() != generation_) denoise_.reset();  // a new source: start the average over
             seen_ = s->framesProcessed();
-            agc_ = f->agc;
+            generation_ = s->generation();
+            if (s->noiseReduction()) {
+                agc_ = denoise_.apply(f->agc, f->width, f->height);  // display only: the frame itself is untouched
+            } else {
+                agc_ = f->agc;
+                denoise_.reset();
+            }
             width_ = f->width;
             height_ = f->height;
             invert_ = f->invertLive;
@@ -87,7 +95,8 @@ private:
     render::ThermalRenderer renderer_;
     bool initialised_ = false, have_ = false, uploadPending_ = false, invert_ = false, fixed_ = true;
     render::Upscale upscale_ = render::Upscale::Bilinear;
-    std::uint64_t seen_ = ~std::uint64_t(0);
+    std::uint64_t seen_ = ~std::uint64_t(0), generation_ = ~std::uint64_t(0);
+    TemporalDenoise denoise_;
     std::vector<std::uint16_t> agc_;
     std::uint32_t width_ = 0, height_ = 0;
     std::unique_ptr<PaletteTable> live_, dual_;

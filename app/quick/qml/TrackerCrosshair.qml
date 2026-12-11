@@ -11,31 +11,50 @@ Item {
     required property ThermalImageItem image
     property bool labelBackground: true   // EnableLabelBackgroundFlag
 
-    width: 30
-    height: 30
+    width: 40
+    height: 40
     visible: tracker.visible
     // The pixel centre of the (sub-pixel) position, on the image.
     readonly property point at: { image.imageRect; return image.imageToItem(tracker.position.x + 0.5, tracker.position.y + 0.5); }
     x: at.x - width / 2
     y: at.y - height / 2
 
+    // A dark outline under the ring and the cross keeps them readable on any palette.
+    Item {
+        id: outline
+        objectName: "crosshairOutline"
+        anchors.fill: parent
+        Rectangle {
+            anchors.centerIn: parent
+            width: ring.width + 3
+            height: width
+            radius: width / 2
+            color: "transparent"
+            border.width: 5
+            border.color: Qt.rgba(0, 0, 0, 0.65)
+            scale: ring.scale
+        }
+        Rectangle { anchors.centerIn: parent; width: 6; height: 20; radius: 1; color: Qt.rgba(0, 0, 0, 0.65) }
+        Rectangle { anchors.centerIn: parent; width: 20; height: 6; radius: 1; color: Qt.rgba(0, 0, 0, 0.65) }
+    }
     Rectangle {
+        id: ring
         anchors.centerIn: parent
-        width: 22
-        height: 22
+        width: 28
+        height: 28
         radius: width / 2
         color: "transparent"
-        border.width: 1.5
+        border.width: 2.5
         border.color: cross.tracker.colour
         SequentialAnimation on scale {
             loops: Animation.Infinite
             running: cross.visible
-            NumberAnimation { from: 1.0; to: 1.15; duration: 1100; easing.type: Easing.InOutSine }
-            NumberAnimation { from: 1.15; to: 1.0; duration: 1100; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 1.0; to: 1.12; duration: 1100; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 1.12; to: 1.0; duration: 1100; easing.type: Easing.InOutSine }
         }
     }
-    Rectangle { anchors.centerIn: parent; width: 2; height: 12; color: cross.tracker.colour }
-    Rectangle { anchors.centerIn: parent; width: 12; height: 2; color: cross.tracker.colour }
+    Rectangle { anchors.centerIn: parent; width: 3; height: 18; color: cross.tracker.colour }
+    Rectangle { anchors.centerIn: parent; width: 18; height: 3; color: cross.tracker.colour }
 
     Rectangle {
         id: label

@@ -391,6 +391,25 @@ private slots:
         s.close();
     }
 
+    void noiseReductionAndSmoothingChoice() {
+        LiveSession s;
+        ircam::app::StatusLog log;
+        ircam::app::ToolController tools(&s, &log);
+        QVERIFY(s.noiseReduction());  // a new display-only feature, on by default
+        QCOMPARE(s.smoothUpscale(), ircam::render::Upscale::Bilinear);  // EnhancedResEnableFlag's GL_LINEAR
+        QCOMPARE(s.upscale(), ircam::render::Upscale::Bilinear);
+        s.setSmoothUpscale(ircam::render::Upscale::Lanczos3);
+        QCOMPARE(s.upscale(), ircam::render::Upscale::Lanczos3);  // enhanced resolution on: the chosen method
+        tools.press(ircam::app::ToolController::EnhancedRes);
+        QCOMPARE(s.upscale(), ircam::render::Upscale::Nearest);
+        s.setSmoothUpscale(ircam::render::Upscale::Bicubic);
+        QCOMPARE(s.upscale(), ircam::render::Upscale::Nearest);  // still off until X
+        tools.press(ircam::app::ToolController::EnhancedRes);
+        QCOMPARE(s.upscale(), ircam::render::Upscale::Bicubic);
+        s.setNoiseReduction(false);
+        QVERIFY(!s.noiseReduction());
+    }
+
     void trackingFlagsLiveInTheSession() {
         LiveSession s;
         QVERIFY(!s.tracking().maximum && !s.tracking().minimum && !s.tracking().centre);
