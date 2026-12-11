@@ -8,6 +8,7 @@
 
 #include <QQuickFramebufferObject>
 #include <QRectF>
+#include <QSize>
 #include <QtQml/qqmlregistration.h>
 
 namespace ircam::app {
@@ -19,6 +20,7 @@ class ThermalImageItem : public QQuickFramebufferObject {
     QML_ELEMENT
     Q_PROPERTY(ircam::app::LiveSession* session READ session WRITE setSession NOTIFY sessionChanged)
     Q_PROPERTY(QRectF imageRect READ imageRect NOTIFY imageRectChanged)
+    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY imageRectChanged)  // the image in pixels (0 x 0 without a frame)
 public:
     explicit ThermalImageItem(QQuickItem* parent = nullptr);
     Renderer* createRenderer() const override;
@@ -26,7 +28,9 @@ public:
     LiveSession* session() const { return session_; }
     void setSession(LiveSession* session);
     QRectF imageRect() const;                                      // where the image sits in the item
+    QSize frameSize() const;
     Q_INVOKABLE QPointF imageToItem(double x, double y) const;   // image pixels -> item coordinates
+    Q_INVOKABLE QPointF itemToImage(double x, double y) const;   // item coordinates -> image pixels (the inverse)
 
 signals:
     void sessionChanged();

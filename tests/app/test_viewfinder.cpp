@@ -27,6 +27,8 @@
 #include "thermal_image_item.h"
 #include "tracker_model.h"
 #include "status_log.h"
+#include "ircam/measurements.h"
+#include "measurement_model.h"
 #include "tool_controller.h"
 #include "viewfinder_app.h"
 
@@ -78,6 +80,23 @@ int countItems(QQuickItem* root, const QString& prefix) {
     int n = root->objectName().startsWith(prefix) ? 1 : 0;
     for (QQuickItem* child : root->childItems()) n += countItems(child, prefix);
     return n;
+}
+
+// Presses the item's centre, moves by `by` scene pixels in steps and releases.
+void drag(ViewfinderApp& app, QQuickItem* item, QPointF by) {
+    const QPoint from = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+    QTest::mousePress(app.window(), Qt::LeftButton, {}, from);
+    for (int i = 1; i <= 8; ++i) QTest::mouseMove(app.window(), from + (by * i / 8).toPoint());
+    QTest::mouseRelease(app.window(), Qt::LeftButton, {}, from + by.toPoint());
+}
+
+// Shows the viewfinder with a stopped synthetic frame, so readings hold still.
+bool showStoppedFrame(ViewfinderApp& app) {
+    if (!show(app) || !openSynthetic(app)) return false;
+    if (!QTest::qWaitFor([&] { return app.session().framesProcessed() >= 3; }, 5000)) return false;
+    app.session().setRunning(false);
+    QTest::qWait(100);
+    return true;
 }
 
 void click(ViewfinderApp& app, QQuickItem* item) {
@@ -696,6 +715,182 @@ private slots:
                      qPrintable(QStringLiteral("(%1,%2) %3,%4,%5 vs %6,%7,%8").arg(x).arg(y).arg(got.red()).arg(got.green()).arg(got.blue())
                                     .arg(to8(rgb[i])).arg(to8(rgb[i + 1])).arg(to8(rgb[i + 2]))));
         }
+        app.session().close();
+    }
+
+    void itemToImageInvertsImageToItem() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        for (QSize size : {QSize(640, 480), QSize(900, 480)}) {
+            for (bool fixed : {true, false}) {
+                app.session().setFixedAspect(fixed);
+                app.window()->resize(size);
+                QTRY_COMPARE(image->size().toSize(), size);
+                for (QPointF p : {QPointF(0, 0), QPointF(100.5, 37.25), QPointF(256, 192)}) {
+                    const QPointF i = image->imageToItem(p.x(), p.y());
+                    const QPointF back = image->itemToImage(i.x(), i.y());
+                    QVERIFY2(std::abs(back.x() - p.x()) < 1e-6 && std::abs(back.y() - p.y()) < 1e-6,
+                             qPrintable(QStringLiteral("%1,%2 -> %3,%4").arg(p.x()).arg(p.y()).arg(back.x()).arg(back.y())));
+                }
+            }
+        }
+        app.session().close();
+    }
+
+    void dragASpotMovesItsReading() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QCOMPARE(m.add(0), 0);
+        QQuickItem* spot = nullptr;
+        QTRY_VERIFY((spot = find<QQuickItem>(app, "spot.1")) && spot->isVisible());
+        const QPointF before = m.spot(0).value(QStringLiteral("pos")).toPointF();
+        drag(app, spot, QPointF(40, 0));
+        const QPointF after = m.spot(0).value(QStringLiteral("pos")).toPointF();
+        const double expected = before.x() + 40.0 * 256 / image->imageRect().width();
+        QVERIFY2(std::abs(after.x() - expected) <= 1.0, qPrintable(QStringLiteral("%1 vs %2").arg(after.x()).arg(expected)));
+        QCOMPARE(after.y(), before.y());
+        // The label reads the new pixel.
+        const ircam::LiveFrame* f = app.session().lastFrame();
+        const double t = ircam::spotTemperature(app.session().pipeline()->camera(), f->thermal.data(), f->width, f->height,
+                                                after.x(), after.y(), app.session().settings().unitScale,
+                                                app.session().settings().unitOffset);
+        QCOMPARE(m.spot(0).value(QStringLiteral("value")).toDouble(), t);
+        QVERIFY(m.spot(0).value(QStringLiteral("label")).toString().startsWith(QStringLiteral("TM1: ")));
+        // The crosshair follows.
+        const QPointF want = image->imageToItem(after.x() + 0.5, after.y() + 0.5);
+        QTRY_VERIFY(QLineF(spot->mapToItem(image, QPointF(spot->width() / 2, spot->height() / 2)), want).length() < 1.0);
+        app.session().close();
+    }
+
+    void dragALineEndAndBody() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.window()->resize(1000, 480);  // the right end clear of the temperature tape
+        QTRY_COMPARE(image->imageRect(), QRectF(180, 0, 640, 480));
+        QCOMPARE(m.add(1), 0);
+        QQuickItem* end = nullptr;
+        QTRY_VERIFY((end = find<QQuickItem>(app, "line.1.handle.1")) && end->isVisible());
+        const QPointF p0 = m.line(0).value(QStringLiteral("p0")).toPointF();
+        const QPointF p1 = m.line(0).value(QStringLiteral("p1")).toPointF();
+        const double sy = 192.0 / image->imageRect().height(), sx = 256.0 / image->imageRect().width();
+        drag(app, end, QPointF(0, 30));
+        QCOMPARE(m.line(0).value(QStringLiteral("p0")).toPointF(), p0);
+        QPointF q1 = m.line(0).value(QStringLiteral("p1")).toPointF();
+        QVERIFY2(std::abs(q1.y() - (p1.y() + 30 * sy)) <= 1.0, qPrintable(QString::number(q1.y())));
+        QCOMPARE(q1.x(), p1.x());
+        // The body moves both ends by the same amount.
+        auto* body = find<QQuickItem>(app, "line.1");
+        QVERIFY(body);
+        QTest::qWait(50);
+        drag(app, body, QPointF(-20, -16));
+        const QPointF r0 = m.line(0).value(QStringLiteral("p0")).toPointF();
+        const QPointF r1 = m.line(0).value(QStringLiteral("p1")).toPointF();
+        QCOMPARE(r1 - r0, q1 - p0);
+        QVERIFY2(std::abs(r0.x() - (p0.x() - 20 * sx)) <= 1.0, qPrintable(QString::number(r0.x())));
+        QVERIFY2(std::abs(r0.y() - (p0.y() - 16 * sy)) <= 1.0, qPrintable(QString::number(r0.y())));
+        // Its extremes are marked.
+        QVERIFY(find<QQuickItem>(app, "line.1.max"));
+        QVERIFY(find<QQuickItem>(app, "line.1.min"));
+        app.session().close();
+    }
+
+    void resizeAnRoiFromTheCorner() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QCOMPARE(m.add(2), 0);
+        QQuickItem* corner = nullptr;
+        QTRY_VERIFY((corner = find<QQuickItem>(app, "roi.1.corner.br")) && corner->isVisible());
+        const QRectF r = m.roi(0).value(QStringLiteral("rect")).toRectF();
+        const double sx = 256.0 / image->imageRect().width(), sy = 192.0 / image->imageRect().height();
+        drag(app, corner, QPointF(60, 30));
+        QRectF g = m.roi(0).value(QStringLiteral("rect")).toRectF();
+        QCOMPARE(g.topLeft(), r.topLeft());
+        QVERIFY2(std::abs(g.width() - (r.width() + 60 * sx)) <= 1.0, qPrintable(QString::number(g.width())));
+        QVERIFY2(std::abs(g.height() - (r.height() + 30 * sy)) <= 1.0, qPrintable(QString::number(g.height())));
+        // Past the opposite corner the minimum size holds (20 x w/384 by 20 x h/288), anchored at the top left.
+        QTest::qWait(50);
+        drag(app, find<QQuickItem>(app, "roi.1.corner.br"), QPointF(-400, -300));
+        g = m.roi(0).value(QStringLiteral("rect")).toRectF();
+        QCOMPARE(g.topLeft(), r.topLeft());
+        QVERIFY2(std::abs(g.width() - 20.0 * 256 / 384) < 1e-6, qPrintable(QString::number(g.width())));
+        QVERIFY2(std::abs(g.height() - 20.0 * 192 / 288) < 1e-6, qPrintable(QString::number(g.height())));
+        // The top-left corner keeps the bottom right where it is.
+        QTest::qWait(50);
+        drag(app, find<QQuickItem>(app, "roi.1.corner.tl"), QPointF(-200, -200));
+        const QRectF t = m.roi(0).value(QStringLiteral("rect")).toRectF();
+        QCOMPARE(t.topLeft(), QPointF(0, 0));
+        QVERIFY(std::abs(t.right() - g.right()) < 1e-6 && std::abs(t.bottom() - g.bottom()) < 1e-6);
+        QVERIFY(find<QQuickItem>(app, "roi.1.max"));
+        app.session().close();
+    }
+
+    void dualBoxDragsAndResizes() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* box = find<QQuickItem>(app, "dualBox");
+        QVERIFY(box);
+        QVERIFY(!box->isVisible());
+        app.tools().press(ircam::app::ToolController::DualPalette);
+        QTRY_VERIFY(box->isVisible());
+        const QRectF r = app.session().dualBox();
+        drag(app, find<QQuickItem>(app, "dualBox.corner.br"), QPointF(80, 60));
+        const QRectF g = app.session().dualBox();
+        QCOMPARE(g.topLeft(), r.topLeft());
+        QVERIFY(g.width() > r.width() + 10 && g.height() > r.height() + 10);
+        QTest::qWait(50);
+        drag(app, box, QPointF(40, 40));
+        QVERIFY(app.session().dualBox().x() > g.x() + 5);
+        QCOMPARE(app.session().dualBox().size(), g.size());
+        app.session().close();
+    }
+
+    void grabbingAnElementBringsItToFront() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        QCOMPARE(m.add(0), 0);
+        QCOMPARE(m.add(0), 1);
+        m.moveSpot(1, QPointF(60, 60));
+        QQuickItem *s1 = nullptr, *s2 = nullptr;
+        QTRY_VERIFY((s1 = find<QQuickItem>(app, "spot.1")) && (s2 = find<QQuickItem>(app, "spot.2")) && s1->isVisible());
+        m.bringToFront(0, 1);
+        QTRY_VERIFY(s2->z() > s1->z());
+        click(app, s1);
+        QCOMPARE(m.order(0).last().toInt(), 0);
+        QTRY_VERIFY(s1->z() > s2->z());
+        QCOMPARE(m.spot(0).value(QStringLiteral("colour")).value<QColor>(), m.property("spotSelected").value<QColor>());
+        QCOMPARE(m.spot(1).value(QStringLiteral("colour")).value<QColor>(), m.property("spotPassive").value<QColor>());
+        QCOMPARE(s1->property("colour").value<QColor>(), m.property("spotSelected").value<QColor>());
+        app.session().close();
+    }
+
+    void cursorLabelFollowsThePointer() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        auto* label = find<QQuickItem>(app, "cursorLabel");
+        QVERIFY(label);
+        QVERIFY(!label->isVisible());
+        app.tools().press(ircam::app::ToolController::CursorTrack);
+        QVERIFY(m.cursorEnabled());
+        const QPoint a = image->mapToScene(image->imageToItem(100, 80)).toPoint();
+        QTest::mouseMove(app.window(), a);
+        QTRY_VERIFY(label->isVisible());
+        QTRY_VERIFY(m.cursorLabel().startsWith(QStringLiteral("Temp: ")));
+        QVERIFY(std::abs(m.cursorPos().x() - 100) <= 1 && std::abs(m.cursorPos().y() - 80) <= 1);
+        const double x0 = label->x();
+        QTest::mouseMove(app.window(), a + QPoint(60, 20));
+        QTRY_VERIFY(label->x() > x0 + 40);
+        app.tools().press(ircam::app::ToolController::CursorTrack);
+        QTRY_VERIFY(!label->isVisible());
         app.session().close();
     }
 

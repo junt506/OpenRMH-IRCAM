@@ -154,6 +154,18 @@ QPointF ThermalImageItem::imageToItem(double x, double y) const {
     return {r.x() + x * r.width() / f->width, r.y() + y * r.height() / f->height};
 }
 
+QPointF ThermalImageItem::itemToImage(double x, double y) const {
+    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
+    const QRectF r = imageRect();
+    if (!f || f->width == 0 || f->height == 0 || r.width() <= 0 || r.height() <= 0) return {x, y};
+    return {(x - r.x()) * f->width / r.width(), (y - r.y()) * f->height / r.height()};
+}
+
+QSize ThermalImageItem::frameSize() const {
+    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
+    return f ? QSize(int(f->width), int(f->height)) : QSize();
+}
+
 void ThermalImageItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickFramebufferObject::geometryChange(newGeometry, oldGeometry);
     emit imageRectChanged();

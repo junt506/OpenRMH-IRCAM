@@ -43,10 +43,15 @@ QPointF MeasurementModel::clampPoint(QPointF p) const {
     return {std::clamp(p.x(), 0.0, double(s.width() - 1)), std::clamp(p.y(), 0.0, double(s.height() - 1))};
 }
 
-QRectF MeasurementModel::clampRect(QRectF r) const {
+QSizeF MeasurementModel::minimumRoiSize() const {
     // MinimumRectWidth = 20 x w/384, MinimumRectHeight = 20 x h/288 (RefFrameWidth/HeightToCurrentRatio).
     const QSize s = frameSize();
-    const double minW = 20.0 * s.width() / 384.0, minH = 20.0 * s.height() / 288.0;
+    return {20.0 * s.width() / 384.0, 20.0 * s.height() / 288.0};
+}
+
+QRectF MeasurementModel::clampRect(QRectF r) const {
+    const QSize s = frameSize();
+    const double minW = minimumRoiSize().width(), minH = minimumRoiSize().height();
     const double w = std::clamp(r.width(), minW, double(s.width())), h = std::clamp(r.height(), minH, double(s.height()));
     return {std::clamp(r.x(), 0.0, s.width() - w), std::clamp(r.y(), 0.0, s.height() - h), w, h};
 }

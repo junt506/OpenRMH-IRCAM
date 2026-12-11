@@ -9,6 +9,7 @@ Item {
     property LiveSession session
     property StatusLog statusLog
     property TrackerModel trackers
+    property MeasurementModel measurements
     property alias image: image
 
     ThermalImageItem {
@@ -26,6 +27,46 @@ Item {
     TrackerCrosshair { objectName: "tracker.maximum"; tracker: viewfinder.trackers.maximum; image: image }
     TrackerCrosshair { objectName: "tracker.minimum"; tracker: viewfinder.trackers.minimum; image: image }
     TrackerCrosshair { objectName: "tracker.centre"; tracker: viewfinder.trackers.centre; image: image }
+
+    // The measurement elements, in front of the trackers: the dual box, ROIs, lines, spots, then the cursor reading.
+    // Each kind keeps the original's order (the last grabbed on top) through z.
+    Item {
+        id: elements
+        anchors.fill: image
+        visible: viewfinder.measurements !== null
+
+        // The cursor tool reads the pixel under the pointer; it passes every click through.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.NoButton
+            hoverEnabled: viewfinder.measurements !== null && viewfinder.measurements.cursorEnabled
+            onPositionChanged: (mouse) => viewfinder.measurements.setCursor(image.itemToImage(mouse.x, mouse.y))
+            onExited: viewfinder.measurements.clearCursor()
+        }
+        DualBoxItem { image: viewfinder.image; session: viewfinder.session; measurements: viewfinder.measurements }
+        Item {
+            anchors.fill: parent
+            Repeater {
+                model: 10   // MeasurementModel::kMaxRois
+                RoiItem { anchors.fill: parent; measurements: viewfinder.measurements; image: viewfinder.image }
+            }
+        }
+        Item {
+            anchors.fill: parent
+            Repeater {
+                model: 5    // kMaxLines
+                LineItem { anchors.fill: parent; measurements: viewfinder.measurements; image: viewfinder.image }
+            }
+        }
+        Item {
+            anchors.fill: parent
+            Repeater {
+                model: 10   // kMaxSpots
+                SpotItem { measurements: viewfinder.measurements; image: viewfinder.image }
+            }
+        }
+        CursorLabel { measurements: viewfinder.measurements; image: viewfinder.image }
+    }
 
     Brackets { anchors.fill: parent }
 

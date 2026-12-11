@@ -36,6 +36,7 @@ Window {
         session: root.session
         statusLog: root.statusLog
         trackers: root.trackers
+        measurements: root.measurements
     }
 
     SettingsScreen {

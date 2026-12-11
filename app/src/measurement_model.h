@@ -16,6 +16,7 @@
 #include <QPointF>
 #include <QRectF>
 #include <QSize>
+#include <QSizeF>
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
@@ -62,6 +63,7 @@ public:
     // QML read access: spot {active, pos, value, label, colour}; line {active, p0, p1, max, min, average, maxPos,
     // minPos, maxLabel, minLabel, colour}; roi {active, rect, title, max, min, average, maxPos, minPos, maxLabel,
     // minLabel, colour}.
+    Q_INVOKABLE QSizeF minimumRoiSize() const;  // MinimumRectWidth/Height for the current frame
     Q_INVOKABLE QVariantMap spot(int index) const;
     Q_INVOKABLE QVariantMap line(int index) const;
     Q_INVOKABLE QVariantMap roi(int index) const;
