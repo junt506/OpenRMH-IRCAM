@@ -309,6 +309,28 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   its VAO, program and textures bound. It now leaves the context as it found it (tested), and the live view wraps its
   GL calls in QPainter native painting.
 
+### Viewfinder plan 1: the shell (2026-12-10, branch `port/viewfinder-shell`)
+Design approved by the owner: `docs/superpowers/specs/2026-12-10-viewfinder-ui-design.md`. Plan:
+`docs/superpowers/plans/2026-12-10-viewfinder-shell.md`. Decision: ADR-016.
+- `ircam-viewfinder` (Qt Quick on OpenGL):
+  - the live image full-screen, drawn pixel-exact by `ThermalRenderer` in an FBO, fitted as FixedLiveViewAspectRatio;
+  - lime corner brackets and a status line (camera, USB port, rolling fps, lost frames);
+  - the temperature tape: the colour bar on `ColorBarModel`, with draggable tags and the wheel;
+  - smooth sticky Max/Min/Center crosshairs (sub-pixel, spring, 0.1 °C stickiness, "exact tracking (original)");
+  - springy toasts for status messages;
+  - the slide-out rail (left edge or Tab, auto-hide 3 s) with the six screens and all 25 tools (drawn icons, legacy
+    tooltips, dimmed until ported) and the palette boxes;
+  - the Settings screen (connect, refresh, open RAW, status history, tracking option);
+  - hotkeys as MainGUI_KeyPress.
+- Shared UI-neutral C++ that the Widgets app now uses too: `LiveSession` (with a lost-camera watchdog and the legacy
+  "Connection To The Thermal Camera Was Lost!"), `StatusLog`, `SourceCatalog`, `ToolController`.
+  `LivePipeline::temperatureAt` and `ircam::subPixelExtreme` are in the core.
+- Fixed on the way: opening a RAW file failed in the Widgets app (a replayed file names no camera; the P2 entry is
+  used until plan 3 reads it from the file).
+- Parity map: `app/parity-map.json` covers all 370 legacy handler wirings, 16 ported, checked in CI.
+- Fonts bundled (OFL): Big Shoulders Display, Martian Mono. Next: plan 2 (spots, lines, ROIs, cursor, dual box, zoom,
+  rotation).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

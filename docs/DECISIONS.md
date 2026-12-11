@@ -171,3 +171,18 @@ while the stream, 3D surface or plots form is open, so typing "f" in any box als
 them to the focused widget when it is a line edit, spin box or editable text box. Hotkeys of features not ported yet are
 consumed, so they never reach another widget either.
 **Consequences.** No behaviour change except that typing works; reversible in `MainWindow::eventFilter`.
+
+## ADR-016 — Main UI in Qt Quick on the OpenGL backend (2026-12-10)
+
+**Context.** Handover §3 chose Qt Widgets for a 1:1 replacement of WinForms. After seeing the Widgets port, the owner
+asked for a smooth, animated, non-generic interface while keeping every original feature. Their approved design is
+`docs/superpowers/specs/2026-12-10-viewfinder-ui-design.md`.
+**Decision.** The main interface is a Qt Quick app, `ircam-viewfinder`, running on Qt's OpenGL backend
+(`QQuickWindow::setGraphicsApi(OpenGL)`), so the bit-exact `ThermalRenderer` draws the image unchanged through a
+`QQuickFramebufferObject`. UI logic lives in UI-neutral C++ (`LiveSession`, `ToolController`, `StatusLog`,
+`SourceCatalog`, `TrackerModel`) that the Widgets app shares and its tests guard; QML is presentation. Parity is
+enforced by `app/parity-map.json` (`tools/port/parity_map.py --check`, in CI). This supersedes §3's Widgets choice for
+the main UI.
+**Consequences.** The Widgets `ircam-viewer` stays buildable and tested until the parity map is fully ported, then
+retires in the Phase 10 clean-up. Qt Quick (`qt6-qtdeclarative-devel`) joins the build dependencies (already on the
+owner's machine); Windows CI installs Qt to compile both apps. No port to Qt's RHI.
