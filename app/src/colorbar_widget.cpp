@@ -71,14 +71,18 @@ QPointF ColorBarWidget::mouseToTexture(QPointF p) const {
     return {translate(p.x(), kTextureWidth, std::max(1, width())), translate(p.y(), kTextureHeight, std::max(1, height()))};
 }
 
-int ColorBarWidget::paletteIndexAt(double y, bool inverted) const {
-    const double top = kPad * height() / kTextureHeight, bottom = (kPad + kBarHeight) * height() / kTextureHeight;
+int colorBarPaletteIndex(double y, double height, bool inverted) {
+    const double top = kPad * height / ColorBarWidget::kTextureHeight;
+    const double bottom = (kPad + kBarHeight) * height / ColorBarWidget::kTextureHeight;
     const double t = (y - top) / (bottom - top);  // 0 at the top edge, 1 at the bottom edge
     if (t < 0.0 || t >= 1.0) return -1;
     // Not inverted: the top vertices carry v = u, the bottom ones v = 0; inverted swaps them.
     const float v = static_cast<float>(inverted ? kTextureU * t : kTextureU * (1.0 - t));
     return std::clamp(static_cast<int>(std::floor(v * 16384.0f)), 0, 16383);
 }
+
+int ColorBarWidget::paletteIndexAt(double y, bool inverted) const { return colorBarPaletteIndex(y, height(), inverted); }
+
 
 void ColorBarWidget::paintEvent(QPaintEvent*) {
     QPainter p(this);

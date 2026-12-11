@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// MainGUI_KeyPress for the viewfinder (KeyPreview): live-view hotkeys go to ToolController while the live, 3D or plots
+// screen is shown; Tab toggles the rail. Keys typed into a text field stay there (ADR-015).
+#pragma once
+
+#include <QObject>
+
+class QQuickWindow;
+
+namespace ircam::app {
+
+class ToolController;
+
+class HotkeyFilter : public QObject {
+    Q_OBJECT
+public:
+    HotkeyFilter(QQuickWindow* window, ToolController* tools, QObject* parent = nullptr);
+
+signals:
+    void railToggleRequested();
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    QQuickWindow* window_;
+    ToolController* tools_;
+};
+
+}  // namespace ircam::app

@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The viewfinder application object: owns the UI-neutral session objects (camera session, status log, source
+// catalog, tool controller) and the QML engine that shows Main.qml with them. main() and the tests both use it.
+#pragma once
+
+#include <memory>
+
+#include <QObject>
+#include <QQmlApplicationEngine>
+
+#include "live_session.h"
+#include "source_catalog.h"
+#include "status_log.h"
+#include "tool_controller.h"
+#include "tracker_model.h"
+
+class QQuickWindow;
+
+namespace ircam::app {
+
+class ViewfinderApp : public QObject {
+    Q_OBJECT
+public:
+    // Qt Quick on OpenGL (so ThermalRenderer draws unchanged) with a 3.3 core default format. Before the first window.
+    static void configureGraphics();
+    // Big Shoulders Display and Martian Mono, bundled (SIL OFL). Safe to call more than once.
+    static void loadFonts();
+
+    explicit ViewfinderApp(QObject* parent = nullptr);
+    ~ViewfinderApp() override;
+
+    bool load();  // creates the window from IrcamUi/Main.qml; false if it could not be created
+    QQuickWindow* window() const { return window_; }
+
+    LiveSession& session() { return session_; }
+    StatusLog& statusLog() { return log_; }
+    SourceCatalog& sources() { return sources_; }
+    ToolController& tools() { return tools_; }
+    TrackerModel& trackers() { return trackers_; }
+
+private:
+    LiveSession session_;
+    StatusLog log_;
+    SourceCatalog sources_;
+    ToolController tools_{&session_, &log_};
+    TrackerModel trackers_{&session_};
+    std::unique_ptr<QQmlApplicationEngine> engine_;
+    QQuickWindow* window_ = nullptr;
+    QObject* hotkeys_ = nullptr;
+};
+
+}  // namespace ircam::app

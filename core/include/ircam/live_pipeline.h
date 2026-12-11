@@ -76,6 +76,10 @@ public:
     // (as the unit buttons do before they reset the manual colour-bar range). No-op before the first frame.
     void readTemperatures(float unitScale, float unitOffset);
 
+    // The last frame's temperature at image pixel (x, y), in the unit of the last process()/readTemperatures().
+    // NaN outside the image or before the first frame.
+    double temperatureAt(std::uint32_t x, std::uint32_t y) const;
+
     ColorBarModel& colorBar() { return colorBar_; }
     const LiveFrame& frame() const { return frame_; }
 
@@ -91,6 +95,7 @@ private:
     ThermalCameraDevice::IRCameraDeviceFormat& camera_;
     ColorBarModel colorBar_;
     bool haveFrame_ = false;
+    float unitScale_ = 1.0f, unitOffset_ = 0.0f;
     LiveFrame frame_;
 };
 

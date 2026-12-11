@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+#include "tool_controller.h"
+
+#include "live_session.h"
+#include "status_log.h"
+
+namespace ircam::app {
+namespace {
+
+struct Spec {
+    const char* name;  // the designer's control name, also its icon
+    const char* tip;   // LiveViewTooTips text (LiveViewTools.h)
+    bool ported;
+};
+
+constexpr Spec kSpecs[ToolController::ToolCount] = {
+    {"LiveViewRunStopButton", "Live Vew Run/Stop\nRun/Stop HotKey: H\nSingle Trigger HotKey: O", true},
+    {"CalibrateCameraButton", "Calibrate Camera\nHotKey: Q", false},
+    {"TempRangeButton", "Change Temperature Range\nHotKey: T", false},
+    {"MaxTempTrackButton", "Track Maximum Temperature\nHotKey: 1", true},
+    {"MinTempTrackButton", "Track Minimum Temperature\nHotKey: 2", true},
+    {"CenterTempTrackButton", "Track Center Temperature\nHotKey: 3", true},
+    {"AddTempMeasButton", "Add Temperature Measurement\nHotKey: 4", false},
+    {"AddTempSpecLineButton", "Add Temperature Spectrum Line\nHotKey: 5", false},
+    {"ShowLineHistButton", "Show Live View Histogram\nHotKey: 6", false},
+    {"AddROIMeasButton", "Add Region Of Interest\nAdjustable Box\nHotKey: 7", false},
+    {"CursorTempTrackButton", "Track Mouse Cursor \nTemperature\nHotKey: 8", false},
+    {"DualColorPaletteButton", "Toggle Live View\nDual Color Palette Box\nHotKey: 9", false},
+    {"UltraResolutionButton", "Toggle Ultra \nResolution Mode\nHotKey: U", false},
+    {"ImageSharpButton", "Toggle Live View \nImage Sharpening\nHotKey: Y", true},
+    {"EnhancedResButton", "Toggle Enhanced \nResolution Mode\nHotKey: X", true},
+    {"FixedAspectRatioButton", "Toggle Live View \nFixed Aspect Ratio\nHotKey: A", true},
+    {"SnapshotButton", "Take Live View\nSnapshot\nHotKey: S", false},
+    {"RecordButton", "Open Screen Capture Tool\nHotKey: V", false},
+    {"RecordingButton", "Record Live View Data\nFor Post-Analysis.\nClick To Toggle Start/Stop", false},
+    {"TempUnitCButton", "Change Temperature Unit: Celsius\nHotKey: C", true},
+    {"PeriodicTimerTriggerButton", "Start Periodic Trigger Timer\nHotKey: P", false},
+    {"TempUnitKButton", "Change Temperature Unit: Kelvin\nHotKey: K", true},
+    {"SaveTempFrameDataButton", "Save Full Frame \nTemperature Data\nTo CSV FIle.", false},
+    {"TempUnitFButton", "Change Temperature Unit: Fahrenheit\nHotKey: F", true},
+    {"ShowLiveViewStatisticsButton", "Show Live View Statistics", false},
+};
+
+bool valid(int tool) { return tool >= 0 && tool < ToolController::ToolCount; }
+
+}  // namespace
+
+ToolController::ToolController(LiveSession* session, StatusLog* log, QObject* parent)
+    : QObject(parent), session_(session), log_(log) {
+    connect(session_, &LiveSession::stateChanged, this, [this] {
+        if (session_->running()) single_ = false;  // Run clears the single-trigger colour
+        emit changed();
+    });
+}
+
+bool ToolController::ported(int tool) const { return valid(tool) && kSpecs[tool].ported; }
+
+QString ToolController::toolTip(int tool) const {
+    if (!valid(tool)) return {};
+    QString tip = QString::fromLatin1(kSpecs[tool].tip);
+    if (!kSpecs[tool].ported) tip += QStringLiteral("\n(not ported yet)");
+    return tip;
+}
+
+QString ToolController::controlName(int tool) const { return valid(tool) ? QString::fromLatin1(kSpecs[tool].name) : QString(); }
+
+QColor ToolController::border(int tool) const {
+    const LiveSession& s = *session_;
+    auto on = [](bool b) { return b ? kOn : kIdle; };
+    switch (tool) {
+        // Run lime, Stop red; a single trigger turns it yellow until Run/Stop is pressed again (the legacy colours).
+        case RunStop: return single_ ? kSingle : s.running() ? kOn : kStopped;
+        case Sharpen: return on(session_->settings().sharpening);
+        case EnhancedRes: return on(s.upscale() != render::Upscale::Nearest);
+        case FixedAspect: return on(s.fixedAspect());
+        case MaxTrack: return on(session_->tracking().maximum);
+        case MinTrack: return on(session_->tracking().minimum);
+        case CentreTrack: return on(session_->tracking().centre);
+        case UnitC: return on(unit_ == Unit::Celsius);
+        case UnitF: return on(unit_ == Unit::Fahrenheit);
+        case UnitK: return on(unit_ == Unit::Kelvin);
+        default: return kIdle;
+    }
+}
+
+void ToolController::press(int tool) {
+    if (!ported(tool)) return;
+    LiveSession& s = *session_;
+    switch (tool) {
+        case RunStop:  // RMH_ThermalViewer_ToggleLiveViewStreamRunStop
+            single_ = false;
+            s.setRunning(!s.running());
+            break;
+        case MaxTrack: s.tracking().maximum = !s.tracking().maximum; break;  // RMH_ThermalViewer_Toggle...Tracking
+        case MinTrack: s.tracking().minimum = !s.tracking().minimum; break;
+        case CentreTrack: s.tracking().centre = !s.tracking().centre; break;
+        case Sharpen: s.settings().sharpening = !s.settings().sharpening; break;
+        case EnhancedRes:  // RMH_OpenGL_EnableTextureLinearInterpolation
+            s.setUpscale(s.upscale() == render::Upscale::Nearest ? render::Upscale::Bilinear : render::Upscale::Nearest);
+            break;
+        case FixedAspect: s.setFixedAspect(!s.fixedAspect()); break;
+        case UnitC: changeUnit(Unit::Celsius); break;
+        case UnitF: changeUnit(Unit::Fahrenheit); break;
+        case UnitK: changeUnit(Unit::Kelvin); break;
+        default: break;
+    }
+    emit changed();
+}
+
+void ToolController::triggerSingleFrame() {
+    session_->triggerSingleFrame();
+    single_ = true;
+    emit changed();
+}
+
+void ToolController::changeUnit(Unit u) {
+    // RMH_ThermalViewer_ChangeTemperatureUnit: nothing happens when the unit is already selected.
+    if (u == unit_) return;
+    unit_ = u;
+    QString unit;
+    float scale = 1.0f, offset = 0.0f;
+    const char* message = "";
+    switch (u) {
+        case Unit::Celsius:
+            unit = QStringLiteral("°C");
+            message = "Temperature Measurement Unit Changed To: Celsius.";
+            break;
+        case Unit::Fahrenheit:
+            unit = QStringLiteral("°F");
+            scale = 1.8f;
+            offset = 32.0f;
+            message = "Temperature Measurement Unit Changed To: Fahrenheit.";
+            break;
+        case Unit::Kelvin:
+            unit = QStringLiteral("K");
+            offset = 273.15f;
+            message = "Temperature Measurement Unit Changed To: Kelvin.";
+            break;
+    }
+    // TempUnitCButton_Click: re-read the frame's temperatures in the new unit and restart the manual colour-bar range
+    // from them (ColorBarInitialManualRangeMax/MinTemp). Done before the unit is announced, so nothing shows a value
+    // in one unit with the other's symbol.
+    if (const LiveFrame* f = session_->lastFrame()) {
+        LiveViewSettings& st = session_->settings();
+        session_->pipeline()->readTemperatures(scale, offset);
+        st.manualMax = f->maximum;
+        st.manualMin = f->minimum;
+    }
+    session_->setUnit(unit, scale, offset);
+    log_->writeLine(message, StatusType::Normal);
+}
+
+bool ToolController::hotKey(const QString& key) {
+    if (key.size() != 1) return false;
+    switch (key.front().toUpper().unicode()) {
+        case '1': press(MaxTrack); return true;
+        case '2': press(MinTrack); return true;
+        case '3': press(CentreTrack); return true;
+        case 'H': press(RunStop); return true;
+        case 'O': triggerSingleFrame(); return true;
+        case 'Y': press(Sharpen); return true;
+        case 'X': press(EnhancedRes); return true;
+        case 'A': press(FixedAspect); return true;
+        case 'C': press(UnitC); return true;
+        case 'F': press(UnitF); return true;
+        case 'K': press(UnitK); return true;
+        // Hotkeys of features not ported yet: taken, so they do nothing else.
+        case '4': case '5': case '6': case '7': case '8': case '9':
+        case 'Q': case 'T': case 'U': case 'S': case 'V': case 'M': case 'N': case 'P': case 'R':
+            return true;
+        default: return false;
+    }
+}
+
+}  // namespace ircam::app

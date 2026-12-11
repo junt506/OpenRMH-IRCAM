@@ -18,6 +18,7 @@ namespace ircam::app {
 
 class ColorBarWidget;
 class LiveView;
+class SourceCatalog;
 class LiveViewTools;
 class StatusPanel;
 
@@ -57,8 +58,8 @@ private:
     QWidget* pageWidgets_[PageCount] = {};
     QWidget* undocked_[PageCount] = {};  // the window a page lives in while undocked
     QComboBox* sources_ = nullptr;
+    SourceCatalog* catalog_ = nullptr;
     LiveViewTools* tools_ = nullptr;
-    QString openedFile_;
 };
 
 }  // namespace ircam::app

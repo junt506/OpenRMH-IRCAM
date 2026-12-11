@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+#include "thermal_image_item.h"
+
+#include <memory>
+#include <vector>
+
+#include <QOpenGLContext>
+#include <QOpenGLFramebufferObject>
+#include <QOpenGLFunctions>
+#include <QQuickOpenGLUtils>
+
+#include "ircam/live_pipeline.h"
+#include "ircam/render/thermal_renderer.h"
+#include "live_session.h"
+#include "live_view.h"
+
+namespace ircam::app {
+namespace {
+
+// Runs on the scene graph's render thread; synchronize() copies what render() needs while the GUI thread waits.
+class ImageRenderer final : public QQuickFramebufferObject::Renderer {
+public:
+    ~ImageRenderer() override {
+        if (initialised_) renderer_.release();
+    }
+
+    QOpenGLFramebufferObject* createFramebufferObject(const QSize& size) override {
+        fbSize_ = size;
+        return new QOpenGLFramebufferObject(size);
+    }
+
+    void synchronize(QQuickFramebufferObject* item) override {
+        LiveSession* s = static_cast<ThermalImageItem*>(item)->session();
+        if (!s) {
+            have_ = false;
+            return;
+        }
+        upscale_ = s->upscale();
+        fixed_ = s->fixedAspect();
+        const LiveFrame* f = s->lastFrame();
+        if (!f) {
+            have_ = false;
+            return;
+        }
+        if (s->framesProcessed() != seen_ || !have_) {
+            seen_ = s->framesProcessed();
+            agc_ = f->agc;
+            width_ = f->width;
+            height_ = f->height;
+            invert_ = f->invertLive;
+            copy(f->livePalette, live_);
+            copy(f->dualPalette, dual_);
+            uploadPending_ = true;
+        }
+        have_ = true;
+    }
+
+    void render() override {
+        auto* gl = QOpenGLContext::currentContext()->functions();
+        if (!initialised_) initialised_ = renderer_.initialize();
+        gl->glClearColor(0.1f, 0.1f, 0.1f, 1.0f);  // RMH_OpenGL_Winforms: the area around a fixed-aspect image
+        gl->glClear(GL_COLOR_BUFFER_BIT);
+        if (have_ && initialised_ && width_ > 0 && height_ > 0) {
+            if (uploadPending_) {
+                renderer_.uploadGray(agc_.data(), width_, height_);
+                if (live_) renderer_.setPaletteTable(live_->rgb);
+                if (dual_) renderer_.setDualPalette(dual_->rgb);
+                uploadPending_ = false;
+            }
+            const QRect r = fitImage(fbSize_, QSize(int(width_), int(height_)), fixed_);
+            renderer_.draw(r.x(), fbSize_.height() - r.y() - r.height(), r.width(), r.height(), invert_, upscale_);
+        }
+        QQuickOpenGLUtils::resetOpenGLState();
+    }
+
+private:
+    static void copy(const PaletteTable* from, std::unique_ptr<PaletteTable>& to) {
+        if (!from) {
+            to.reset();
+            return;
+        }
+        if (!to) to = std::make_unique<PaletteTable>();
+        *to = *from;
+    }
+
+    render::ThermalRenderer renderer_;
+    bool initialised_ = false, have_ = false, uploadPending_ = false, invert_ = false, fixed_ = true;
+    render::Upscale upscale_ = render::Upscale::Bilinear;
+    std::uint64_t seen_ = ~std::uint64_t(0);
+    std::vector<std::uint16_t> agc_;
+    std::uint32_t width_ = 0, height_ = 0;
+    std::unique_ptr<PaletteTable> live_, dual_;
+    QSize fbSize_;
+};
+
+}  // namespace
+
+ThermalImageItem::ThermalImageItem(QQuickItem* parent) : QQuickFramebufferObject(parent) {
+    // ThermalRenderer draws for a GL default framebuffer (row 0 at the bottom); the scene graph shows an FBO texture
+    // top-down, so mirror it.
+    setMirrorVertically(true);
+}
+
+QQuickFramebufferObject::Renderer* ThermalImageItem::createRenderer() const { return new ImageRenderer(); }
+
+void ThermalImageItem::setSession(LiveSession* session) {
+    if (session_ == session) return;
+    if (session_) disconnect(session_, nullptr, this, nullptr);
+    session_ = session;
+    if (session_) {
+        connect(session_, &LiveSession::frameProcessed, this, [this] {
+            update();
+            emit imageRectChanged();
+        });
+        connect(session_, &LiveSession::stateChanged, this, [this] {
+            update();
+            emit imageRectChanged();
+        });
+    }
+    emit sessionChanged();
+    emit imageRectChanged();
+    update();
+}
+
+QRectF ThermalImageItem::imageRect() const {
+    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
+    const QSize area = size().toSize();
+    if (!f) return QRectF(QPointF(0, 0), size());
+    return QRectF(fitImage(area, QSize(int(f->width), int(f->height)), session_->fixedAspect()));
+}
+
+QPointF ThermalImageItem::imageToItem(double x, double y) const {
+    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
+    if (!f || f->width == 0 || f->height == 0) return {x, y};
+    const QRectF r = imageRect();
+    return {r.x() + x * r.width() / f->width, r.y() + y * r.height() / f->height};
+}
+
+void ThermalImageItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
+    QQuickFramebufferObject::geometryChange(newGeometry, oldGeometry);
+    emit imageRectChanged();
+}
+
+}  // namespace ircam::app

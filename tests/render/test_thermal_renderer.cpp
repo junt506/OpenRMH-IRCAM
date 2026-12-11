@@ -60,7 +60,7 @@ struct Gl {
 // Returns false (and skips or fails) when no context is available.
 bool haveGl() {
     if (Gl::get().ok) return true;
-    if (std::getenv("IRCAM_REQUIRE_GL")) FAIL("no OpenGL 3.3 context (IRCAM_REQUIRE_GL is set)");
+    if (qEnvironmentVariableIsSet("IRCAM_REQUIRE_GL")) FAIL("no OpenGL 3.3 context (IRCAM_REQUIRE_GL is set)");
     MESSAGE("no OpenGL 3.3 context here: renderer tests skipped");
     return false;
 }

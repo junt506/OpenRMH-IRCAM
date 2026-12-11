@@ -132,3 +132,9 @@ OpenCV FFmpeg DLL is LGPL — keep it as a separate DLL.
 - File headers naming the author. (These are attribution and should normally stay.)
 
 The icons and logo in `app/resources/` are the author's, extracted unchanged from the legacy `.resx` files (same licence as the original project).
+
+The fonts in `app/resources/fonts/` are bundled unmodified under the SIL Open Font License 1.1 (licence texts next to
+them): Big Shoulders Display (Copyright 2019 The Big Shoulders Project Authors) and Martian Mono (Copyright 2021 The
+Martian Mono Project Authors), from the google/fonts repository.
+
+The line icons in `app/resources/icons/` were drawn for this port (`tools/ui/make_icons.py`, MIT).

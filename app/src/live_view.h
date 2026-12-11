@@ -13,16 +13,19 @@
 #include <QPointF>
 #include <QRect>
 #include <QString>
-#include <QTimer>
 
 #include "ircam/camera/backend.h"
-#include "ircam/camera/triple_buffer.h"
 #include "ircam/live_pipeline.h"
 #include "ircam/render/thermal_renderer.h"
+#include "live_session.h"
 
 class QPainter;
 
 namespace ircam::app {
+
+// FixedLiveViewAspectRatio: the image's rectangle in an area, centred with its aspect kept (pillarbox or letterbox,
+// as CurrentPanelWidth/HeightFixedAspect), or the whole area when not fixed.
+QRect fitImage(QSize area, QSize image, bool fixedAspect);
 
 class LiveView : public QOpenGLWidget {
     Q_OBJECT
@@ -30,29 +33,29 @@ public:
     explicit LiveView(QWidget* parent = nullptr);
     ~LiveView() override;
 
-    // Opens and starts the device (Run). The camera table entry comes from the device; cameraIndex overrides it.
-    bool openCamera(std::unique_ptr<cam::ICameraBackend> backend, const cam::DeviceInfo& device, QString* error = nullptr,
-                    int cameraIndex = -1);
-    void closeCamera();
-    bool isOpen() const { return backend_ != nullptr; }
+    // The camera session this view shows (LiveSession owns the backend, pipeline, run state, unit and tracking).
+    LiveSession* session() { return &session_; }
 
-    bool running() const { return running_; }
-    void setRunning(bool run);  // Run/Stop: when stopped, frames are dropped and the last one stays on screen
-    void triggerSingleFrame();  // RMH_ThermalViewer_TriggerLiveViewSingleFrameCapture: stop after the next frame
-    bool singleFramePending() const { return singleTrigger_; }
+    // Forwarders kept for the Widgets UI and its tests.
+    bool openCamera(std::unique_ptr<cam::ICameraBackend> backend, const cam::DeviceInfo& device, QString* error = nullptr,
+                    int cameraIndex = -1) { return session_.open(std::move(backend), device, error, cameraIndex); }
+    void closeCamera() { session_.close(); }
+    bool isOpen() const { return session_.isOpen(); }
+    bool running() const { return session_.running(); }
+    void setRunning(bool run) { session_.setRunning(run); }
+    void triggerSingleFrame() { session_.triggerSingleFrame(); }
+    bool singleFramePending() const { return session_.singleFramePending(); }
 
     // FixedLiveViewAspectRatio (default on): the image keeps its aspect ratio, centred, as RMH_OpenGL_Winforms.
-    bool fixedAspect() const { return fixedAspect_; }
-    void setFixedAspect(bool fixed);
+    bool fixedAspect() const { return session_.fixedAspect(); }
+    void setFixedAspect(bool fixed) { session_.setFixedAspect(fixed); }
     // The image's rectangle in a framebuffer of the given size (top-left origin).
     QRect imageRect(QSize framebuffer) const;
 
-    // Max/Min/Center temperature tracking (MaxTempTrackingEnableFlag, ...; buttons 1, 2, 3): a crosshair with its label
-    // on the image, drawn as RMH_OpenGL_RenderCrossHairWithLabel / ...CenterLabel. Off by default.
-    struct Tracking {
-        bool maximum = false, minimum = false, centre = false;
-    };
-    Tracking& tracking() { return tracking_; }
+    // Max/Min/Center temperature tracking (buttons 1, 2, 3): a crosshair with its label on the image, drawn as
+    // RMH_OpenGL_RenderCrossHairWithLabel / ...CenterLabel. The flags live in the session.
+    using Tracking = LiveSession::Tracking;
+    Tracking& tracking() { return session_.tracking(); }
     bool labelBackground = true;                                  // EnableLabelBackgroundFlag
     QColor maxCrosshairColour{255, 0, 0}, minCrosshairColour{0, 127, 255}, centreCrosshairColour{255, 255, 255};
 
@@ -63,19 +66,19 @@ public:
     QPointF fixedUnit() const;
 
     // Temperature unit (TemperatureUnitScaleFactor / OffsetFactor, DefaultTempUnitString).
-    void setUnit(const QString& unit, float scale, float offset);
-    const QString& unit() const { return unit_; }
+    void setUnit(const QString& unit, float scale, float offset) { session_.setUnit(unit, scale, offset); }
+    const QString& unit() const { return session_.unit(); }
 
-    LiveViewSettings& settings() { return settings_; }
-    void setUpscale(render::Upscale upscale);
-    render::Upscale upscale() const { return upscale_; }
+    LiveViewSettings& settings() { return session_.settings(); }
+    void setUpscale(render::Upscale upscale) { session_.setUpscale(upscale); }
+    render::Upscale upscale() const { return session_.upscale(); }
 
     // Takes the newest frame, if any, through the pipeline; true if a new frame was processed. Driven by a timer;
     // public so that tests can step it.
     bool processPendingFrame();
-    const LiveFrame* lastFrame() const { return haveFrame_ ? &pipeline_->frame() : nullptr; }
-    LivePipeline* pipeline() { return pipeline_.get(); }
-    std::uint64_t framesProcessed() const { return processed_; }
+    const LiveFrame* lastFrame() const { return session_.lastFrame(); }
+    LivePipeline* pipeline() { return session_.pipeline(); }
+    std::uint64_t framesProcessed() const { return session_.framesProcessed(); }
 
     // "Max: 30.123 °C" as the legacy labels (TemperaturePrecision "F3").
     static QString temperatureLabel(const char* name, double value, const QString& unit);
@@ -92,19 +95,11 @@ protected:
 private:
     void drawTracking(QPainter& p, const LiveFrame& f);
 
-    std::unique_ptr<cam::ICameraBackend> backend_;
-    std::unique_ptr<ThermalCameraDevice::IRCameraDeviceFormat> camera_;
-    std::unique_ptr<LivePipeline> pipeline_;
-    cam::TripleBuffer<cam::Frame> buffer_;
+    void onFrame();
+
+    LiveSession session_;
     render::ThermalRenderer renderer_;
-    render::Upscale upscale_ = render::Upscale::Bilinear;  // EnhancedResEnableFlag is on by default (GL_LINEAR)
-    LiveViewSettings settings_;
-    QTimer timer_;
-    bool running_ = false, haveFrame_ = false, uploadPending_ = false, lutPending_ = false, singleTrigger_ = false;
-    bool fixedAspect_ = true;
-    Tracking tracking_;
-    QString unit_ = QStringLiteral("°C");
-    std::uint64_t processed_ = 0;
+    bool uploadPending_ = false;
 };
 
 }  // namespace ircam::app

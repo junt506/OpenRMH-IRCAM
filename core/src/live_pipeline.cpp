@@ -3,6 +3,7 @@
 #include "ircam/live_pipeline.h"
 
 #include <algorithm>
+#include <limits>
 
 #include <RMH_ImageProcessing_Core.h>
 
@@ -66,6 +67,8 @@ void LivePipeline::regenerateLookUpTable(std::span<const std::uint8_t> cameraFra
 
 void LivePipeline::readTemperatures(float unitScale, float unitOffset) {
     if (!haveFrame_) return;
+    unitScale_ = unitScale;
+    unitOffset_ = unitOffset;
     const auto temperature = [&](double raw) {
         return (RMH_IRThermalCamera_ReadPixelTemperature(&camera_, static_cast<unsigned short>(raw), camera_.ThermalCameraSupportPool) *
                 unitScale) + unitOffset;
@@ -74,6 +77,12 @@ void LivePipeline::readTemperatures(float unitScale, float unitOffset) {
     frame_.minimum = temperature(camera_.Tmin_Tmp_Raw);
     frame_.centre = temperature(camera_.Center_Tmp_Raw);
     frame_.average = temperature(camera_.Tavg_Tmp_Raw);
+}
+
+double LivePipeline::temperatureAt(std::uint32_t x, std::uint32_t y) const {
+    if (!haveFrame_ || x >= frame_.width || y >= frame_.height) return std::numeric_limits<double>::quiet_NaN();
+    const unsigned short raw = frame_.thermal[std::size_t(y) * frame_.width + x];
+    return (RMH_IRThermalCamera_ReadPixelTemperature(&camera_, raw, camera_.ThermalCameraSupportPool) * unitScale_) + unitOffset_;
 }
 
 const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame, const LiveViewSettings& s) {

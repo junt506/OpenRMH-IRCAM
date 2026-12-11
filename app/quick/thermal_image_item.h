@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The live thermal image in the Qt Quick scene: the newest LiveFrame (AGC field and formatted palettes) drawn by the
+// unchanged ThermalRenderer into this item's framebuffer object, fitted as FixedLiveViewAspectRatio says. Overlays
+// map image pixels into the item with imageToItem().
+#pragma once
+
+#include <QQuickFramebufferObject>
+#include <QRectF>
+#include <QtQml/qqmlregistration.h>
+
+namespace ircam::app {
+
+class LiveSession;
+
+class ThermalImageItem : public QQuickFramebufferObject {
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(ircam::app::LiveSession* session READ session WRITE setSession NOTIFY sessionChanged)
+    Q_PROPERTY(QRectF imageRect READ imageRect NOTIFY imageRectChanged)
+public:
+    explicit ThermalImageItem(QQuickItem* parent = nullptr);
+    Renderer* createRenderer() const override;
+
+    LiveSession* session() const { return session_; }
+    void setSession(LiveSession* session);
+    QRectF imageRect() const;                                      // where the image sits in the item
+    Q_INVOKABLE QPointF imageToItem(double x, double y) const;   // image pixels -> item coordinates
+
+signals:
+    void sessionChanged();
+    void imageRectChanged();
+
+protected:
+    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
+
+private:
+    LiveSession* session_ = nullptr;
+};
+
+}  // namespace ircam::app

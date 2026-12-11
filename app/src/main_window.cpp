@@ -22,20 +22,13 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-#include "ircam/camera/replay_backend.h"
-#include "ircam/camera/synthetic_backend.h"
 #include "ircam/palettes.h"
 #include "colorbar_widget.h"
+#include "source_catalog.h"
 #include "live_view.h"
 #include "live_view_tools.h"
 #include "status_panel.h"
 
-#ifdef __linux__
-#include "ircam/camera/v4l2_backend.h"
-#endif
-#ifdef _WIN32
-#include "ircam/camera/directshow_backend.h"
-#endif
 
 // The icons are compiled into the static ircam_app library; a static library's resources are only registered when
 // something references them.
@@ -108,6 +101,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     row->addWidget(split, 1);
     setCentralWidget(central);
 
+    catalog_ = new SourceCatalog(this);
     view_ = new LiveView();
     pageWidgets_[SettingsPage] = makeSettingsPage();
     pageWidgets_[StreamPage] = makeStreamPage();
@@ -323,54 +317,14 @@ void MainWindow::undockPage(Page page) {
 }
 
 void MainWindow::refreshSources() {
+    catalog_->refresh();
     sources_->clear();
-    sources_->addItem(QStringLiteral("Synthetic P2 (made-up scene)"), QStringLiteral("synthetic"));
-#ifdef __linux__
-    for (const auto& d : cam::V4l2Backend().enumerate())
-        sources_->addItem(QString::fromStdString(d.name + "  " + d.node), QStringLiteral("v4l2:") + QString::fromStdString(d.id));
-#endif
-#ifdef _WIN32
-    for (const auto& d : cam::DirectShowBackend().enumerate())
-        sources_->addItem(QString::fromStdString(d.name), QStringLiteral("directshow:") + QString::fromStdString(d.id));
-#endif
-    if (!openedFile_.isEmpty()) sources_->addItem(openedFile_, QStringLiteral("file:") + openedFile_);
+    for (int i = 0; i < catalog_->keys().size(); i++) sources_->addItem(catalog_->names().at(i), catalog_->keys().at(i));
 }
 
 bool MainWindow::connectSource(int comboIndex, QString* error) {
-    const QString key = sources_->itemData(comboIndex).toString();
-    std::unique_ptr<cam::ICameraBackend> backend;
-    if (key == QStringLiteral("synthetic")) {
-        backend = std::make_unique<cam::SyntheticP2Backend>();
-    } else if (key.startsWith(QStringLiteral("file:"))) {
-        backend = std::make_unique<cam::ReplayBackend>(std::vector<std::string>{key.mid(5).toStdString()});
-#ifdef __linux__
-    } else if (key.startsWith(QStringLiteral("v4l2:"))) {
-        backend = std::make_unique<cam::V4l2Backend>();
-#endif
-#ifdef _WIN32
-    } else if (key.startsWith(QStringLiteral("directshow:"))) {
-        backend = std::make_unique<cam::DirectShowBackend>();
-#endif
-    }
-    if (!backend) {
-        if (error) *error = QStringLiteral("unknown source");
-        return false;
-    }
-    const auto devices = backend->enumerate();
-    const QString id = key.section(QLatin1Char(':'), 1);
-    const cam::DeviceInfo* chosen = nullptr;
-    for (const auto& d : devices)
-        if (key == QStringLiteral("synthetic") || key.startsWith(QStringLiteral("file:")) || QString::fromStdString(d.id) == id) {
-            chosen = &d;
-            break;
-        }
-    if (!chosen) {
-        if (error) *error = QStringLiteral("Error: Could Not Connect To The Selected Thermal Camera!");
-        return false;
-    }
-    if (!view_->openCamera(std::move(backend), *chosen, error)) return false;
+    if (!catalog_->connect(comboIndex, *view_->session(), *status_->log(), error)) return false;
     tools_->syncFromView();
-    status_->writeLine("Thermal Camera Is Connected And Ready.", StatusType::Success);  // the legacy connect message
     showPage(StreamPage);
     return true;
 }
@@ -401,7 +355,7 @@ void MainWindow::openFile() {
     const QString file = QFileDialog::getOpenFileName(this, QStringLiteral("Open a RAW snapshot or recording"), QString(),
                                                       QStringLiteral("RAW files (SnapShotRAW_*.png RAWRecording_*.avi);;All files (*)"));
     if (file.isEmpty()) return;
-    openedFile_ = file;
+    catalog_->setOpenedFile(file);
     refreshSources();
     QString error;
     if (!connectSource(sources_->count() - 1, &error)) status_->writeLine(error.toStdString(), StatusType::Error);

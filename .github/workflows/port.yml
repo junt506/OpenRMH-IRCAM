@@ -27,7 +27,7 @@ jobs:
         preset: [linux-gcc-debug, linux-asan]
     steps:
       - name: Install build dependencies
-        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan python3-opencv python3-numpy libusb1-devel pkgconf-pkg-config qt6-qtbase-devel mesa-dri-drivers mesa-libEGL xorg-x11-server-Xvfb xorg-x11-xauth which
+        run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan python3-opencv python3-numpy libusb1-devel pkgconf-pkg-config qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg mesa-dri-drivers mesa-libEGL xorg-x11-server-Xvfb xorg-x11-xauth which
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
@@ -49,12 +49,23 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      # Qt (LGPL, dynamic) so the Widgets and Quick apps compile on Windows too (ADR-016).
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: win64_msvc2022_64
+          cache: true
       - name: Configure
         run: cmake --preset windows-msvc-release
       - name: Build
         run: cmake --build --preset windows-msvc-release
+      - name: Check both apps were built
+        shell: bash
+        run: find build -name 'ircam-viewer.exe' | grep -q . && find build -name 'ircam-viewfinder.exe' | grep -q .
       - name: Test
-        run: ctest --preset windows-msvc-release
+        # The GUI tests need OpenGL 3.3, which these runners lack; they run on Fedora under Xvfb. The session and
+        # tracker-motion tests need no GL and run here too.
+        run: ctest --preset windows-msvc-release -E "^app[.](live_view|viewfinder)$"
 
   fuzz:
     # File-loader fuzz targets (tests/fuzz) under libFuzzer + ASan/UBSan, 60 s each from seeds the core writes.
@@ -159,6 +170,8 @@ jobs:
           python-version: '3.12'
       - name: Upstream reference decoder tests
         run: python -m unittest discover -s tests/tools
+      - name: Parity map (every legacy UI wiring accounted for)
+        run: python tools/port/parity_map.py --check
       - name: Upstream fixture replay
         run: python tests/check_fixtures.py
       - name: Port consistency checks

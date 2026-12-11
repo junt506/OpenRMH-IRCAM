@@ -1,0 +1,39 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/fonts">
+    <file alias="BigShouldersDisplay.ttf">fonts/BigShouldersDisplay.ttf</file>
+    <file alias="MartianMono.ttf">fonts/MartianMono.ttf</file>
+</qresource>
+<qresource prefix="/icons">
+    <file alias="AddROIMeasButton.svg">icons/AddROIMeasButton.svg</file>
+    <file alias="AddTempMeasButton.svg">icons/AddTempMeasButton.svg</file>
+    <file alias="AddTempSpecLineButton.svg">icons/AddTempSpecLineButton.svg</file>
+    <file alias="CalibrateCameraButton.svg">icons/CalibrateCameraButton.svg</file>
+    <file alias="CenterTempTrackButton.svg">icons/CenterTempTrackButton.svg</file>
+    <file alias="CursorTempTrackButton.svg">icons/CursorTempTrackButton.svg</file>
+    <file alias="DualColorPaletteButton.svg">icons/DualColorPaletteButton.svg</file>
+    <file alias="EnhancedResButton.svg">icons/EnhancedResButton.svg</file>
+    <file alias="FixedAspectRatioButton.svg">icons/FixedAspectRatioButton.svg</file>
+    <file alias="ImageSharpButton.svg">icons/ImageSharpButton.svg</file>
+    <file alias="LiveViewRunStopButton.svg">icons/LiveViewRunStopButton.svg</file>
+    <file alias="MaxTempTrackButton.svg">icons/MaxTempTrackButton.svg</file>
+    <file alias="MinTempTrackButton.svg">icons/MinTempTrackButton.svg</file>
+    <file alias="PeriodicTimerTriggerButton.svg">icons/PeriodicTimerTriggerButton.svg</file>
+    <file alias="RecordButton.svg">icons/RecordButton.svg</file>
+    <file alias="RecordingButton.svg">icons/RecordingButton.svg</file>
+    <file alias="SaveTempFrameDataButton.svg">icons/SaveTempFrameDataButton.svg</file>
+    <file alias="ShowLineHistButton.svg">icons/ShowLineHistButton.svg</file>
+    <file alias="ShowLiveViewStatisticsButton.svg">icons/ShowLiveViewStatisticsButton.svg</file>
+    <file alias="SnapshotButton.svg">icons/SnapshotButton.svg</file>
+    <file alias="TempRangeButton.svg">icons/TempRangeButton.svg</file>
+    <file alias="TempUnitCButton.svg">icons/TempUnitCButton.svg</file>
+    <file alias="TempUnitFButton.svg">icons/TempUnitFButton.svg</file>
+    <file alias="TempUnitKButton.svg">icons/TempUnitKButton.svg</file>
+    <file alias="UltraResolutionButton.svg">icons/UltraResolutionButton.svg</file>
+    <file alias="screen-3d.svg">icons/screen-3d.svg</file>
+    <file alias="screen-captures.svg">icons/screen-captures.svg</file>
+    <file alias="screen-emissivity.svg">icons/screen-emissivity.svg</file>
+    <file alias="screen-live.svg">icons/screen-live.svg</file>
+    <file alias="screen-plots.svg">icons/screen-plots.svg</file>
+    <file alias="screen-settings.svg">icons/screen-settings.svg</file>
+</qresource>
+</RCC>

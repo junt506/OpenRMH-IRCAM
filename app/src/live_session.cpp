@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+#include "live_session.h"
+
+#include "ircam/camera/usb_path.h"
+#include "ircam/live_camera.h"
+#include "ircam/palettes.h"
+
+namespace ircam::app {
+
+LiveSession::LiveSession(QObject* parent) : QObject(parent) {
+    timer_.setInterval(5);  // well under the camera's 40 ms; each tick takes at most the newest frame
+    connect(&timer_, &QTimer::timeout, this, &LiveSession::tick);
+}
+
+LiveSession::~LiveSession() { close(); }
+
+bool LiveSession::open(std::unique_ptr<cam::ICameraBackend> backend, const cam::DeviceInfo& device, QString* error, int cameraIndex) {
+    close();
+    std::string message;
+    if (!backend || !backend->open(device, &message)) {
+        if (error) *error = QString::fromStdString(message.empty() ? "could not open the camera" : message);
+        return false;
+    }
+    const cam::FrameFormat f = backend->format();
+    const int index = cameraIndex >= 0 ? cameraIndex : (device.models.empty() ? -1 : device.models.front());
+    auto setup = setupLiveCamera(index, f.width, f.height, &message);
+    if (!setup) {
+        backend->close();
+        if (error) *error = QString::fromStdString(message);
+        return false;
+    }
+    camera_ = std::move(*setup);
+    pipeline_ = std::make_unique<LivePipeline>(*camera_);
+    emit pipelineChanged(pipeline_.get());
+    backend_ = std::move(backend);
+    device_ = device;
+    lutPending_ = true;  // the legacy connect runs the calibrate sequence on the first frame
+    haveFrame_ = false;
+    processed_ = 0;
+    arrived_ = 0;
+    arrivedSeen_ = 0;
+    lost_ = 0;
+    fps_ = 0.0;
+    windowStart_ = 0;
+    window_.start();
+    usbPort_.clear();
+    if (device.backend == "v4l2")
+        if (const auto port = cam::usbPortOf(device.id)) usbPort_ = QString::fromStdString(*port);
+    lostReported_ = false;
+    sinceArrival_.start();
+    if (!backend_->start([this](const cam::Frame& frame) {
+            buffer_.back() = frame;
+            buffer_.publish();
+            lost_.fetch_add(frame.lost, std::memory_order_relaxed);
+            arrived_.fetch_add(1, std::memory_order_relaxed);
+        },
+                         &message)) {
+        close();
+        if (error) *error = QString::fromStdString(message);
+        return false;
+    }
+    running_ = true;
+    singleTrigger_ = false;
+    timer_.start();
+    emit stateChanged();
+    emit statsChanged();
+    return true;
+}
+
+void LiveSession::close() {
+    timer_.stop();
+    if (backend_) {
+        backend_->stop();  // no callback runs after this returns
+        backend_->close();
+    }
+    backend_.reset();
+    // Drop a frame the old source delivered after the last tick, so the next source does not show it (or calibrate
+    // its look-up table from it).
+    buffer_.update();
+    const bool wasOpen = device_.backend.size() > 0;
+    running_ = false;
+    singleTrigger_ = false;
+    device_ = {};
+    fps_ = 0.0;
+    if (wasOpen) {
+        emit stateChanged();
+        emit statsChanged();
+    }
+}
+
+void LiveSession::setRunning(bool run) {
+    running_ = run;
+    singleTrigger_ = false;
+    emit stateChanged();
+}
+
+void LiveSession::triggerSingleFrame() {
+    running_ = false;
+    singleTrigger_ = true;
+    emit stateChanged();
+}
+
+void LiveSession::setUnit(const QString& unit, float scale, float offset) {
+    unit_ = unit;
+    settings_.unitScale = scale;
+    settings_.unitOffset = offset;
+    emit stateChanged();
+}
+
+void LiveSession::setLivePalette(int index) {
+    if (index < 0 || index >= kPaletteCount || index == settings_.livePalette) return;
+    settings_.livePalette = index;
+    emit stateChanged();
+}
+
+void LiveSession::setDualPalette(int index) {
+    if (index < 0 || index >= kPaletteCount || index == settings_.dualPalette) return;
+    settings_.dualPalette = index;
+    emit stateChanged();
+}
+
+void LiveSession::setBackgroundPalette(int index) {
+    if (index < 0 || index >= kPaletteCount || index == settings_.backgroundPalette) return;
+    settings_.backgroundPalette = index;
+    emit stateChanged();
+}
+
+QStringList LiveSession::paletteNames() {
+    QStringList names;
+    for (int i = 0; i < kPaletteCount; i++) names << QString::fromLatin1(palette(i).name.data(), int(palette(i).name.size()));
+    return names;
+}
+
+void LiveSession::setUpscale(render::Upscale upscale) {
+    upscale_ = upscale;
+    emit stateChanged();
+}
+
+void LiveSession::setFixedAspect(bool fixed) {
+    fixedAspect_ = fixed;
+    emit stateChanged();
+}
+
+void LiveSession::tick() {
+    // Lost-camera watchdog: the backend has stopped delivering (unplugged, or a replay ran out).
+    const std::uint64_t arrived = arrived_.load(std::memory_order_relaxed);
+    if (arrived != arrivedSeen_) {
+        arrivedSeen_ = arrived;
+        sinceArrival_.restart();
+        lostReported_ = false;
+    } else if (!lostReported_ && sinceArrival_.elapsed() > kLostAfterMs) {
+        lostReported_ = true;
+        emit cameraError(QStringLiteral("Connection To The Thermal Camera Was Lost!"));
+    }
+    if (window_.elapsed() >= 500) {
+        fps_ = double(arrived - windowStart_) * 1000.0 / double(window_.restart());
+        windowStart_ = arrived;
+        emit statsChanged();
+    }
+    if (processPendingFrame()) emit frameProcessed();
+}
+
+QString LiveSession::statusText() const {
+    if (!isOpen()) return QStringLiteral("NO CAMERA");
+    QString text = QString::fromStdString(device_.name);
+    if (!usbPort_.isEmpty()) text += QStringLiteral(" · ") + usbPort_;
+    text += QStringLiteral(" · %1 FPS · LOST %2").arg(fps_, 0, 'f', 1).arg(lostFrames());
+    return text;
+}
+
+bool LiveSession::processPendingFrame() {
+    if (!pipeline_ || !buffer_.update()) return false;
+    if (!running_ && !singleTrigger_) return false;  // Stop: the newest frame is taken and dropped
+    const bool single = singleTrigger_;
+    singleTrigger_ = false;
+    const cam::Frame& frame = buffer_.front();
+    if (lutPending_) {
+        pipeline_->regenerateLookUpTable(frame.data);
+        lutPending_ = false;
+    }
+    pipeline_->process(frame.data, settings_);
+    haveFrame_ = true;
+    processed_++;
+    if (single) emit stateChanged();
+    return true;
+}
+
+}  // namespace ircam::app

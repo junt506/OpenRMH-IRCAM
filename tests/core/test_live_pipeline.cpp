@@ -4,6 +4,7 @@
 // LivePipeline against the legacy live-view sequence (RMH_ThermalViewer_ImageProcessingSequence), on a synthetic P2
 // frame (pool 4: YUYV 256x386, rows 194.. raw little-endian, row 193 the FF00 marker).
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -113,6 +114,20 @@ TEST_CASE("live pipeline: readTemperatures re-reads the last frame in another un
     CHECK(g.maximum == f.maximum);
     CHECK(g.centre == f.centre);
     CHECK(g.average == f.average);
+}
+
+TEST_CASE("live pipeline: temperatureAt reads the last frame in its unit") {
+    Fixture fx;
+    LiveViewSettings s;
+    s.sharpening = false;
+    CHECK(std::isnan(fx.pipe->temperatureAt(0, 0)));  // no frame yet
+    const auto& f = fx.pipe->process(fx.frame, s);
+    CHECK(fx.pipe->temperatureAt(100, 50) == f.maximum);
+    CHECK(fx.pipe->temperatureAt(10, 150) == f.minimum);
+    fx.pipe->readTemperatures(1.8f, 32.0f);
+    CHECK(fx.pipe->temperatureAt(100, 50) == fx.temp(21000) * 1.8f + 32.0f);
+    CHECK(std::isnan(fx.pipe->temperatureAt(256, 0)));
+    CHECK(std::isnan(fx.pipe->temperatureAt(0, 192)));
 }
 
 TEST_CASE("live pipeline: the manual ends feed the temperature AGC as the legacy calls do") {
