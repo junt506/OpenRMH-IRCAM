@@ -415,6 +415,9 @@ private slots:
 
     void catalogExplainsACameraWhoseVideoCouldNotStart() {
         // The camera is on USB (lsusb lists it) but no /dev/video exists: Settings says why instead of showing nothing.
+#ifndef __linux__
+        QSKIP("sysfs is Linux-only (and ':' cannot appear in Windows file names)");
+#endif
         QTemporaryDir sys;
         const QString cam = sys.path() + QStringLiteral("/bus/usb/devices/5-1");
         QDir().mkpath(cam + QStringLiteral("/5-1:1.0"));

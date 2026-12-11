@@ -65,7 +65,7 @@ jobs:
       - name: Test
         # The GUI tests need OpenGL 3.3, which these runners lack; they run on Fedora under Xvfb. The session and
         # tracker-motion tests need no GL and run here too.
-        run: ctest --preset windows-msvc-release -E "^app[.](live_view|viewfinder)$"
+        run: ctest --preset windows-msvc-release --output-on-failure -E "^app[.](live_view|viewfinder)$"
 
   fuzz:
     # File-loader fuzz targets (tests/fuzz) under libFuzzer + ASan/UBSan, 60 s each from seeds the core writes.
