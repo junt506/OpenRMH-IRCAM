@@ -8,6 +8,7 @@
 
 #include "ircam/camera/replay_backend.h"
 #include "ircam/camera/synthetic_backend.h"
+#include "ircam/camera/usb_path.h"
 #include "ircam/cameras.h"
 #include "live_session.h"
 #include "status_log.h"
@@ -40,6 +41,17 @@ void SourceCatalog::refresh() {
     if (!openedFile_.isEmpty()) {
         names_ << openedFile_;
         keys_ << QStringLiteral("file:") + openedFile_;
+    }
+    problem_.clear();
+    for (const auto& d : cam::unboundVideoDevices(sysRoot_.toStdString())) {
+        if (!problem_.isEmpty()) problem_ += QLatin1Char('\n');
+        problem_ += QStringLiteral("%1 (%2:%3) is on USB port %4, but its video could not start, so it cannot be listed. "
+                                   "This is usually a cable problem: try another cable, remove couplers or extensions, "
+                                   "or use another USB port.")
+                        .arg(QString::fromStdString(d.product.empty() ? "A camera" : d.product))
+                        .arg(d.id.vid, 4, 16, QLatin1Char('0'))
+                        .arg(d.id.pid, 4, 16, QLatin1Char('0'))
+                        .arg(QString::fromStdString(d.port));
     }
     emit changed();
 }

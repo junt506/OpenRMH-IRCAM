@@ -50,10 +50,20 @@ struct EnumerationFailure {
     unsigned errors = 0;       // failed address/descriptor steps
     bool gaveUp = false;       // the kernel logged "unable to enumerate USB device" after the last success
     std::string lastTime;      // the log line's timestamp, as written
+    bool videoFailed = false;  // enumerated, but uvcvideo's probe failed (no /dev/video: e.g. -71 on a bad cable)
 };
 
 // Ports whose most recent enumeration in the log failed. Lines of `journalctl -k` / dmesg; a later "New USB device
 // found" on the same port clears it.
 std::vector<EnumerationFailure> parseEnumerationFailures(std::string_view kernelLog);
+
+// USB devices with a video-class interface (bInterfaceClass 0e) that no driver claimed: the computer sees the camera
+// (lsusb lists it) but its video could not start, so no /dev/video exists and no app can open it.
+struct UnboundVideoDevice {
+    std::string port;      // "5-1"
+    UsbId id;
+    std::string product;
+};
+std::vector<UnboundVideoDevice> unboundVideoDevices(const std::filesystem::path& sysRoot);
 
 }  // namespace ircam::cam

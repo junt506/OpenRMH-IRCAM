@@ -164,6 +164,24 @@ std::vector<EnumerationFailure> parseEnumerationFailures(std::string_view log) {
         const std::string_view line = log.substr(start, end - start);
         start = end + 1;
 
+        // "uvcvideo 5-1:1.0: probe with driver uvcvideo failed with error -71": found, but the video never started.
+        if (const auto uvc = line.find(" uvcvideo "); uvc != std::string_view::npos &&
+                                                       line.find("probe with driver uvcvideo failed") != std::string_view::npos) {
+            const auto start2 = uvc + 10;
+            const auto colon2 = line.find(':', start2);
+            if (colon2 != std::string_view::npos) {
+                const std::string port(line.substr(start2, colon2 - start2));
+                if (looksLikePort(port)) {
+                    const auto kernel = line.find(" kernel:");
+                    const std::string_view head = line.substr(0, kernel == std::string_view::npos ? 0 : kernel);
+                    const auto host = head.rfind(' ');
+                    EnumerationFailure& f = at(port);
+                    f.videoFailed = true;
+                    f.lastTime = std::string(host == std::string_view::npos ? head : head.substr(0, host));
+                }
+            }
+            continue;
+        }
         const auto usb = line.find(" usb ");
         if (usb == std::string_view::npos) continue;
         const auto colon = line.find(": ", usb + 5);
@@ -206,8 +224,41 @@ std::vector<EnumerationFailure> parseEnumerationFailures(std::string_view log) {
     std::vector<EnumerationFailure> out;
     for (const std::string& port : order) {
         const EnumerationFailure& f = state[port];
-        if (f.errors > 0 || f.gaveUp) out.push_back(f);
+        if (f.errors > 0 || f.gaveUp || f.videoFailed) out.push_back(f);
     }
+    return out;
+}
+
+std::vector<UnboundVideoDevice> unboundVideoDevices(const std::filesystem::path& sysRoot) {
+    std::vector<UnboundVideoDevice> out;
+    std::error_code ec;
+    const std::filesystem::path devices = sysRoot / "bus" / "usb" / "devices";
+    if (!std::filesystem::is_directory(devices, ec)) return out;
+    auto readText = [](const std::filesystem::path& p) {
+        std::ifstream in(p);
+        std::string s;
+        std::getline(in, s);
+        return s;
+    };
+    for (const auto& entry : std::filesystem::directory_iterator(devices, ec)) {
+        const std::string name = entry.path().filename().string();
+        if (!looksLikePort(name)) continue;  // interfaces ("5-1:1.0") and root hubs ("usb5") are skipped
+        const std::filesystem::path dir = entry.path();
+        bool unbound = false;
+        for (const auto& child : std::filesystem::directory_iterator(dir, ec)) {
+            const std::string c = child.path().filename().string();
+            if (c.rfind(name + ":", 0) != 0) continue;
+            if (readText(child.path() / "bInterfaceClass") == "0e" && !std::filesystem::exists(child.path() / "driver", ec)) unbound = true;
+        }
+        if (!unbound) continue;
+        UnboundVideoDevice d;
+        d.port = name;
+        d.id.vid = static_cast<std::uint16_t>(std::stoul("0" + readText(dir / "idVendor"), nullptr, 16));
+        d.id.pid = static_cast<std::uint16_t>(std::stoul("0" + readText(dir / "idProduct"), nullptr, 16));
+        d.product = readText(dir / "product");
+        out.push_back(std::move(d));
+    }
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.port < b.port; });
     return out;
 }
 

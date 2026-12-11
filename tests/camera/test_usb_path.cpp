@@ -140,3 +140,47 @@ TEST_CASE("parseEnumerationFailures: the kernel log of the evening of HC-0") {
     CHECK(parseEnumerationFailures("").empty());
     CHECK(parseEnumerationFailures("no usb here\n usb : nothing\n").empty());
 }
+
+TEST_CASE("parseEnumerationFailures: found on USB, but the video driver could not start it (2026-12-11 extension cable)") {
+    // Enumeration succeeded after retries, then uvcvideo's first video request failed: no /dev/video, no camera in the
+    // app, while lsusb shows the device. That is a failure too.
+    const char* log =
+        "Dec 11 13:36:15 fedora kernel: usb 5-1: device not accepting address 12, error -71\n"
+        "Dec 11 13:36:16 fedora kernel: usb 5-1: New USB device found, idVendor=3474, idProduct=4281, bcdDevice= 2.00\n"
+        "Dec 11 13:36:16 fedora kernel: uvcvideo 5-1:1.0: Found UVC 1.10 device Camera (3474:4281)\n"
+        "Dec 11 13:36:16 fedora kernel: uvcvideo 5-1:1.1: Failed to query (GET_CUR) UVC probe control : -71 (exp. 34).\n"
+        "Dec 11 13:36:16 fedora kernel: uvcvideo 5-1:1.1: Failed to initialize the device (-71).\n"
+        "Dec 11 13:36:16 fedora kernel: uvcvideo 5-1:1.0: probe with driver uvcvideo failed with error -71\n";
+    const auto failures = parseEnumerationFailures(log);
+    REQUIRE(failures.size() == 1);
+    CHECK(failures[0].port == "5-1");
+    CHECK(failures[0].videoFailed);
+    CHECK(failures[0].errors == 0);  // the address errors were cleared by the later success
+    CHECK(failures[0].lastTime == "Dec 11 13:36:16");
+    // A later successful start clears it.
+    const std::string fixed = std::string(log) +
+        "Dec 11 13:50:00 fedora kernel: usb 5-1: New USB device found, idVendor=3474, idProduct=4281, bcdDevice= 2.00\n"
+        "Dec 11 13:50:00 fedora kernel: uvcvideo 5-1:1.0: Found UVC 1.10 device Camera (3474:4281)\n";
+    CHECK(parseEnumerationFailures(fixed).empty());
+}
+
+TEST_CASE("unboundVideoDevices: a video-class interface no driver claimed") {
+    FakeSys sys;
+    const fs::path hub = sys.controller("0000:13:00.3", "0x1022", "0x15b6", 5);
+    const fs::path cam = sys.device(hub, "5-1", "3474", "4281", "Camera");
+    FakeSys::put(cam / "5-1:1.0" / "bInterfaceClass", "0e");  // video control: no driver link
+    FakeSys::put(cam / "5-1:1.1" / "bInterfaceClass", "0e");
+    const fs::path mouse = sys.device(hub, "5-2", "046d", "c52b", "Receiver");
+    FakeSys::put(mouse / "5-2:1.0" / "bInterfaceClass", "03");  // not video: ignored
+    const fs::path webcam = sys.device(hub, "5-3", "046d", "0943", "Brio");
+    FakeSys::put(webcam / "5-3:1.0" / "bInterfaceClass", "0e");
+    fs::create_directories(sys.root / "bus" / "usb" / "drivers" / "uvcvideo");
+    fs::create_directory_symlink(sys.root / "bus" / "usb" / "drivers" / "uvcvideo", webcam / "5-3:1.0" / "driver");
+    const auto unbound = unboundVideoDevices(sys.root);
+    REQUIRE(unbound.size() == 1);
+    CHECK(unbound[0].port == "5-1");
+    CHECK(unbound[0].id.vid == 0x3474);
+    CHECK(unbound[0].id.pid == 0x4281);
+    CHECK(unbound[0].product == "Camera");
+    CHECK(unboundVideoDevices(sys.root / "nope").empty());
+}

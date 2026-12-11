@@ -76,6 +76,16 @@ Rectangle {
                     onClicked: settings.sources.refresh()
                 }
             }
+            Text {
+                objectName: "sourceProblem"
+                visible: text.length > 0
+                width: column.width
+                wrapMode: Text.WordWrap
+                text: settings.sources ? settings.sources.problem : ""
+                color: "yellow"   // the legacy warning colour
+                font.family: Theme.numberFont
+                font.pixelSize: 12
+            }
             Row {
                 spacing: 8
                 TextField {

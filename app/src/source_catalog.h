@@ -18,6 +18,7 @@ namespace ircam::app {
 class SourceCatalog : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList names READ names NOTIFY changed)
+    Q_PROPERTY(QString problem READ problem NOTIFY changed)
 public:
     explicit SourceCatalog(QObject* parent = nullptr) : QObject(parent) {}
 
@@ -35,7 +36,12 @@ public:
     // For QML: connect, and on failure write the error to the log as the legacy app does.
     Q_INVOKABLE bool connectTo(int index, ircam::app::LiveSession* session, ircam::app::StatusLog* log);
 
+    // After refresh(): why a camera that is on USB is not offered, or empty. (A video-class device no driver claimed:
+    // the computer sees it, but its video could not start, typically a cable signal problem.)
+    const QString& problem() const { return problem_; }
+
     void addForTest(const QString& name, const QString& key);
+    void setSysRootForTest(const QString& root) { sysRoot_ = root; }
 
 signals:
     void changed();
@@ -43,6 +49,8 @@ signals:
 private:
     QStringList names_, keys_;
     QString openedFile_;
+    QString problem_;
+    QString sysRoot_ = QStringLiteral("/sys");
 };
 
 }  // namespace ircam::app
