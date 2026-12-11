@@ -1,0 +1,1144 @@
+{
+ "ColorBarRangeDialog::ApplyValueButton_Click@ApplyValueButton.Click": {
+  "status": "pending"
+ },
+ "ColorBarRangeDialog::SetColorBarTempRangesButton_Click@SetColorBarTempRangesButton.Click": {
+  "status": "pending"
+ },
+ "EmissivityTableGUI::EmissivityDataGridView_CellDoubleClick@EmissivityDataGridView.CellDoubleClick": {
+  "status": "pending"
+ },
+ "EmissivityTableGUI::EmissivityTableGUI_FormClosing@direct": {
+  "status": "pending"
+ },
+ "EmissivityTableGUI::EmissivityTableGUI_Shown@direct": {
+  "status": "pending"
+ },
+ "InputValueDialog::ApplyValueButton_Click@ApplyValueButton.Click": {
+  "status": "pending"
+ },
+ "InputValueDialog::SetInputValueButton_Click@SetInputValueButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::EnableDisableMouseWheelRotation_Click@toolStripMenuItem2.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::EnableDisableMouseWheelRotation_Click@toolStripMenuItem3.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem11.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem12.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem13.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem14.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem15.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem16.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem17.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem18.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::LiveViewSplitViewToolStripMenuItem_Click@LiveViewSplitViewToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::LiveViewStream_FormClosing@direct": {
+  "status": "pending"
+ },
+ "LiveViewStream::LiveViewStream_Resize@direct": {
+  "status": "pending"
+ },
+ "LiveViewStream::LiveViewStream_Shown@direct": {
+  "status": "pending"
+ },
+ "LiveViewStream::RotateLiveViewCCWStripMenuItem_Click@RotateLiveViewCCWStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::RotateLiveViewCWStripMenuItem_Click@RotateLiveViewCWStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::SetSharpStdDivToolStripMenuItem_Click@SetSharpStdDivToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::ShowUnsharpFalseToolStripMenuItem_Click@ShowUnsharpFalseToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::ShowUnsharpTrueToolStripMenuItem_Click@ShowUnsharpTrueToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::autoToolStripMenuItem_Click@autoToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::bringToFrontToolStripMenuItem1_Click@bringToFrontToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::bringToFrontToolStripMenuItem_Click@bringToFrontToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::centerLabelColorToolStripMenuItem_Click@centerLabelColorToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::changeAllLabelsToolStripMenuItem_Click@changeAllLabelsToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::changeLabelBackgroundColorToolStripMenuItem_Click@changeLabelBackgroundColorToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::changeLabelColorsToolStripMenuItem_Click@changeLabelColorsToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::deleteAllToolStripMenuItem1_Click@deleteAllToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::deleteAllToolStripMenuItem2_Click@deleteAllToolStripMenuItem2.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::deleteAllToolStripMenuItem3_Click@deleteAllToolStripMenuItem3.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::deleteAllToolStripMenuItem_Click@deleteAllToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::disableDefaultToolStripMenuItem_Click@disableDefaultToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::disableToolStripMenuItem2_Click@disableToolStripMenuItem2.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::disableToolStripMenuItem_Click@disableToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::enableBackgroundToolStripMenuItem_Click@enableBackgroundToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::enableBackgroundToolStripMenuItem_Click@disableBackgroundToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::enableDefaultToolStripMenuItem_Click@enableDefaultToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::enableToolStripMenuItem1_Click@enableToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::enableToolStripMenuItem1_Click@disableToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::enableToolStripMenuItem2_Click@enableToolStripMenuItem2.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::enableToolStripMenuItem_Click@enableToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::imageSharpeningStrengthToolStripMenuItem_Click@imageSharpeningStrengthToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::invertLiveViewPaletteToolStripMenuItem_Click@invertLiveViewPaletteToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::invertLiveViewPaletteToolStripMenuItem_Click@invertLiveViewDualPaletteToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::invertLiveViewPaletteToolStripMenuItem_Click@invertColorBarBackgroundPaletteToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::labelPassiveColorToolStripMenuItem_Click@labelPassiveColorToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::labelSeletedColorToolStripMenuItem_Click@labelSeletedColorToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::line1ToolStripMenuItem_Click@line1ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::line1ToolStripMenuItem_Click@line2ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::line1ToolStripMenuItem_Click@line3ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::line1ToolStripMenuItem_Click@line4ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::line1ToolStripMenuItem_Click@line5ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@line1SpectrumToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@line2SpectrumToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@line3SpectrumToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@line4SpectrumToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@line5SpectrumToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI1AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI2AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI3AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI4AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI5AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI6AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI7AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI8AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI9AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@rOI10AreaToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@liveViewToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::liveViewToolStripMenuItem_Click@toolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::manualHighRangeToolStripMenuItem_Click@manualHighRangeToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::manualLowRangeToolStripMenuItem_Click@manualLowRangeToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::manualToolStripMenuItem_Click@manualToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::maxLabelToolStripMenuItem_Click@maxLabelToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::minLabelColorToolStripMenuItem_Click@minLabelColorToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::passiveColorToolStripMenuItem1_Click@passiveColorToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::passiveColorToolStripMenuItem_Click@passiveColorToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI1ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI2ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI3ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI4ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI5ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI6ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI7ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI8ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI9ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOI1ToolStripMenuItem_Click@rOI10ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::rOIBringToFrontToolStripMenuItem_Click@rOIBringToFrontToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::selectedColorToolStripMenuItem1_Click@selectedColorToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::selectedColorToolStripMenuItem_Click@selectedColorToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::setColorBarRangesToolStripMenuItem_Click@setColorBarRangesToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::showFullPaletteToolStripMenuItem_Click@showFullPaletteToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::showRangedPaletteToolStripMenuItem1_Click@ShowRangedPaletteToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize1ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize01ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSizeToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize05ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize02ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize01ToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas1ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas2ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas3ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas4ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas5ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas6ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas7ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas8ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas9ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas10ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::ticksToolStripMenuItem_Click@ticksToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::ticksToolStripMenuItem_Click@ticksToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::ticksToolStripMenuItem_Click@ticksToolStripMenuItem2.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::ticksToolStripMenuItem_Click@ticksToolStripMenuItem3.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::toggleColorBarVisibilityToolStripMenuItem_Click_1@toggleColorBarVisibilityToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::toggleToolsPanelVisibilityToolStripMenuItem_Click@toggleToolsPanelVisibilityToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::undockToolsPanelToolStripMenuItem_Click@undockToolsPanelToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::useDualPaletteToolStripMenuItem_Click@useDualPaletteToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewStream::useLiveViewPaletteToolStripMenuItem_Click@useLiveViewPaletteToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::AddROIMeasButton_Click@AddROIMeasButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::AddTempMeasButton_Click@AddTempMeasButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::AddTempSpecLineButton_Click@AddTempSpecLineButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::CalibrateCameraButton_Click@CalibrateCameraButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::CenterTempTrackButton_Click@CenterTempTrackButton.Click": {
+  "status": "ported",
+  "element": "tool.CenterTempTrackButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::ColorBarBackPaletteComboBox_SelectedIndexChanged@ColorBarBackPaletteComboBox.SelectedIndexChanged": {
+  "status": "ported",
+  "element": "palette.background",
+  "test": "paletteBoxesSetThePalettes"
+ },
+ "LiveViewTools::ColorPaletteComboBox_SelectedIndexChanged@ColorPaletteComboBox.SelectedIndexChanged": {
+  "status": "ported",
+  "element": "palette.live",
+  "test": "paletteBoxesSetThePalettes"
+ },
+ "LiveViewTools::CursorTempTrackButton_Click@CursorTempTrackButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::DualColorPaletteButton_Click@DualColorPaletteButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::DualColorPaletteComboBox_SelectedIndexChanged@DualColorPaletteComboBox.SelectedIndexChanged": {
+  "status": "ported",
+  "element": "palette.dual",
+  "test": "paletteBoxesSetThePalettes"
+ },
+ "LiveViewTools::EnhancedResButton_Click@EnhancedResButton.Click": {
+  "status": "ported",
+  "element": "tool.EnhancedResButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::FixedAspectRatioButton_Click@FixedAspectRatioButton.Click": {
+  "status": "ported",
+  "element": "tool.FixedAspectRatioButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::ImageSharpButton_Click@ImageSharpButton.Click": {
+  "status": "ported",
+  "element": "tool.ImageSharpButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::LiveViewRunStopButton_Click@LiveViewRunStopButton.Click": {
+  "status": "ported",
+  "element": "tool.LiveViewRunStopButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::LiveViewTools_FormClosing@direct": {
+  "status": "pending"
+ },
+ "LiveViewTools::LiveViewTools_Shown@direct": {
+  "status": "pending"
+ },
+ "LiveViewTools::MaxTempTrackButton_Click@MaxTempTrackButton.Click": {
+  "status": "ported",
+  "element": "tool.MaxTempTrackButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::MinTempTrackButton_Click@MinTempTrackButton.Click": {
+  "status": "ported",
+  "element": "tool.MinTempTrackButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::PeriodicTimerTriggerButton_Click@PeriodicTimerTriggerButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::RecordButton_Click@RecordButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::RecordingButton_Click@RecordingButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::SaveTempFrameDataButton_Click@SaveTempFrameDataButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::ShowLineHistButton_Click@ShowLineHistButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::ShowLiveViewStatisticsButton_Click@ShowLiveViewStatisticsButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::SnapshotButton_Click@SnapshotButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::TempRangeButton_Click@TempRangeButton.Click": {
+  "status": "pending"
+ },
+ "LiveViewTools::TempUnitCButton_Click@TempUnitKButton.Click": {
+  "status": "ported",
+  "element": "tool.TempUnitKButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::TempUnitCButton_Click@TempUnitFButton.Click": {
+  "status": "ported",
+  "element": "tool.TempUnitFButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::TempUnitCButton_Click@TempUnitCButton.Click": {
+  "status": "ported",
+  "element": "tool.TempUnitCButton",
+  "test": "viewfinderToolButtonsToggleTheirFeatures"
+ },
+ "LiveViewTools::UltraResolutionButton_Click@UltraResolutionButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::AboutMenuButton_Click@AboutMenuButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::EmissivityMenuButton_Click@EmissivityMenuButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::EmissivityUndockButton_Click@EmissivityUndockButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::LiveViewMenuButton_Click@LiveViewMenuButton.Click": {
+  "status": "ported",
+  "element": "screen.live",
+  "test": "railScreensSwitch"
+ },
+ "MainGUI::LiveViewUndockButton_Click@LiveViewUndockButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::MainGUIUpdateTimer_Tick@MainGUIUpdateTimer.Tick": {
+  "status": "pending"
+ },
+ "MainGUI::MainGUI_FormClosing@direct": {
+  "status": "pending"
+ },
+ "MainGUI::MainGUI_KeyPress@direct": {
+  "status": "pending"
+ },
+ "MainGUI::MainGUI_Shown@direct": {
+  "status": "pending"
+ },
+ "MainGUI::SecondaryProcessingThread_DoWork@SecondaryProcessingThread.DoWork": {
+  "status": "pending"
+ },
+ "MainGUI::SurfacePlotMenuButton_Click@SurfacePlotMenuButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::SurfacePlotUndockButton_Click@SurfacePlotUndockButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::TempMeasMenuButton_Click@TempMeasMenuButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::TempMeasUndockButton_Click@TempMeasUndockButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::ThermalCAMMenuButton_Click@ThermalCAMMenuButton.Click": {
+  "status": "ported",
+  "element": "screen.settings",
+  "test": "railScreensSwitch"
+ },
+ "MainGUI::ThermalCAMUndockButton_Click@ThermalCAMUndockButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::UserGuideButton_Click@UserGuideButton.Click": {
+  "status": "pending"
+ },
+ "MainGUI::VideoStreamThread_DoWork@VideoStreamThread.DoWork": {
+  "status": "pending"
+ },
+ "PopUpDialog::PopUpDialogOKButton_Click@PopUpDialogOKButton.Click": {
+  "status": "pending"
+ },
+ "PopUpDialog::PopUpDontShowChechBox_CheckedChanged@PopUpDontShowChechBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "RMH_Winforms_Library::ThermalCameraGUI_FormClosing@direct": {
+  "status": "pending"
+ },
+ "SplashScreen::timer1_Tick@SplashScreenTimer.Tick": {
+  "status": "pending"
+ },
+ "StatisticsWindow::MaxPeakLabel_Click@MaxPeakLabel.Click": {
+  "status": "pending"
+ },
+ "StatisticsWindow::MinPeakLabel_Click@MinPeakLabel.Click": {
+  "status": "pending"
+ },
+ "StatisticsWindow::TopMostCheckBox_CheckedChanged@TopMostCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::SurfacePlotGUI_FormClosing@direct": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::SurfacePlotGUI_Shown@direct": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem8.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem7.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem6.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem4.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem5.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem2.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem3.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem4.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem5.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem6.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem7.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@xToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@xToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@xToolStripMenuItem2.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@xToolStripMenuItem3.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem8.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem9.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem9.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem10.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem11.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem12.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::pointModeToolStripMenuItem_Click@pointModeToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::pointModeToolStripMenuItem_Click@lineModeToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::pointModeToolStripMenuItem_Click@fillModeToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::resetToDefaultViewToolStripMenuItem_Click@resetToDefaultViewToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::saveSnapshotToolStripMenuItem_Click@saveSnapshotToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::size1ToolStripMenuItem_Click@size1ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::size1ToolStripMenuItem_Click@size2ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::size1ToolStripMenuItem_Click@size3ToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::size1ToolStripMenuItem_Click@size4ToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::size1ToolStripMenuItem_Click@size5ToolStripMenuItem1.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::toolStripMenuItem2_Click@toolStripMenuItem2.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::toolStripMenuItem2_Click@toolStripMenuItem3.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::toolStripMenuItem2_Click@size3ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::toolStripMenuItem2_Click@size4ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "SurfacePlotGUI::toolStripMenuItem2_Click@size5ToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::DataLoggingThread_DoWork@DataLoggingThread.DoWork": {
+  "status": "pending"
+ },
+ "TempMeasGUI::TempMeasGUI_FormClosing@direct": {
+  "status": "pending"
+ },
+ "TempMeasGUI::TempMeasGUI_Shown@direct": {
+  "status": "pending"
+ },
+ "TempMeasGUI::clearPlotToolStripMenuItem_Click@clearPlotToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::hIdeBoxToolStripMenuItem_Click@hIdeBoxToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::hideGridToolStripMenuItem_Click@hideGridToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::showBoxToolStripMenuItem_Click@showBoxToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::showGridToolStripMenuItem_Click@showGridToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::startDataLoggingToolStripMenuItem_Click@startDataLoggingToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::stopDataLoggingToolStripMenuItem_Click@stopDataLoggingToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem5.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem6.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem7.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem8.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem9.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem10.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::toolStripMenuItem2_Click@toolStripMenuItem2.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::toolStripMenuItem2_Click@toolStripMenuItem3.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::toolStripMenuItem2_Click@ticksToolStripMenuItem.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::toolStripMenuItem2_Click@ticksToolStripMenuItem4.Click": {
+  "status": "pending"
+ },
+ "TempMeasGUI::toolStripMenuItem2_Click@ticksToolStripMenuItem12.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm4TriggerEventResetButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm5TriggerEventResetButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm3TriggerEventResetButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm1TriggerEventResetButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm2TriggerEventResetButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::AlarmSoundTimer_Tick@AlarmSoundTimer.Tick": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::AlarmTriggerEventTimer_Tick@AlarmTriggerEventTimer.Tick": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::AlarmTriggerEventsIntervalUpDown_ValueChanged@AlarmTriggerEventsIntervalUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::AutoCalMenuButton_Click@AutoCalMenuButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::AutoCalTimer_Tick@AutoCalTimer.Tick": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::AutoShutterCalButton_Click@AutoShutterCalButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::CameraConfigMenuButton_Click@CameraConfigMenuButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::CameraSourceDropList_SelectedIndexChanged@CameraSourceDropList.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::ChangeCSVDefaultPathButton_Click@ChangeCSVDefaultPathButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::ChangeRecordingDefaultPathButton_Click@ChangeRecordingDefaultPathButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::ChangeSnapDefaultPathButton_Click@ChangeSnapDefaultPathButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::ComboBox_MouseWheelDisable@direct": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::ConnectButton_Click@ConnectButton.Click": {
+  "status": "ported",
+  "element": "connect",
+  "test": "settingsConnectsAndShowsStream"
+ },
+ "ThermalCameraGUI::ConnectTCAMMenuButton_Click@ConnectTCAMMenuButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataLoggingCSVDelimiterCombiBox_SelectedIndexChanged@DataLoggingCSVDelimiterCombiBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataLoggingSettingsMenuButton_Click@DataLoggingSettingsMenuButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet10CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet9CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet8CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet7CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet6CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet5CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet4CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet3CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet2CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet1CheckBox.CheckStateChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet10ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet9ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet8ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet7ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet6ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet5ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet4ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet3ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet2ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet1ColorPanel.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet1ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet10ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet9ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet8ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet7ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet6ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet5ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet4ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet3ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet2ComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet10UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet9UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet8UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet7UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet6UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet5UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet4UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet3UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet2UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet1UpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DisconnectButton_Click@DisconnectButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::DriftCalTimer_Tick@DriftCalTimer.Tick": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::EnableAlarmTriggerEventsCheckBox_CheckedChanged@EnableAlarmTriggerEventsCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::FullFrameTempDataCSVDelimiterCombiBox_SelectedIndexChanged@FullFrameTempDataCSVDelimiterCombiBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::IncludeColorbarSnapButton_Click@IncludeColorbarSnapButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent1EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent2EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent3EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent4EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent5EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::PeriodicTriggerConfigMenuButton_Click@PeriodicTriggerConfigMenuButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::PeriodicTriggerTimer_Tick@PeriodicTriggerTimer.Tick": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::ReadCameraConfigButton_Click@ReadCameraConfigButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::ReadIntCameraTempsButton_Click@ReadIntCameraTempsButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::RecoverDefaultCameraSettingsButton_Click@RecoverDefaultCameraSettingsButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::SaveRawAnalysisRecordingButton_Click@SaveRawAnalysisRecordingButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::SaveRawSensorSnapButton_Click@SaveRawSensorSnapButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::SensorDriftCalButton_Click@SensorDriftCalButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::SensorDriftCalUpDown_ValueChanged@SensorDriftCalUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::SetCameraConfigButton_Click@SetCameraConfigButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::SnapshotConfigMenuButton_Click@SnapshotConfigMenuButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm1AlarmTypeComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm2AlarmTypeComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm3AlarmTypeComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm4AlarmTypeComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm5AlarmTypeComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm1DataSourceComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm2DataSourceComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm3DataSourceComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm4DataSourceComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm5DataSourceComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm1EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm2EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm3EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm4EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm5EnableCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm5HighTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm4HighTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm3HighTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm2HighTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm1HighTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm1LowTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm5LowTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm2LowTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm3LowTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm4LowTempThresUpDown.ValueChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm1TriggerActionComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm2TriggerActionComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm3TriggerActionComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm4TriggerActionComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm5TriggerActionComboBox.SelectedIndexChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarmsConfigMenuButton_Click@TempAlarmsConfigMenuButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempAlarmsTriggerSoundCheckBox_CheckedChanged@TempAlarmsTriggerSoundCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::TempPlotDataSetSettingsMenuButton_Click@TempPlotDataSetSettingsMenuButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::ThermalCameraGUI_FormClosing@direct": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::ThermalCameraGUI_Shown@direct": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::UseWinSnippingToolButton_Click@UseWinSnippingToolButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::UseWinSnippingToolButton_Click@UseWin11ScreenRecordToolButton.Click": {
+  "status": "pending"
+ },
+ "ThermalCameraGUI::VideoRecordingMenuButton_Click@VideoRecordingMenuButton.Click": {
+  "status": "pending"
+ },
+ "UserGuideViewerGUI::UserGuideViewerGUI_FormClosing@direct": {
+  "status": "pending"
+ },
+ "UserGuideViewerGUI::UserGuideViewerGUI_Shown@direct": {
+  "status": "pending"
+ },
+ "VideoPlayBackTools::BackwardStepButton_Click@BackwardStepButton.Click": {
+  "status": "pending"
+ },
+ "VideoPlayBackTools::ForwardStepButton_Click@ForwardStepButton.Click": {
+  "status": "pending"
+ },
+ "VideoPlayBackTools::FrameTrackBar_ValueChanged@FrameTrackBar.ValueChanged": {
+  "status": "pending"
+ },
+ "VideoPlayBackTools::PlayStopButton_Click@PlayStopButton.Click": {
+  "status": "pending"
+ },
+ "VideoPlayBackTools::PlayTimer_Tick@PlayTimer.Tick": {
+  "status": "pending"
+ },
+ "VideoPlayBackTools::TopMostCheckBox_CheckedChanged@TopMostCheckBox.CheckedChanged": {
+  "status": "pending"
+ },
+ "VideoPlayBackTools::VideoPlayBackTools_FormClosing@direct": {
+  "status": "pending"
+ },
+ "VideoPlayBackTools::VideoPlayBackTools_Shown@direct": {
+  "status": "pending"
+ },
+ "WelcomeScreen::WelcomeScreen_FormClosing@direct": {
+  "status": "pending"
+ },
+ "WelcomeScreen::WelcomeScreen_Shown@direct": {
+  "status": "pending"
+ },
+ "WelcomeScreen::linkLabel1_LinkClicked@linkLabel1.LinkClicked": {
+  "status": "pending"
+ }
+}

@@ -28,6 +28,7 @@ set_tests_properties(app.tracker_motion PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=
 if(TARGET ircam_quick)
     add_executable(ircam_viewfinder_tests test_viewfinder.cpp)
     target_link_libraries(ircam_viewfinder_tests PRIVATE ircam_quickplugin ircam_quick Qt6::Test)
+    target_compile_definitions(ircam_viewfinder_tests PRIVATE IRCAM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     ircam_set_warnings(ircam_viewfinder_tests)
     add_test(NAME app.viewfinder COMMAND ircam_viewfinder_tests)
     set_tests_properties(app.viewfinder PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")

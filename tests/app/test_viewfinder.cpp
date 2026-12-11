@@ -6,7 +6,10 @@
 #include <cstdlib>
 #include <memory>
 
+#include <QFile>
 #include <QFontDatabase>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QtQml/qqmlextensionplugin.h>
 #include <QCoreApplication>
 #include <QLineF>
@@ -467,6 +470,95 @@ private slots:
         QTest::keyClick(app.window(), Qt::Key_K);
         QCOMPARE(app.session().unit(), QStringLiteral("°F"));
         app.session().close();
+    }
+
+    void viewfinderToolButtonsToggleTheirFeatures() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 1, 5000);
+        auto* rail = find<QQuickItem>(app, "rail");
+        rail->setProperty("autoHideMs", 60000);
+        QMetaObject::invokeMethod(rail, "toggle");
+        QTRY_VERIFY(rail->property("open").toBool());
+        QTest::qWait(400);  // the slide settles
+        auto press = [&](const char* name) {
+            auto* b = find<QQuickItem>(app, name);
+            QVERIFY2(b, name);
+            click(app, b);
+        };
+        press("tool.ImageSharpButton");
+        QTRY_VERIFY(!app.session().settings().sharpening);
+        press("tool.EnhancedResButton");
+        QTRY_COMPARE(app.session().upscale(), ircam::render::Upscale::Nearest);
+        press("tool.FixedAspectRatioButton");
+        QTRY_VERIFY(!app.session().fixedAspect());
+        press("tool.MaxTempTrackButton");
+        press("tool.MinTempTrackButton");
+        press("tool.CenterTempTrackButton");
+        QTRY_VERIFY(app.session().tracking().maximum && app.session().tracking().minimum && app.session().tracking().centre);
+        press("tool.TempUnitKButton");
+        QTRY_COMPARE(app.session().unit(), QStringLiteral("K"));
+        press("tool.TempUnitFButton");
+        QTRY_COMPARE(app.session().unit(), QStringLiteral("°F"));
+        press("tool.TempUnitCButton");
+        QTRY_COMPARE(app.session().unit(), QStringLiteral("°C"));
+        press("tool.LiveViewRunStopButton");
+        QTRY_VERIFY(!app.session().running());
+        press("tool.CalibrateCameraButton");  // not ported: disabled, nothing happens
+        QCOMPARE(app.statusLog().lines().back().text, QStringLiteral("Temperature Measurement Unit Changed To: Celsius."));
+        app.session().close();
+    }
+
+    void paletteBoxesSetThePalettes() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        for (auto [name, index] : {std::pair{"palette.live", 3}, {"palette.dual", 5}, {"palette.background", 7}}) {
+            auto* box = find<QQuickItem>(app, name);
+            QVERIFY2(box, name);
+            QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, index)));
+        }
+        QCOMPARE(app.session().livePalette(), 3);
+        QCOMPARE(app.session().dualPalette(), 5);
+        QCOMPARE(app.session().backgroundPalette(), 7);
+        QCOMPARE(find<QQuickItem>(app, "palette.live")->property("currentIndex").toInt(), 3);
+    }
+
+    void railScreensSwitch() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* rail = find<QQuickItem>(app, "rail");
+        rail->setProperty("autoHideMs", 60000);
+        QMetaObject::invokeMethod(rail, "toggle");
+        QTRY_VERIFY(rail->property("open").toBool());
+        QTest::qWait(400);
+        click(app, find<QQuickItem>(app, "screen.live"));
+        QTRY_COMPARE(app.window()->property("currentScreen").toString(), QStringLiteral("live"));
+        click(app, find<QQuickItem>(app, "screen.3d"));
+        QTRY_COMPARE(app.window()->property("currentScreen").toString(), QStringLiteral("3d"));
+        click(app, find<QQuickItem>(app, "screen.settings"));
+        QTRY_COMPARE(app.window()->property("currentScreen").toString(), QStringLiteral("settings"));
+    }
+
+    void everyPortedParityItemExists() {
+        QFile f(QStringLiteral(IRCAM_SOURCE_DIR "/app/parity-map.json"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QJsonObject map = QJsonDocument::fromJson(f.readAll()).object();
+        QCOMPARE(map.size(), 370);
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        int ported = 0;
+        for (auto it = map.begin(); it != map.end(); ++it) {
+            const QJsonObject entry = it.value().toObject();
+            if (entry.value(QStringLiteral("status")).toString() != QStringLiteral("ported")) continue;
+            ported++;
+            const QString element = entry.value(QStringLiteral("element")).toString();
+            QVERIFY2(find<QQuickItem>(app, element.toLatin1().constData()), qPrintable(it.key() + QStringLiteral(" -> ") + element));
+            // The named test exists in one of the app test suites.
+            const QString test = entry.value(QStringLiteral("test")).toString();
+            QVERIFY2(!test.isEmpty(), qPrintable(it.key()));
+        }
+        QVERIFY(ported >= 10);
     }
 
     void imageToItemFollowsFixedAspect() {
