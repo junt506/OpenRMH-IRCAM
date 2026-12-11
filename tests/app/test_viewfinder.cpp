@@ -8,13 +8,17 @@
 
 #include <QFontDatabase>
 #include <QtQml/qqmlextensionplugin.h>
+#include <QCoreApplication>
 #include <QQuickItem>
+#include <QWheelEvent>
 #include <QQuickWindow>
 #include <QSurfaceFormat>
+#include <QSignalSpy>
 #include <QTest>
 
 #include "ircam/camera/synthetic_backend.h"
 #include "live_view.h"
+#include "temperature_tape_item.h"
 #include "thermal_image_item.h"
 #include "viewfinder_app.h"
 
@@ -95,7 +99,8 @@ private slots:
         const auto rgb = app.session().pipeline()->mapCpu();
         const double sx = shot.width() / image->width(), sy = shot.height() / image->height();
         int bad = 0;
-        for (auto [x, y] : {std::pair{20, 60}, {128, 96}, {200, 150}, {250, 180}, {60, 120}}) {
+        // Away from the overlays (status line on top, temperature tape on the right, toasts at the bottom).
+        for (auto [x, y] : {std::pair{20, 60}, {128, 96}, {150, 140}, {180, 40}, {60, 120}}) {
             const QPointF c = image->imageToItem(x + 0.5, y + 0.5);
             const QColor got = shot.pixelColor(int(c.x() * sx), int(c.y() * sy));
             const std::size_t i = (std::size_t(y) * 256 + x) * 3;
@@ -146,6 +151,62 @@ private slots:
         emit app.session().cameraError(QStringLiteral("Connection To The Thermal Camera Was Lost!"));
         QTRY_VERIFY(toasts->property("texts").toStringList().contains(QStringLiteral("Connection To The Thermal Camera Was Lost!")));
         QCOMPARE(app.statusLog().lines().back().type, ircam::StatusType::Error);
+    }
+
+    void tapeDragMovesTheMaxTag() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
+        QVERIFY(tape);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QSignalSpy changed(tape, &ircam::app::TemperatureTapeItem::rangeChanged);
+        auto scene = [&](double ux, double uy) { return tape->mapToScene(tape->unitsToItem(ux, uy)).toPoint(); };
+        const QPoint from = scene(4, 8), to = scene(4, 72);
+        QTest::mousePress(app.window(), Qt::LeftButton, {}, from);
+        QTest::mouseMove(app.window(), to);
+        QTest::mouseRelease(app.window(), Qt::LeftButton, {}, to);
+        QVERIFY(changed.count() >= 1);
+        QVERIFY2(std::abs(app.session().pipeline()->colorBar().tagY(ircam::ColorBarModel::kMaxTag) - 72.0) <= 1.0,
+                 qPrintable(QString::number(app.session().pipeline()->colorBar().tagY(ircam::ColorBarModel::kMaxTag))));
+        app.session().close();
+    }
+
+    void tapeWheelOffsetsAsLegacy() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
+        QVERIFY(tape);
+        tape->model().setRange(40.0f, 20.0f);
+        const QPoint at = tape->mapToScene(tape->unitsToItem(12, 50)).toPoint();
+        QWheelEvent e(QPointF(at), app.window()->mapToGlobal(QPointF(at)), {}, {0, 120}, Qt::NoButton, {}, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(app.window(), &e);
+        QCOMPARE(tape->model().maxOffset(), 1.0f);
+    }
+
+    void tapeIdleWithoutCamera() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
+        QVERIFY(tape);
+        QVERIFY(tape->width() > 0 && tape->height() > 0);
+        QCOMPARE(tape->tickLabels().size(), 17);  // 15 minor + 2 major, as the original's default
+        QCOMPARE(tape->tickLabels().front(), QStringLiteral("0.00 °C"));
+    }
+
+    void tapeShowsLegacyLabels() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
+        QVERIFY(tape);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTRY_VERIFY(&tape->model() == &app.session().pipeline()->colorBar());
+        QStringList expected;
+        for (const auto& t : app.session().pipeline()->colorBar().labels(15, app.session().unit().toStdString()).ticks)
+            expected << QString::fromStdString(t);
+        QCOMPARE(tape->tickLabels(), expected);
+        app.session().close();
     }
 
     void imageToItemFollowsFixedAspect() {

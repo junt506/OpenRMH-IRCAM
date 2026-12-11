@@ -19,6 +19,16 @@ Item {
 
     Brackets { anchors.fill: parent }
 
+    TemperatureTape {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 30
+        anchors.topMargin: 46
+        anchors.bottomMargin: 46
+        session: viewfinder.session
+    }
+
     StatusLine {
         anchors.left: parent.left
         anchors.top: parent.top

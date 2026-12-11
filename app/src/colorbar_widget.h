@@ -27,6 +27,10 @@
 
 namespace ircam::app {
 
+// The palette index the colour-bar strip shows at height y of a bar `height` tall (the 24 x 272 unit scene: strip
+// from 8 to 264 units; GL_NEAREST over 0..16384/16400, top 16 entries never shown), or -1 outside the strip.
+int colorBarPaletteIndex(double y, double height, bool inverted);
+
 class ColorBarWidget : public QWidget {
     Q_OBJECT
 public:

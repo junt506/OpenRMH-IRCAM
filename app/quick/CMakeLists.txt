@@ -6,6 +6,7 @@
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 add_library(ircam_quick STATIC
+    temperature_tape_item.h temperature_tape_item.cpp
     thermal_image_item.h thermal_image_item.cpp
     viewfinder_app.h viewfinder_app.cpp
     foreign_types.h
@@ -32,6 +33,7 @@ qt_add_qml_module(ircam_quick
         qml/StatusLine.qml
         qml/Brackets.qml
         qml/Toasts.qml
+        qml/TemperatureTape.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)
