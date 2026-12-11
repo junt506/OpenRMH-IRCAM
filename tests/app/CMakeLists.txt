@@ -23,3 +23,12 @@ target_link_libraries(ircam_tracker_motion_tests PRIVATE ircam_app Qt6::Test)
 ircam_set_warnings(ircam_tracker_motion_tests)
 add_test(NAME app.tracker_motion COMMAND ircam_tracker_motion_tests)
 set_tests_properties(app.tracker_motion PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Qt Quick viewfinder (built when Qt Quick is available).
+if(TARGET ircam_quick)
+    add_executable(ircam_viewfinder_tests test_viewfinder.cpp)
+    target_link_libraries(ircam_viewfinder_tests PRIVATE ircam_quickplugin ircam_quick Qt6::Test)
+    ircam_set_warnings(ircam_viewfinder_tests)
+    add_test(NAME app.viewfinder COMMAND ircam_viewfinder_tests)
+    set_tests_properties(app.viewfinder PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+endif()

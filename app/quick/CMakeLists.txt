@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 qewave and contributors
+#
+# ircam-viewfinder: the Qt Quick main interface (design docs/superpowers/specs/2026-12-10-viewfinder-ui-design.md,
+# ADR-016). Runs on Qt's OpenGL backend so ThermalRenderer draws the image unchanged. Qt is linked dynamically.
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+add_library(ircam_quick STATIC
+    thermal_image_item.h thermal_image_item.cpp
+    viewfinder_app.h viewfinder_app.cpp
+    foreign_types.h
+    ../resources/viewfinder.qrc
+)
+target_include_directories(ircam_quick PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ircam_quick PUBLIC ircam_app Qt6::Quick Qt6::QuickControls2 Qt6::Qml Qt6::OpenGL)
+if(TARGET Qt6::Svg)
+    target_link_libraries(ircam_quick PUBLIC Qt6::Svg)
+endif()
+ircam_set_warnings(ircam_quick)
+
+qt_policy(SET QTP0001 NEW)  # modules under :/qt/qml/, the engine's default import path
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+qt_add_qml_module(ircam_quick
+    URI IrcamUi
+    VERSION 1.0
+    QML_FILES
+        qml/Main.qml
+        qml/Viewfinder.qml
+        qml/Theme.qml
+)
+
+add_executable(ircam-viewfinder main.cpp)
+# The QML module lives in a static library: executables link its plugin and import it (Q_IMPORT_QML_PLUGIN).
+target_link_libraries(ircam-viewfinder PRIVATE ircam_quickplugin ircam_quick)
+ircam_set_warnings(ircam-viewfinder)

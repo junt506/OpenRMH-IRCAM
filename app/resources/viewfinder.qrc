@@ -1,0 +1,6 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/fonts">
+    <file alias="BigShouldersDisplay.ttf">fonts/BigShouldersDisplay.ttf</file>
+    <file alias="MartianMono.ttf">fonts/MartianMono.ttf</file>
+</qresource>
+</RCC>
