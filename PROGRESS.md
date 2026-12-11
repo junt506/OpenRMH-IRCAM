@@ -331,6 +331,20 @@ Design approved by the owner: `docs/superpowers/specs/2026-12-10-viewfinder-ui-d
 - Fonts bundled (OFL): Big Shoulders Display, Martian Mono. Next: plan 2 (spots, lines, ROIs, cursor, dual box, zoom,
   rotation).
 
+### Viewfinder plan 2: measurements (2026-12-11, branch `port/viewfinder-measurements`)
+Plan: `docs/superpowers/plans/2026-12-11-viewfinder-measurements.md`. Zoom/split view and rotation moved to plan 2b.
+- Core: `ircam::spotTemperature` and `ircam::roiStatistics` (`measurements.h`); spot reads clamp to the image (D32).
+- `MeasurementModel` (UI-neutral): spots TM1-TM10, lines 1-5, ROIs 1-10 with the original's limits and warnings,
+  start positions, minimum ROI size, drawing order (the last grabbed on top, in the selected colour), labels in the
+  selected unit, the cursor temperature, label background and colours.
+- Tools 4, 5, 7, 8 and 9 (add spot / line / ROI, cursor, dual palette) through `ToolController`, with the legacy
+  borders (magenta at the limit) and hotkeys; the dual-palette box in `LiveSession` and the renderer.
+- Viewfinder: draggable spots, lines (ends and body) and ROIs (body and four corners), Max/Min marks, the cursor label
+  and the dual box; labels keep clear of the temperature tape.
+- The live view's right-click menu with the original's captions: palette inversion, delete one/all, Delete All, label
+  background, element/crosshair/label colours, "Change Drawing Order" (ROI boxes in front by default, as the original).
+- Parity map: 70 of 370 wirings ported.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
