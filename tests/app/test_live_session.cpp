@@ -12,8 +12,11 @@
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/cameras.h"
 #include "live_session.h"
+#include "source_catalog.h"
+#include "status_log.h"
 
 using ircam::app::LiveSession;
+using ircam::app::SourceCatalog;
 
 namespace {
 
@@ -108,6 +111,69 @@ private slots:
         QVERIFY(openSynthetic(s));
         const auto after = s.framesProcessed();
         QTRY_VERIFY_WITH_TIMEOUT(s.framesProcessed() > after, 5000);
+        s.close();
+    }
+
+    void statusLogKeepsTheLegacy35LineRule() {
+        ircam::app::StatusLog log;
+        QSignalSpy written(&log, &ircam::app::StatusLog::lineWritten);
+        QSignalSpy cleared(&log, &ircam::app::StatusLog::cleared);
+        for (int i = 1; i <= 34; i++) log.writeLine("line " + std::to_string(i), ircam::StatusType::Normal);
+        QCOMPARE(log.lineCount(), 34);
+        QCOMPARE(log.lines().size(), 34);
+        QCOMPARE(log.lines().front().text, QStringLiteral("line 1"));
+        log.writeLine("line 35", ircam::StatusType::Error);  // the counter reaches 35: cleared, then written
+        QCOMPARE(cleared.count(), 1);
+        QCOMPARE(log.lines().size(), 1);
+        QCOMPARE(log.lines().front().text, QStringLiteral("line 35"));
+        QCOMPARE(log.lines().front().type, ircam::StatusType::Error);
+        QCOMPARE(log.lineCount(), 0);
+        log.writeLine("line 36", ircam::StatusType::Success);
+        QCOMPARE(log.lineCount(), 1);
+        QCOMPARE(written.count(), 36);
+        QCOMPARE(written.back().at(0).toString(), QStringLiteral("line 36"));
+        QCOMPARE(ircam::app::StatusLog::colour(ircam::StatusType::Success), QColor(0, 255, 0));
+        QCOMPARE(ircam::app::StatusLog::colour(ircam::StatusType::Warning), QColor(Qt::yellow));
+        QCOMPARE(ircam::app::StatusLog::colour(ircam::StatusType::Error), QColor(Qt::red));
+        QCOMPARE(ircam::app::StatusLog::colour(ircam::StatusType::Normal), QColor(Qt::white));
+    }
+
+    void catalogConnectsSyntheticAndReports() {
+        SourceCatalog catalog;
+        catalog.refresh();
+        QCOMPARE(catalog.keys().front(), QStringLiteral("synthetic"));
+        QCOMPARE(catalog.names().size(), catalog.keys().size());
+        LiveSession s;
+        ircam::app::StatusLog log;
+        QString error;
+        QVERIFY2(catalog.connect(0, s, log, &error), qPrintable(error));
+        QVERIFY(s.isOpen());
+        QCOMPARE(log.lines().back().text, QStringLiteral("Thermal Camera Is Connected And Ready."));
+        QCOMPARE(log.lines().back().type, ircam::StatusType::Success);
+        s.close();
+    }
+
+    void catalogReportsMissingDevice() {
+        SourceCatalog catalog;
+        catalog.addForTest(QStringLiteral("gone"), QStringLiteral("v4l2:does-not-exist"));
+        LiveSession s;
+        ircam::app::StatusLog log;
+        QString error;
+        QVERIFY(!catalog.connect(catalog.keys().size() - 1, s, log, &error));
+        QCOMPARE(error, QStringLiteral("Error: Could Not Connect To The Selected Thermal Camera!"));
+        QVERIFY(!s.isOpen());
+    }
+
+    void catalogOpensARawFile() {
+        SourceCatalog catalog;
+        catalog.setOpenedFile(QStringLiteral(IRCAM_FIXTURE_DIR "/thermal-master-p2/2026-12-09-room-hc1/snapshot.png"));
+        catalog.refresh();
+        QVERIFY(catalog.keys().back().startsWith(QStringLiteral("file:")));
+        LiveSession s;
+        ircam::app::StatusLog log;
+        QString error;
+        QVERIFY2(catalog.connect(catalog.keys().size() - 1, s, log, &error), qPrintable(error));
+        QTRY_VERIFY_WITH_TIMEOUT(s.framesProcessed() >= 1, 5000);
         s.close();
     }
 

@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+#include "source_catalog.h"
+
+#include <memory>
+
+#include "ircam/camera/replay_backend.h"
+#include "ircam/camera/synthetic_backend.h"
+#include "ircam/cameras.h"
+#include "live_session.h"
+#include "status_log.h"
+#ifdef __linux__
+#include "ircam/camera/v4l2_backend.h"
+#endif
+#ifdef _WIN32
+#include "ircam/camera/directshow_backend.h"
+#endif
+
+namespace ircam::app {
+
+void SourceCatalog::refresh() {
+    names_.clear();
+    keys_.clear();
+    names_ << QStringLiteral("Synthetic P2 (made-up scene)");
+    keys_ << QStringLiteral("synthetic");
+#ifdef __linux__
+    for (const auto& d : cam::V4l2Backend().enumerate()) {
+        names_ << QString::fromStdString(d.name + "  " + d.node);
+        keys_ << QStringLiteral("v4l2:") + QString::fromStdString(d.id);
+    }
+#endif
+#ifdef _WIN32
+    for (const auto& d : cam::DirectShowBackend().enumerate()) {
+        names_ << QString::fromStdString(d.name);
+        keys_ << QStringLiteral("directshow:") + QString::fromStdString(d.id);
+    }
+#endif
+    if (!openedFile_.isEmpty()) {
+        names_ << openedFile_;
+        keys_ << QStringLiteral("file:") + openedFile_;
+    }
+    emit changed();
+}
+
+void SourceCatalog::addForTest(const QString& name, const QString& key) {
+    names_ << name;
+    keys_ << key;
+    emit changed();
+}
+
+bool SourceCatalog::connect(int index, LiveSession& session, StatusLog& log, QString* error) {
+    if (index < 0 || index >= keys_.size()) {
+        if (error) *error = QStringLiteral("Error: Could Not Connect To The Selected Thermal Camera!");
+        return false;
+    }
+    const QString key = keys_.at(index);
+    std::unique_ptr<cam::ICameraBackend> backend;
+    int cameraIndex = -1;
+    if (key == QStringLiteral("synthetic")) {
+        backend = std::make_unique<cam::SyntheticP2Backend>();
+    } else if (key.startsWith(QStringLiteral("file:"))) {
+        backend = std::make_unique<cam::ReplayBackend>(std::vector<std::string>{key.mid(5).toStdString()});
+        cameraIndex = kThermalMasterP2;  // a replayed file names no camera model (ledger ruling, Task 1)
+#ifdef __linux__
+    } else if (key.startsWith(QStringLiteral("v4l2:"))) {
+        backend = std::make_unique<cam::V4l2Backend>();
+#endif
+#ifdef _WIN32
+    } else if (key.startsWith(QStringLiteral("directshow:"))) {
+        backend = std::make_unique<cam::DirectShowBackend>();
+#endif
+    }
+    if (!backend) {
+        if (error) *error = QStringLiteral("Error: Could Not Connect To The Selected Thermal Camera!");
+        return false;
+    }
+    const auto devices = backend->enumerate();
+    const QString id = key.section(QLatin1Char(':'), 1);
+    const cam::DeviceInfo* chosen = nullptr;
+    for (const auto& d : devices)
+        if (key == QStringLiteral("synthetic") || key.startsWith(QStringLiteral("file:")) || QString::fromStdString(d.id) == id) {
+            chosen = &d;
+            break;
+        }
+    if (!chosen) {
+        if (error) *error = QStringLiteral("Error: Could Not Connect To The Selected Thermal Camera!");
+        return false;
+    }
+    if (!session.open(std::move(backend), *chosen, error, cameraIndex)) return false;
+    log.writeLine("Thermal Camera Is Connected And Ready.", StatusType::Success);  // the legacy connect message
+    return true;
+}
+
+}  // namespace ircam::app

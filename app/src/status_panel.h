@@ -9,6 +9,7 @@
 #include <QTextEdit>
 
 #include "ircam/status.h"
+#include "status_log.h"
 
 namespace ircam::app {
 
@@ -16,11 +17,12 @@ class StatusPanel : public QTextEdit, public ILogSink {
     Q_OBJECT
 public:
     explicit StatusPanel(QWidget* parent = nullptr);
-    void writeLine(std::string_view text, StatusType type) override;
-    int lineCount() const { return lines_; }  // RichTextBoxNumberOfLines
+    void writeLine(std::string_view text, StatusType type) override { log_.writeLine(text, type); }
+    int lineCount() const { return log_.lineCount(); }  // RichTextBoxNumberOfLines
+    StatusLog* log() { return &log_; }                  // the content this box shows
 
 private:
-    int lines_ = 0;
+    StatusLog log_;
 };
 
 }  // namespace ircam::app
