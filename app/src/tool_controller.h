@@ -14,6 +14,7 @@
 namespace ircam::app {
 
 class LiveSession;
+class MeasurementModel;
 class StatusLog;
 
 class ToolController : public QObject {
@@ -40,6 +41,8 @@ public:
     Q_INVOKABLE QString toolTip(int tool) const;      // the legacy text (+ "\n(not ported yet)")
     Q_INVOKABLE QString controlName(int tool) const;  // the legacy designer name, e.g. "MaxTempTrackButton"
     Unit unit() const { return unit_; }
+    // The spots/lines/ROIs/cursor the add tools act on (4, 5, 7, 8). Without one those tools count as not ported.
+    void setMeasurements(MeasurementModel* measurements);
 
 signals:
     void changed();
@@ -49,6 +52,7 @@ private:
     void changeUnit(Unit u);
 
     LiveSession* session_;
+    MeasurementModel* measurements_ = nullptr;
     StatusLog* log_;
     Unit unit_ = Unit::Celsius;
     bool single_ = false;

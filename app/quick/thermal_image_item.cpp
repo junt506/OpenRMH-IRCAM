@@ -39,6 +39,9 @@ public:
         }
         upscale_ = s->upscale();
         fixed_ = s->fixedAspect();
+        dualOn_ = s->dualPaletteEnabled();
+        dualInvert_ = s->settings().invertDual;
+        dualBox_ = s->dualBox();
         const LiveFrame* f = s->lastFrame();
         if (!f) {
             have_ = false;
@@ -76,6 +79,9 @@ public:
                 if (dual_) renderer_.setDualPalette(dual_->rgb);
                 uploadPending_ = false;
             }
+            // The dual-palette box in image pixels (RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData).
+            renderer_.setDualBox(dualOn_ && dual_ != nullptr, unsigned(dualBox_.x()), unsigned(dualBox_.y()),
+                                 unsigned(dualBox_.width()), unsigned(dualBox_.height()), dualInvert_);
             const QRect r = fitImage(fbSize_, QSize(int(width_), int(height_)), fixed_);
             renderer_.draw(r.x(), fbSize_.height() - r.y() - r.height(), r.width(), r.height(), invert_, upscale_);
         }
@@ -94,6 +100,8 @@ private:
 
     render::ThermalRenderer renderer_;
     bool initialised_ = false, have_ = false, uploadPending_ = false, invert_ = false, fixed_ = true;
+    bool dualOn_ = false, dualInvert_ = false;
+    QRectF dualBox_;
     render::Upscale upscale_ = render::Upscale::Bilinear;
     std::uint64_t seen_ = ~std::uint64_t(0), generation_ = ~std::uint64_t(0);
     TemporalDenoise denoise_;

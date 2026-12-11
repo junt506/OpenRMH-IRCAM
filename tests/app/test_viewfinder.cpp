@@ -669,6 +669,36 @@ private slots:
         QVERIFY(ported >= 10);
     }
 
+    void dualPaletteBoxIsDrawnWithTheDualPalette() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().settings().sharpening = false;
+        app.session().setUpscale(ircam::render::Upscale::Nearest);
+        app.session().setFixedAspect(false);
+        app.session().setNoiseReduction(false);
+        app.session().setDualBox(QRectF(60, 60, 64, 48));
+        app.tools().press(ircam::app::ToolController::DualPalette);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
+        app.session().setRunning(false);
+        QTest::qWait(150);
+        const QImage shot = app.window()->grabWindow();
+        const auto rgb = app.session().pipeline()->mapCpu(60, 60, 64, 48);
+        const double sx = shot.width() / image->width(), sy = shot.height() / image->height();
+        auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
+        for (auto [x, y] : {std::pair{80, 70}, {100, 90}}) {  // inside the box
+            const QPointF c = image->imageToItem(x + 0.5, y + 0.5);
+            const QColor got = shot.pixelColor(int(c.x() * sx), int(c.y() * sy));
+            const std::size_t i = (std::size_t(y) * 256 + x) * 3;
+            QVERIFY2(std::abs(got.red() - to8(rgb[i])) <= 1 && std::abs(got.green() - to8(rgb[i + 1])) <= 1 &&
+                         std::abs(got.blue() - to8(rgb[i + 2])) <= 1,
+                     qPrintable(QStringLiteral("(%1,%2) %3,%4,%5 vs %6,%7,%8").arg(x).arg(y).arg(got.red()).arg(got.green()).arg(got.blue())
+                                    .arg(to8(rgb[i])).arg(to8(rgb[i + 1])).arg(to8(rgb[i + 2]))));
+        }
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

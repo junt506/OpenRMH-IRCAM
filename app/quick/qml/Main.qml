@@ -11,6 +11,7 @@ Window {
     required property SourceCatalog sources
     required property ToolController tools
     required property TrackerModel trackers
+    required property MeasurementModel measurements
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"

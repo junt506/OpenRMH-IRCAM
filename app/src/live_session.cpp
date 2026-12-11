@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "live_session.h"
 
+#include <algorithm>
+
 #include "ircam/camera/usb_path.h"
 #include "ircam/live_camera.h"
 #include "ircam/palettes.h"
@@ -142,6 +144,19 @@ void LiveSession::setSmoothUpscale(render::Upscale upscale) {
     if (upscale == render::Upscale::Nearest) return;  // "smooth" means one of the interpolating methods
     smooth_ = upscale;
     if (upscale_ != render::Upscale::Nearest) upscale_ = upscale;
+    emit stateChanged();
+}
+
+void LiveSession::setDualPaletteEnabled(bool on) {
+    settings_.dualPaletteEnabled = on;
+    emit stateChanged();
+}
+
+void LiveSession::setDualBox(QRectF box) {
+    const double w = lastFrame() ? lastFrame()->width : 256.0, h = lastFrame() ? lastFrame()->height : 192.0;
+    const double minW = 20.0 * w / 384.0, minH = 20.0 * h / 288.0;  // MinimumRectWidth / MinimumRectHeight
+    const double bw = std::clamp(box.width(), minW, w), bh = std::clamp(box.height(), minH, h);
+    dualBox_ = QRectF(std::clamp(box.x(), 0.0, w - bw), std::clamp(box.y(), 0.0, h - bh), bw, bh);
     emit stateChanged();
 }
 

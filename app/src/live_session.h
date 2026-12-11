@@ -13,6 +13,7 @@
 
 #include <QElapsedTimer>
 #include <QObject>
+#include <QRectF>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -35,6 +36,8 @@ class LiveSession : public QObject {
     Q_PROPERTY(int backgroundPalette READ backgroundPalette WRITE setBackgroundPalette NOTIFY stateChanged)
     Q_PROPERTY(QStringList paletteNames READ paletteNames CONSTANT)
     Q_PROPERTY(bool noiseReduction READ noiseReduction WRITE setNoiseReduction NOTIFY stateChanged)
+    Q_PROPERTY(bool dualPaletteEnabled READ dualPaletteEnabled WRITE setDualPaletteEnabled NOTIFY stateChanged)
+    Q_PROPERTY(QRectF dualBox READ dualBox WRITE setDualBox NOTIFY stateChanged)
     Q_PROPERTY(int smoothUpscaleMode READ smoothUpscaleMode WRITE setSmoothUpscaleMode NOTIFY stateChanged)
 public:
     explicit LiveSession(QObject* parent = nullptr);
@@ -66,6 +69,13 @@ public:
     void setSmoothUpscale(render::Upscale upscale);
     int smoothUpscaleMode() const { return static_cast<int>(smooth_); }
     void setSmoothUpscaleMode(int mode) { setSmoothUpscale(static_cast<render::Upscale>(mode)); }
+    // The dual-palette box (DualColorPaletteEnableFlag, the original's rectangle id 1 "Palette"), in image pixels.
+    // It starts where the original's rectangles start and keeps inside the frame at the original's minimum size.
+    bool dualPaletteEnabled() const { return settings_.dualPaletteEnabled; }
+    void setDualPaletteEnabled(bool on);
+    QRectF dualBox() const { return dualBox_; }
+    void setDualBox(QRectF box);
+
     // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.
     bool noiseReduction() const { return noiseReduction_; }
     void setNoiseReduction(bool on);
@@ -140,6 +150,7 @@ private:
     render::Upscale smooth_ = render::Upscale::Bilinear;
     bool fixedAspect_ = true;
     bool noiseReduction_ = true;
+    QRectF dualBox_{10, 10, 32, 24};
     QString unit_ = QStringLiteral("°C");
     std::uint64_t processed_ = 0;
     std::uint64_t generation_ = 0;

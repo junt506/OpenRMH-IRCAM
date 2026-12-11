@@ -32,6 +32,7 @@ void ViewfinderApp::loadFonts() {
 
 ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     sources_.refresh();
+    tools_.setMeasurements(&measurements_);
     // "Connection To The Thermal Camera Was Lost!" as the legacy status box shows it (an error).
     connect(&session_, &LiveSession::cameraError, this,
             [this](const QString& message) { log_.writeLine(message.toStdString(), StatusType::Error); });
@@ -51,6 +52,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("sources"), QVariant::fromValue(&sources_)},
         {QStringLiteral("tools"), QVariant::fromValue(&tools_)},
         {QStringLiteral("trackers"), QVariant::fromValue(&trackers_)},
+        {QStringLiteral("measurements"), QVariant::fromValue(&measurements_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;

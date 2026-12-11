@@ -31,6 +31,7 @@ struct Rig {
     ircam::app::StatusLog log;
     MeasurementModel model{&session, &log};
     ircam::app::ToolController tools{&session, &log};
+    Rig() { tools.setMeasurements(&model); }
     bool start() {
         ircam::cam::SyntheticP2Backend::Options o;
         o.realtime = true;
@@ -194,6 +195,61 @@ private slots:
         QCOMPARE(r.model.spot(s).value(QStringLiteral("pos")).toPointF(), QPointF(159, 119));
         const QRectF rect = r.model.roi(q).value(QStringLiteral("rect")).toRectF();
         QVERIFY(rect.right() <= 160 && rect.bottom() <= 120);
+    }
+
+    void toolsAddElementsAndShowTheLegacyBorders() {
+        Rig r;
+        QVERIFY(r.start());
+        using T = ircam::app::ToolController;
+        const QColor magenta(255, 0, 255);
+        for (int tool : {int(T::AddSpot), int(T::AddLine), int(T::AddRoi), int(T::CursorTrack), int(T::DualPalette)})
+            QVERIFY2(r.tools.ported(tool), qPrintable(r.tools.controlName(tool)));
+        QCOMPARE(r.tools.border(T::AddSpot), T::kIdle);
+        r.tools.press(T::AddSpot);
+        QCOMPARE(r.model.count(ElementKind::Spot), 1);
+        QCOMPARE(r.tools.border(T::AddSpot), T::kOn);
+        for (int i = 0; i < 10; i++) r.tools.press(T::AddSpot);
+        QCOMPARE(r.model.count(ElementKind::Spot), 10);
+        QCOMPARE(r.tools.border(T::AddSpot), magenta);
+        r.model.removeAll(kSpot);
+        QCOMPARE(r.tools.border(T::AddSpot), T::kIdle);
+        QVERIFY(r.tools.hotKey(QStringLiteral("5")));
+        QCOMPARE(r.model.count(ElementKind::Line), 1);
+        QCOMPARE(r.tools.border(T::AddLine), T::kOn);
+        QVERIFY(r.tools.hotKey(QStringLiteral("7")));
+        QCOMPARE(r.model.count(ElementKind::Roi), 1);
+        QVERIFY(r.tools.hotKey(QStringLiteral("4")));
+        QCOMPARE(r.model.count(ElementKind::Spot), 1);
+    }
+
+    void cursorToolEnablesTheCursorLabel() {
+        Rig r;
+        QVERIFY(r.start());
+        using T = ircam::app::ToolController;
+        r.tools.press(T::CursorTrack);
+        QVERIFY(r.model.cursorEnabled());
+        QCOMPARE(r.tools.border(T::CursorTrack), T::kOn);
+        r.model.setCursor(QPointF(10, 10));
+        QVERIFY(r.model.cursorLabel().startsWith(QStringLiteral("Temp: ")));
+        QVERIFY(r.tools.hotKey(QStringLiteral("8")));
+        QVERIFY(!r.model.cursorEnabled());
+        QVERIFY(r.model.cursorLabel().isEmpty());
+    }
+
+    void dualPaletteToolTogglesTheBox() {
+        Rig r;
+        QVERIFY(r.start());
+        using T = ircam::app::ToolController;
+        QVERIFY(!r.session.settings().dualPaletteEnabled);
+        QCOMPARE(r.session.dualBox(), QRectF(10, 10, 32, 24));  // as the original's rectangle id 1, InitialRectWidth
+        r.tools.press(T::DualPalette);
+        QVERIFY(r.session.settings().dualPaletteEnabled);
+        QCOMPARE(r.tools.border(T::DualPalette), T::kOn);
+        r.session.setDualBox(QRectF(300, 300, 5, 5));  // kept inside, at the minimum size
+        const QRectF box = r.session.dualBox();
+        QVERIFY(box.right() <= 256 && box.bottom() <= 192 && box.width() >= 13.3 && box.height() >= 13.3);
+        QVERIFY(r.tools.hotKey(QStringLiteral("9")));
+        QVERIFY(!r.session.settings().dualPaletteEnabled);
     }
 
     void noCameraIsSafe() {

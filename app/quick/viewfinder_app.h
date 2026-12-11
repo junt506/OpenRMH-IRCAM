@@ -11,6 +11,7 @@
 #include <QQmlApplicationEngine>
 
 #include "live_session.h"
+#include "measurement_model.h"
 #include "source_catalog.h"
 #include "status_log.h"
 #include "tool_controller.h"
@@ -39,6 +40,7 @@ public:
     SourceCatalog& sources() { return sources_; }
     ToolController& tools() { return tools_; }
     TrackerModel& trackers() { return trackers_; }
+    MeasurementModel& measurements() { return measurements_; }
 
 private:
     LiveSession session_;
@@ -46,6 +48,7 @@ private:
     SourceCatalog sources_;
     ToolController tools_{&session_, &log_};
     TrackerModel trackers_{&session_};
+    MeasurementModel measurements_{&session_, &log_};
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;
     QObject* hotkeys_ = nullptr;
