@@ -48,6 +48,7 @@ private:
     TrackerModel trackers_{&session_};
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;
+    QObject* hotkeys_ = nullptr;
 };
 
 }  // namespace ircam::app

@@ -42,6 +42,14 @@ void SourceCatalog::refresh() {
     emit changed();
 }
 
+bool SourceCatalog::connectTo(int index, LiveSession* session, StatusLog* log) {
+    if (!session || !log) return false;
+    QString error;
+    if (connect(index, *session, *log, &error)) return true;
+    log->writeLine(error.toStdString(), StatusType::Error);
+    return false;
+}
+
 void SourceCatalog::addForTest(const QString& name, const QString& key) {
     names_ << name;
     keys_ << key;

@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "status_log.h"
 
+#include <QVariantMap>
+
 namespace ircam::app {
 
 QColor StatusLog::colour(StatusType type) {
@@ -12,6 +14,12 @@ QColor StatusLog::colour(StatusType type) {
         case StatusType::Normal: break;
     }
     return QColor(Qt::white);
+}
+
+QVariantList StatusLog::snapshot() const {
+    QVariantList out;
+    for (const Line& l : content_) out << QVariantMap{{QStringLiteral("text"), l.text}, {QStringLiteral("colour"), colour(l.type).name()}};
+    return out;
 }
 
 void StatusLog::writeLine(std::string_view text, StatusType type) {

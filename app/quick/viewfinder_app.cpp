@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "viewfinder_app.h"
 
+#include "hotkey_filter.h"
+
 #include <QFontDatabase>
 #include <QQuickWindow>
 #include <QSurfaceFormat>
@@ -53,7 +55,13 @@ bool ViewfinderApp::load() {
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;
     window_ = qobject_cast<QQuickWindow*>(engine_->rootObjects().front());
-    return window_ != nullptr;
+    if (!window_) return false;
+    auto* hotkeys = new HotkeyFilter(window_, &tools_, window_);
+    connect(hotkeys, &HotkeyFilter::railToggleRequested, window_, [this] {
+        if (QObject* rail = window_->findChild<QObject*>(QStringLiteral("rail"))) QMetaObject::invokeMethod(rail, "toggle");
+    });
+    hotkeys_ = hotkeys;
+    return true;
 }
 
 }  // namespace ircam::app

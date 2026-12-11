@@ -14,6 +14,7 @@
 #include <QElapsedTimer>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 
 #include "ircam/camera/backend.h"
@@ -29,6 +30,10 @@ class LiveSession : public QObject {
     Q_PROPERTY(bool open READ isOpen NOTIFY stateChanged)
     Q_PROPERTY(bool running READ running NOTIFY stateChanged)
     Q_PROPERTY(QString unit READ unit NOTIFY stateChanged)
+    Q_PROPERTY(int livePalette READ livePalette WRITE setLivePalette NOTIFY stateChanged)
+    Q_PROPERTY(int dualPalette READ dualPalette WRITE setDualPalette NOTIFY stateChanged)
+    Q_PROPERTY(int backgroundPalette READ backgroundPalette WRITE setBackgroundPalette NOTIFY stateChanged)
+    Q_PROPERTY(QStringList paletteNames READ paletteNames CONSTANT)
 public:
     explicit LiveSession(QObject* parent = nullptr);
     ~LiveSession() override;
@@ -54,6 +59,15 @@ public:
     void setUpscale(render::Upscale upscale);
     bool fixedAspect() const { return fixedAspect_; }
     void setFixedAspect(bool fixed);
+
+    // The live, dual and colour-bar background palettes (the three LiveViewTools boxes), and the 52 names in order.
+    int livePalette() const { return settings_.livePalette; }
+    int dualPalette() const { return settings_.dualPalette; }
+    int backgroundPalette() const { return settings_.backgroundPalette; }
+    void setLivePalette(int index);
+    void setDualPalette(int index);
+    void setBackgroundPalette(int index);
+    static QStringList paletteNames();
 
     // Temperature unit (TemperatureUnitScaleFactor / OffsetFactor, DefaultTempUnitString).
     void setUnit(const QString& unit, float scale, float offset);

@@ -4,6 +4,7 @@
 
 #include "ircam/camera/usb_path.h"
 #include "ircam/live_camera.h"
+#include "ircam/palettes.h"
 
 namespace ircam::app {
 
@@ -102,6 +103,30 @@ void LiveSession::setUnit(const QString& unit, float scale, float offset) {
     settings_.unitScale = scale;
     settings_.unitOffset = offset;
     emit stateChanged();
+}
+
+void LiveSession::setLivePalette(int index) {
+    if (index < 0 || index >= kPaletteCount || index == settings_.livePalette) return;
+    settings_.livePalette = index;
+    emit stateChanged();
+}
+
+void LiveSession::setDualPalette(int index) {
+    if (index < 0 || index >= kPaletteCount || index == settings_.dualPalette) return;
+    settings_.dualPalette = index;
+    emit stateChanged();
+}
+
+void LiveSession::setBackgroundPalette(int index) {
+    if (index < 0 || index >= kPaletteCount || index == settings_.backgroundPalette) return;
+    settings_.backgroundPalette = index;
+    emit stateChanged();
+}
+
+QStringList LiveSession::paletteNames() {
+    QStringList names;
+    for (int i = 0; i < kPaletteCount; i++) names << QString::fromLatin1(palette(i).name.data(), int(palette(i).name.size()));
+    return names;
 }
 
 void LiveSession::setUpscale(render::Upscale upscale) {

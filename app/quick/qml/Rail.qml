@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+// The slide-out rail (design §5.2): appears when the pointer reaches the left edge or Tab is pressed, and tucks away
+// autoHideMs after the pointer leaves it. Holds the screens and the full tool grid.
+import QtQuick
+import IrcamUi
+
+Item {
+    id: rail
+    objectName: "rail"
+    property bool open: false
+    property int autoHideMs: 3000
+    property string currentScreen: "live"
+    property ToolController tools
+    property LiveSession session
+    signal screenChosen(string name)
+
+    function toggle() { open = !open; if (open) hide.restart(); }
+
+    width: 250
+
+    // The hot zone along the left edge.
+    MouseArea {
+        width: 6
+        height: parent.height
+        hoverEnabled: true
+        onEntered: { rail.open = true; hide.stop(); }
+    }
+
+    Timer {
+        id: hide
+        interval: rail.autoHideMs
+        onTriggered: if (!panelHover.hovered) rail.open = false
+    }
+
+    Rectangle {
+        id: panel
+        width: rail.width
+        height: rail.height
+        x: rail.open ? 0 : -width - 8
+        color: Qt.rgba(0.078, 0.082, 0.075, 0.96)
+        Behavior on x { SpringAnimation { spring: 7; damping: 0.55; epsilon: 0.5 } }
+        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.line }
+
+        HoverHandler {
+            id: panelHover
+            onHoveredChanged: hovered ? hide.stop() : hide.restart()
+        }
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 18
+            spacing: 4
+
+            Text {
+                text: "IRCAM"
+                color: Theme.lime
+                font.family: Theme.labelFont
+                font.pixelSize: 28
+                font.weight: Font.ExtraBold
+                font.letterSpacing: 2
+            }
+            Item { width: 1; height: 10 }
+
+            Repeater {
+                model: [
+                    { name: "live", label: "LIVE" },
+                    { name: "3d", label: "3D SURFACE" },
+                    { name: "plots", label: "PLOTS" },
+                    { name: "captures", label: "CAPTURES" },
+                    { name: "emissivity", label: "EMISSIVITY" },
+                    { name: "settings", label: "SETTINGS" }
+                ]
+                delegate: Item {
+                    id: entry
+                    required property var modelData
+                    objectName: "screen." + modelData.name
+                    readonly property bool current: rail.currentScreen === modelData.name
+                    width: parent.width
+                    height: 32
+                    Rectangle { width: 2; height: parent.height; color: entry.current ? Theme.lime : "transparent" }
+                    Image {
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: "qrc:/icons/screen-" + entry.modelData.name + ".svg"
+                        sourceSize: Qt.size(18, 18)
+                        opacity: entry.current ? 1.0 : 0.55
+                    }
+                    Text {
+                        x: 40
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: entry.modelData.label
+                        color: entry.current ? Theme.lime : Theme.text
+                        opacity: entry.current ? 1.0 : 0.75
+                        font.family: Theme.labelFont
+                        font.pixelSize: 17
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.5
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: rail.screenChosen(entry.modelData.name) }
+                }
+            }
+
+            Item { width: 1; height: 12 }
+            Text {
+                text: "TOOLS"
+                color: Theme.dim
+                font.family: Theme.labelFont
+                font.pixelSize: 13
+                font.letterSpacing: 2
+            }
+            ToolGrid {
+                width: parent.width
+                tools: rail.tools
+                session: rail.session
+            }
+        }
+    }
+}

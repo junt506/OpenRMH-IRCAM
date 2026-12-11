@@ -11,16 +11,52 @@ Window {
     required property SourceCatalog sources
     required property ToolController tools
     required property TrackerModel trackers
+    // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
+    // connecting shows the live screen, as the legacy app shows the stream.
+    property string currentScreen: "settings"
 
     width: 1280
     height: 800
     color: Theme.charcoal
     title: qsTr("IRCAM Thermal Viewer")
 
+    Connections {
+        target: root.session
+        property bool wasOpen: false
+        function onStateChanged() {
+            if (root.session.open && !wasOpen) root.currentScreen = "live";
+            wasOpen = root.session.open;
+        }
+    }
+
     Viewfinder {
         anchors.fill: parent
+        visible: root.currentScreen === "live"
         session: root.session
         statusLog: root.statusLog
         trackers: root.trackers
+    }
+
+    SettingsScreen {
+        anchors.fill: parent
+        visible: root.currentScreen === "settings"
+        session: root.session
+        statusLog: root.statusLog
+        sources: root.sources
+        trackers: root.trackers
+    }
+
+    PendingScreen {
+        anchors.fill: parent
+        visible: root.currentScreen !== "live" && root.currentScreen !== "settings"
+        name: root.currentScreen === "3d" ? "3D Surface" : root.currentScreen
+    }
+
+    Rail {
+        height: parent.height
+        currentScreen: root.currentScreen
+        tools: root.tools
+        session: root.session
+        onScreenChosen: (name) => root.currentScreen = name
     }
 }

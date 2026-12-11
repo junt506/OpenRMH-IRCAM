@@ -9,6 +9,7 @@ add_library(ircam_quick STATIC
     temperature_tape_item.h temperature_tape_item.cpp
     thermal_image_item.h thermal_image_item.cpp
     tracker_model.h tracker_model.cpp
+    hotkey_filter.h hotkey_filter.cpp
     viewfinder_app.h viewfinder_app.cpp
     foreign_types.h
     ../resources/viewfinder.qrc
@@ -36,6 +37,10 @@ qt_add_qml_module(ircam_quick
         qml/Toasts.qml
         qml/TemperatureTape.qml
         qml/TrackerCrosshair.qml
+        qml/Rail.qml
+        qml/ToolGrid.qml
+        qml/SettingsScreen.qml
+        qml/PendingScreen.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

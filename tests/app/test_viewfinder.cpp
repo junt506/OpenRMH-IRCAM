@@ -18,6 +18,7 @@
 #include <QTest>
 
 #include "ircam/camera/synthetic_backend.h"
+#include "ircam/palettes.h"
 #include "live_view.h"
 #include "temperature_tape_item.h"
 #include "thermal_image_item.h"
@@ -52,9 +53,31 @@ bool show(ViewfinderApp& app) {
     return QTest::qWaitForWindowExposed(w);
 }
 
+// Items by objectName, through the QObject tree and the visual tree (Repeater delegates are only in the latter).
+QQuickItem* findItem(QQuickItem* root, const QString& name) {
+    if (!root) return nullptr;
+    if (root->objectName() == name) return root;
+    for (QQuickItem* child : root->childItems())
+        if (QQuickItem* found = findItem(child, name)) return found;
+    return nullptr;
+}
+
 template <typename T>
 T* find(ViewfinderApp& app, const char* name) {
-    return app.window()->findChild<T*>(QString::fromLatin1(name));
+    if (T* t = app.window()->findChild<T*>(QString::fromLatin1(name))) return t;
+    return qobject_cast<T*>(findItem(app.window()->contentItem(), QString::fromLatin1(name)));
+}
+
+int countItems(QQuickItem* root, const QString& prefix) {
+    if (!root) return 0;
+    int n = root->objectName().startsWith(prefix) ? 1 : 0;
+    for (QQuickItem* child : root->childItems()) n += countItems(child, prefix);
+    return n;
+}
+
+void click(ViewfinderApp& app, QQuickItem* item) {
+    const QPoint at = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+    QTest::mouseClick(app.window(), Qt::LeftButton, {}, at);
 }
 
 }  // namespace
@@ -188,6 +211,8 @@ private slots:
         if (!show(app)) QSKIP("no window system here");
         auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
         QVERIFY(tape);
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));  // no camera: the app opens on Settings
+        QTRY_VERIFY(tape->isVisible());
         tape->model().setRange(40.0f, 20.0f);
         const QPoint at = tape->mapToScene(tape->unitsToItem(12, 50)).toPoint();
         QWheelEvent e(QPointF(at), app.window()->mapToGlobal(QPointF(at)), {}, {0, 120}, Qt::NoButton, {}, Qt::NoScrollPhase, false);
@@ -330,6 +355,117 @@ private slots:
         QTRY_VERIFY(cross->isVisible());
         app.tools().hotKey(QStringLiteral("1"));
         QTRY_VERIFY(!cross->isVisible());
+        app.session().close();
+    }
+
+    void railOpensOnTabAndHidesItself() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* rail = find<QQuickItem>(app, "rail");
+        QVERIFY(rail);
+        QVERIFY(!rail->property("open").toBool());
+        rail->setProperty("autoHideMs", 100);
+        QTest::mouseMove(app.window(), QPoint(400, 300));  // the pointer away from the rail
+        QTest::keyClick(app.window(), Qt::Key_Tab);
+        QTRY_VERIFY(rail->property("open").toBool());
+        QTRY_VERIFY_WITH_TIMEOUT(!rail->property("open").toBool(), 1500);
+    }
+
+    void railHotZoneOpensIt() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* rail = find<QQuickItem>(app, "rail");
+        QVERIFY(rail);
+        QTest::mouseMove(app.window(), QPoint(300, 240));
+        QTest::mouseMove(app.window(), QPoint(2, 240));
+        QTRY_VERIFY(rail->property("open").toBool());
+    }
+
+    void toolGridHasEveryTool() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QCOMPARE(countItems(app.window()->contentItem(), QStringLiteral("tool.")), 25);
+        auto* calibrate = find<QQuickItem>(app, "tool.CalibrateCameraButton");
+        QVERIFY(calibrate);
+        QVERIFY(!calibrate->isEnabled());
+        QVERIFY(calibrate->property("toolTipText").toString().endsWith(QStringLiteral("(not ported yet)")));
+        auto* sharpen = find<QQuickItem>(app, "tool.ImageSharpButton");
+        QVERIFY(sharpen && sharpen->isEnabled());
+        QCOMPARE(sharpen->property("borderColour").value<QColor>(), ircam::app::ToolController::kOn);
+        for (const char* name : {"palette.live", "palette.dual", "palette.background"}) QVERIFY2(find<QQuickItem>(app, name), name);
+        QCOMPARE(find<QQuickItem>(app, "palette.live")->property("currentIndex").toInt(), ircam::kDefaultLivePalette);
+        for (const char* name : {"screen.live", "screen.3d", "screen.plots", "screen.captures", "screen.emissivity", "screen.settings"})
+            QVERIFY2(find<QQuickItem>(app, name), name);
+    }
+
+    void settingsConnectsAndShowsStream() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QCOMPARE(app.window()->property("currentScreen").toString(), QStringLiteral("settings"));  // nothing connected
+        auto* sources = find<QQuickItem>(app, "sources");
+        auto* connect = find<QQuickItem>(app, "connect");
+        QVERIFY(sources && connect);
+        sources->setProperty("currentIndex", 0);  // "Synthetic P2 (made-up scene)"
+        click(app, connect);
+        QTRY_COMPARE(app.window()->property("currentScreen").toString(), QStringLiteral("live"));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QCOMPARE(app.statusLog().lines().back().text, QStringLiteral("Thermal Camera Is Connected And Ready."));
+        auto* history = find<QQuickItem>(app, "statusHistory");
+        QVERIFY(history);
+        QTRY_COMPARE(history->property("count").toInt(), int(app.statusLog().lines().size()));
+        app.session().close();
+    }
+
+    void reconnectAfterLostCamera() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 1, 5000);
+        app.session().close();
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        auto* connect = find<QQuickItem>(app, "connect");
+        QVERIFY(connect);
+        QTRY_VERIFY(connect->isVisible());
+        click(app, connect);
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().isOpen() && app.session().framesProcessed() >= 1, 5000);
+        app.session().close();
+    }
+
+    void textFieldKeepsItsKeys() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));  // where hotkeys are live
+        auto* rail = find<QQuickItem>(app, "rail");
+        auto* field = find<QQuickItem>(app, "rawPath");
+        QVERIFY(rail && field);
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        QTRY_VERIFY(field->isVisible());
+        field->forceActiveFocus();
+        QTRY_VERIFY(field->hasActiveFocus());
+        QTest::keyClick(app.window(), Qt::Key_C);
+        QTest::keyClick(app.window(), Qt::Key_Tab);
+        QTest::keyClick(app.window(), Qt::Key_F);
+        QVERIFY(!rail->property("open").toBool());
+        QCOMPARE(int(app.tools().unit()), int(ircam::app::ToolController::Unit::Celsius));
+        QVERIFY(field->property("text").toString().startsWith(QStringLiteral("c")));
+    }
+
+    void hotkeysWorkOnLiveScreen() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_COMPARE(app.window()->property("currentScreen").toString(), QStringLiteral("live"));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 1, 5000);
+        QTest::keyClick(app.window(), Qt::Key_H);
+        QVERIFY(!app.session().running());
+        QTest::keyClick(app.window(), Qt::Key_F);
+        QCOMPARE(app.session().unit(), QStringLiteral("°F"));
+        QTest::keyClick(app.window(), Qt::Key_1);
+        QVERIFY(app.session().tracking().maximum);
+        // Not on the Settings screen.
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        QTest::keyClick(app.window(), Qt::Key_K);
+        QCOMPARE(app.session().unit(), QStringLiteral("°F"));
         app.session().close();
     }
 

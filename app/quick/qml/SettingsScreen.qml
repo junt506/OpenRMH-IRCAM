@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+// Settings: choose and connect a camera source (Connect / Refresh / Open RAW), the status message history (the
+// legacy status box) and the tracking option. The rest of ThermalCameraGUI's sections come in plan 4.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs
+import IrcamUi
+
+Rectangle {
+    id: settings
+    property LiveSession session
+    property StatusLog statusLog
+    property SourceCatalog sources
+    property TrackerModel trackers
+    color: Theme.charcoal
+
+    component Heading: Text {
+        color: Theme.lime
+        font.family: Theme.labelFont
+        font.pixelSize: 20
+        font.weight: Font.Bold
+        font.letterSpacing: 2
+    }
+    component Button2: Button {
+        font.family: Theme.labelFont
+        font.pixelSize: 15
+        font.letterSpacing: 1
+    }
+
+    Flickable {
+        anchors.fill: parent
+        anchors.margins: 48
+        anchors.leftMargin: 64
+        contentHeight: column.implicitHeight
+        clip: true
+
+        Column {
+            id: column
+            width: Math.min(parent.width, 760)
+            spacing: 14
+
+            Text {
+                text: "SETTINGS"
+                color: Theme.text
+                font.family: Theme.labelFont
+                font.pixelSize: 40
+                font.weight: Font.ExtraBold
+                font.letterSpacing: 3
+            }
+
+            Heading { text: "CAMERA" }
+            Row {
+                spacing: 8
+                ComboBox {
+                    id: sourcesBox
+                    objectName: "sources"
+                    width: 420
+                    model: settings.sources ? settings.sources.names : []
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                Button2 {
+                    objectName: "connect"
+                    text: "CONNECT"
+                    onClicked: settings.sources.connectTo(sourcesBox.currentIndex, settings.session, settings.statusLog)
+                }
+                Button2 {
+                    objectName: "refresh"
+                    text: "REFRESH"
+                    onClicked: settings.sources.refresh()
+                }
+            }
+            Row {
+                spacing: 8
+                TextField {
+                    id: rawPath
+                    objectName: "rawPath"
+                    width: 420
+                    placeholderText: "RAW snapshot or recording (SnapShotRAW_*.png, RAWRecording_*.avi)"
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                Button2 {
+                    objectName: "openRaw"
+                    text: "OPEN RAW"
+                    onClicked: rawPath.text.length > 0 ? settings.openFile(rawPath.text) : fileDialog.open()
+                }
+            }
+
+            Heading { text: "TRACKING" }
+            Switch {
+                objectName: "exactTracking"
+                text: "Exact tracking (original): no glide, no stickiness"
+                checked: settings.trackers ? settings.trackers.exactTracking : false
+                onToggled: settings.trackers.exactTracking = checked
+                font.family: Theme.numberFont
+                font.pixelSize: 12
+            }
+
+            Heading { text: "STATUS" }
+            Rectangle {
+                width: column.width
+                height: 260
+                color: Theme.panel
+                border.color: Theme.line
+                ListView {
+                    id: history
+                    objectName: "statusHistory"
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    clip: true
+                    model: ListModel { id: lines }
+                    delegate: Text {
+                        required property string text
+                        required property string colour
+                        text: text
+                        color: colour
+                        font.family: Theme.numberFont
+                        font.pixelSize: 12
+                    }
+                    onCountChanged: positionViewAtEnd()
+                }
+            }
+        }
+    }
+
+    function openFile(path) {
+        sources.setOpenedFile(path);
+        sources.refresh();
+        sources.connectTo(sources.names.length - 1, session, statusLog);
+    }
+
+    FileDialog {
+        id: fileDialog
+        title: "Open a RAW snapshot or recording"
+        nameFilters: ["RAW files (SnapShotRAW_*.png RAWRecording_*.avi)", "All files (*)"]
+        onAccepted: settings.openFile(decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")))
+    }
+
+    function reload() {
+        lines.clear();
+        const all = statusLog.snapshot();
+        for (let i = 0; i < all.length; i++) lines.append(all[i]);
+    }
+    Component.onCompleted: reload()
+    Connections {
+        target: settings.statusLog
+        function onLineWritten(text, type) { lines.append({ text: text, colour: String(settings.statusLog.colourOf(type)) }); }
+        function onCleared() { lines.clear(); }
+    }
+}

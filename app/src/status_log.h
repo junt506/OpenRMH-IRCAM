@@ -10,6 +10,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QVariantList>
 
 #include "ircam/status.h"
 
@@ -29,6 +30,8 @@ public:
     const QList<Line>& lines() const { return content_; }
     static QColor colour(StatusType type);
     Q_INVOKABLE QColor colourOf(int type) const { return colour(static_cast<StatusType>(type)); }
+    // For QML: the current lines as [{text, colour}].
+    Q_INVOKABLE QVariantList snapshot() const;
 
 signals:
     void lineWritten(const QString& text, int type);
