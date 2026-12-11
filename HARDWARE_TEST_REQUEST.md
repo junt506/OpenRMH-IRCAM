@@ -32,9 +32,13 @@ While it runs, **unplug the P2 and plug it back in 5 times**. Wait about 10 s af
 each unplug.
 
 - **Pass:** 5 `ADDED` lines for `3474:4281`, each followed by a `REMOVED` line.
-- **Fail:** fewer than 5 `ADDED` lines. The section "Failed USB connections this boot" near the top of `watch.txt`
-  then shows what the kernel saw. It lists the whole boot, so entries from before the test (e.g. Dec 09) are old;
-  only times during the test count. Send the file.
+- **Fail:** fewer than 5 `ADDED` lines. Then run this, which lists what the kernel saw:
+
+  ```bash
+  build/linux-gcc-release/tools/ircam-doctor --no-grab 2>&1 | tee cable/failures.txt
+  ```
+
+  It covers the whole boot, so entries from before the test (e.g. Dec 09) are old; only times during the test count.
 
 ## 2. Frames through the cable (≈ 1 min)
 
@@ -62,7 +66,7 @@ Greyed-out tool buttons are features not ported yet. Tell me anything that looks
 
 ## What to send back
 
-- `cable/watch.txt` and `cable/frames.txt`.
+- `cable/watch.txt` and `cable/frames.txt` (and `cable/failures.txt` if step 1 failed).
 - One line about the viewer: did the image appear, and did anything misbehave?
 
 **Mount the cable only if steps 1 and 2 pass.**
