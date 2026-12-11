@@ -14,6 +14,7 @@
 #include "source_catalog.h"
 #include "status_log.h"
 #include "tool_controller.h"
+#include "tracker_model.h"
 
 class QQuickWindow;
 
@@ -37,12 +38,14 @@ public:
     StatusLog& statusLog() { return log_; }
     SourceCatalog& sources() { return sources_; }
     ToolController& tools() { return tools_; }
+    TrackerModel& trackers() { return trackers_; }
 
 private:
     LiveSession session_;
     StatusLog log_;
     SourceCatalog sources_;
     ToolController tools_{&session_, &log_};
+    TrackerModel trackers_{&session_};
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;
 };

@@ -8,6 +8,7 @@ Item {
     id: viewfinder
     property LiveSession session
     property StatusLog statusLog
+    property TrackerModel trackers
     property alias image: image
 
     ThermalImageItem {
@@ -16,6 +17,15 @@ Item {
         anchors.fill: parent
         session: viewfinder.session
     }
+
+    // Trackers glide at the display rate.
+    FrameAnimation {
+        running: viewfinder.trackers !== null
+        onTriggered: viewfinder.trackers.advance(frameTime)
+    }
+    TrackerCrosshair { objectName: "tracker.maximum"; tracker: viewfinder.trackers.maximum; image: image }
+    TrackerCrosshair { objectName: "tracker.minimum"; tracker: viewfinder.trackers.minimum; image: image }
+    TrackerCrosshair { objectName: "tracker.centre"; tracker: viewfinder.trackers.centre; image: image }
 
     Brackets { anchors.fill: parent }
 

@@ -48,6 +48,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("statusLog"), QVariant::fromValue(&log_)},
         {QStringLiteral("sources"), QVariant::fromValue(&sources_)},
         {QStringLiteral("tools"), QVariant::fromValue(&tools_)},
+        {QStringLiteral("trackers"), QVariant::fromValue(&trackers_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;

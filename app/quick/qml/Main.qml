@@ -10,6 +10,7 @@ Window {
     required property StatusLog statusLog
     required property SourceCatalog sources
     required property ToolController tools
+    required property TrackerModel trackers
 
     width: 1280
     height: 800
@@ -20,5 +21,6 @@ Window {
         anchors.fill: parent
         session: root.session
         statusLog: root.statusLog
+        trackers: root.trackers
     }
 }

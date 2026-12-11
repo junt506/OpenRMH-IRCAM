@@ -9,6 +9,7 @@
 #include <QFontDatabase>
 #include <QtQml/qqmlextensionplugin.h>
 #include <QCoreApplication>
+#include <QLineF>
 #include <QQuickItem>
 #include <QWheelEvent>
 #include <QQuickWindow>
@@ -20,6 +21,7 @@
 #include "live_view.h"
 #include "temperature_tape_item.h"
 #include "thermal_image_item.h"
+#include "tracker_model.h"
 #include "viewfinder_app.h"
 
 Q_IMPORT_QML_PLUGIN(IrcamUiPlugin)
@@ -28,16 +30,18 @@ using ircam::app::ViewfinderApp;
 
 namespace {
 
-bool openSynthetic(ViewfinderApp& app) {
+bool openSynthetic(ircam::app::LiveSession& session) {
     ircam::cam::SyntheticP2Backend::Options o;
     o.realtime = true;
     auto backend = std::make_unique<ircam::cam::SyntheticP2Backend>(o);
     const auto device = backend->enumerate().front();
     QString error;
-    const bool ok = app.session().open(std::move(backend), device, &error);
+    const bool ok = session.open(std::move(backend), device, &error);
     if (!ok) qWarning("%s", qPrintable(error));
     return ok;
 }
+
+bool openSynthetic(ViewfinderApp& app) { return openSynthetic(app.session()); }
 
 // Loads Main.qml at 640 x 480 and waits until it is on screen; false (and the test skips) without a window system.
 bool show(ViewfinderApp& app) {
@@ -213,6 +217,119 @@ private slots:
         for (const auto& t : app.session().pipeline()->colorBar().labels(15, app.session().unit().toStdString()).ticks)
             expected << QString::fromStdString(t);
         QCOMPARE(tape->tickLabels(), expected);
+        app.session().close();
+    }
+
+    void trackerLabelIsTheFrameExtreme() {
+        ircam::app::LiveSession session;
+        ircam::app::TrackerModel trackers(&session);
+        session.tracking().maximum = true;
+        session.tracking().minimum = true;
+        QVERIFY(openSynthetic(session));
+        for (int i = 0; i < 5; i++) {
+            const auto before = session.framesProcessed();
+            QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() > before, 3000);
+            const ircam::LiveFrame* f = session.lastFrame();
+            QCOMPARE(trackers.maximum()->label(), ircam::app::LiveView::temperatureLabel("Max", f->maximum, session.unit()));
+            QCOMPARE(trackers.minimum()->label(), ircam::app::LiveView::temperatureLabel("Min", f->minimum, session.unit()));
+            QCOMPARE(trackers.maximum()->measured(), QPointF(f->maxX, f->maxY));
+        }
+        trackers.advance(0.0);
+        QVERIFY(trackers.maximum()->isVisible());
+        QVERIFY(!trackers.centre()->isVisible());
+        QCOMPARE(trackers.maximum()->colour(), QColor(255, 0, 0));
+        QCOMPARE(trackers.minimum()->colour(), QColor(0, 127, 255));
+        QCOMPARE(trackers.centre()->colour(), QColor(255, 255, 255));
+        session.close();
+    }
+
+    void trackerGlidesBetweenFrames() {
+        ircam::app::LiveSession session;
+        ircam::app::TrackerModel trackers(&session);
+        session.tracking().maximum = true;
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        // The synthetic hot disc circles: wait until the target has moved away from where the crosshair is.
+        QTRY_VERIFY_WITH_TIMEOUT(QLineF(trackers.maximum()->position(), trackers.maximum()->target()).length() > 1.0, 3000);
+        session.setRunning(false);  // freeze the target
+        QTest::qWait(50);
+        const QPointF target = trackers.maximum()->target();
+        const double d0 = QLineF(trackers.maximum()->position(), target).length();
+        trackers.advance(1.0 / 144.0);
+        const double d1 = QLineF(trackers.maximum()->position(), target).length();
+        trackers.advance(1.0 / 144.0);
+        const double d2 = QLineF(trackers.maximum()->position(), target).length();
+        QVERIFY2(d1 < d0 && d2 < d1 && d2 > 0.0, qPrintable(QStringLiteral("%1 %2 %3").arg(d0).arg(d1).arg(d2)));
+        trackers.advance(0.5);  // a long gap snaps
+        QCOMPARE(trackers.maximum()->position(), target);
+        session.close();
+    }
+
+    void exactTrackingMatchesTheOriginal() {
+        ircam::app::LiveSession session;
+        ircam::app::TrackerModel trackers(&session);
+        trackers.setExactTracking(true);
+        session.tracking().maximum = true;
+        QVERIFY(openSynthetic(session));
+        for (int i = 0; i < 4; i++) {
+            const auto before = session.framesProcessed();
+            QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() > before, 3000);
+            const ircam::LiveFrame* f = session.lastFrame();
+            QCOMPARE(trackers.maximum()->position(), QPointF(f->maxX, f->maxY));
+            QCOMPARE(trackers.maximum()->measured(), QPointF(f->maxX, f->maxY));
+        }
+        session.close();
+    }
+
+    void quadrantFlipsWithHysteresis() {
+        // The label sits towards the image centre by quadrant; near a border it does not flip back and forth.
+        using ircam::app::Tracker;
+        QCOMPARE(Tracker::quadrantFor({200, 50}, {256, 192}, 0), 1);
+        QCOMPARE(Tracker::quadrantFor({50, 50}, {256, 192}, 0), 2);
+        QCOMPARE(Tracker::quadrantFor({50, 150}, {256, 192}, 0), 3);
+        QCOMPARE(Tracker::quadrantFor({200, 150}, {256, 192}, 0), 4);
+        QCOMPARE(Tracker::quadrantFor({130, 50}, {256, 192}, 2), 2);   // 2 px past the middle: stays
+        QCOMPARE(Tracker::quadrantFor({133, 50}, {256, 192}, 2), 1);   // 5 px past: flips
+    }
+
+    void trackerOverlayStaysOnPixelAtAnySize() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QVERIFY(image);
+        app.session().tracking().maximum = true;
+        app.trackers().setExactTracking(true);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.session().setRunning(false);
+        for (QSize size : {QSize(640, 480), QSize(1100, 500)}) {
+            app.window()->resize(size);
+            QTRY_COMPARE(app.window()->size(), size);
+            auto* cross = find<QQuickItem>(app, "tracker.maximum");
+            QVERIFY(cross);
+            QTRY_VERIFY(cross->isVisible());
+            const ircam::LiveFrame* f = app.session().lastFrame();
+            const QRect fit = ircam::app::fitImage(image->size().toSize(), {256, 192}, app.session().fixedAspect());
+            const QPointF expected(fit.x() + (f->maxX + 0.5) * fit.width() / 256.0, fit.y() + (f->maxY + 0.5) * fit.height() / 192.0);
+            const QPointF centre = cross->mapToScene(QPointF(cross->width() / 2, cross->height() / 2));
+            QTRY_VERIFY2(QLineF(cross->mapToScene(QPointF(cross->width() / 2, cross->height() / 2)), expected).length() <= 1.0,
+                         qPrintable(QStringLiteral("%1,%2 vs %3,%4").arg(centre.x()).arg(centre.y()).arg(expected.x()).arg(expected.y())));
+        }
+        app.session().close();
+    }
+
+    void hotkeys123ToggleTrackers() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        auto* cross = find<QQuickItem>(app, "tracker.maximum");
+        QVERIFY(cross);
+        QVERIFY(!cross->isVisible());
+        app.tools().hotKey(QStringLiteral("1"));
+        QTRY_VERIFY(cross->isVisible());
+        app.tools().hotKey(QStringLiteral("1"));
+        QTRY_VERIFY(!cross->isVisible());
         app.session().close();
     }
 
