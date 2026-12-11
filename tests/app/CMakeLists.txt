@@ -16,3 +16,10 @@ target_compile_definitions(ircam_session_tests PRIVATE IRCAM_FIXTURE_DIR="${CMAK
 ircam_set_warnings(ircam_session_tests)
 add_test(NAME app.live_session COMMAND ircam_session_tests)
 set_tests_properties(app.live_session PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0;QT_QPA_PLATFORM=offscreen")
+
+# Display-only tracker motion (sticky choice, spring).
+add_executable(ircam_tracker_motion_tests test_tracker_motion.cpp)
+target_link_libraries(ircam_tracker_motion_tests PRIVATE ircam_app Qt6::Test)
+ircam_set_warnings(ircam_tracker_motion_tests)
+add_test(NAME app.tracker_motion COMMAND ircam_tracker_motion_tests)
+set_tests_properties(app.tracker_motion PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
