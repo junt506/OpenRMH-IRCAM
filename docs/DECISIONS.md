@@ -235,3 +235,23 @@ has no undo. The owner asked for each new spot to have its own colour, always vi
   of it.
 **Consequences.** Spots are told apart at a glance. A user who wants the original's look has a single switch.
 
+## ADR-020 — Clear view and Balanced contrast (2026-12-12)
+
+**Context.** In low-contrast scenes the live view was grainy (the owner compared it with the Android app on the same
+camera). The original's sharpening, on by default, amplifies sensor noise; turning it off lost detail the owner
+wants (design `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` Part C).
+**Decision.**
+- **Clear view** (`ircam::ClearView`) cleans the display field after the AGC and before sharpening:
+  - a per-frame noise estimate (Immerkær);
+  - a motion-adaptive temporal average;
+  - a 5×5 bilateral filter;
+  - cored detail capped at 3 noise levels.
+
+  It is off in the core, so the legacy sequence stays bit-exact. The viewfinder turns it on by default. Holding B
+  shows the original processing.
+- **Balanced** contrast (plateau histogram equalisation) is a choice beside Linear, in the automatic range mode only.
+  The tape keeps evenly spaced ticks labelled with the temperatures that fall at them, and hides its MAX/MIN tags.
+- Linear contrast never changes which colour a temperature gets. Readings are never touched.
+**Consequences.** A clean picture by default, about 1.7 ms per frame. Balanced trades a straight scale for detail
+in flat scenes.
+
