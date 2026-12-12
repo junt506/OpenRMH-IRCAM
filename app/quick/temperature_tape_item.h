@@ -35,6 +35,7 @@ public:
 
     Q_INVOKABLE QStringList tickLabels() const;               // the model's tick labels in the session unit
     Q_INVOKABLE QPointF unitsToItem(double ux, double uy) const;
+    Q_INVOKABLE QRectF tagRect(int tag) const;  // the drawn MAX/MIN tag body (without its arrow), item coordinates
     QPointF itemToUnits(QPointF p) const;                    // the legacy mouse translation (clamped, rounded)
 
     void paint(QPainter* painter) override;

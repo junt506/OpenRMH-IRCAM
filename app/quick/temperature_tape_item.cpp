@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "temperature_tape_item.h"
 
+#include <QFontMetricsF>
+
 #include <algorithm>
 #include <cmath>
 
@@ -170,23 +172,42 @@ void TemperatureTapeItem::paint(QPainter* p) {
     QFont small(QStringLiteral("Martian Mono"));
     small.setPixelSize(9);
     auto tag = [&](int id, const QString& text) {
-        const double x0 = ColorBarModel::kTagX0 - ColorBarModel::kTagX0Offset, y0 = m.tagY(id);
-        const double x1 = x0 - ColorBarModel::kTagArrowLength, x2 = x1 - ColorBarModel::kTagLength;
-        const double y1 = y0 - ColorBarModel::kTagHeight * 0.5, y2 = y0 + ColorBarModel::kTagHeight * 0.5;
+        // The body comes from tagRect (room for the text, inside the tape); the arrow points at the strip as the
+        // original's tag does (ColorBarModel::kTagX0).
+        const QRectF body = tagRect(id);
+        const double tip = X(ColorBarModel::kTagX0 - ColorBarModel::kTagX0Offset);
         QPainterPath path;
-        path.moveTo(X(x0), Y(y0));
-        path.lineTo(X(x1), Y(y1));
-        path.lineTo(X(x2), Y(y1));
-        path.lineTo(X(x2), Y(y2));
-        path.lineTo(X(x1), Y(y2));
+        path.moveTo(tip, body.center().y());
+        path.lineTo(body.right(), body.top());
+        path.lineTo(body.left(), body.top());
+        path.lineTo(body.left(), body.bottom());
+        path.lineTo(body.right(), body.bottom());
         path.closeSubpath();
         p->fillPath(path, kLime);
         p->setFont(small);
         p->setPen(kCharcoal);
-        p->drawText(QRectF(X(x2) + 1, Y(y1), X(x1) - X(x2) + 2, Y(y2) - Y(y1)), Qt::AlignVCenter | Qt::AlignLeft, text);
+        p->drawText(body, Qt::AlignCenter, text);
     };
     tag(ColorBarModel::kMaxTag, QString::fromStdString(tagLabels.maxTag));
     tag(ColorBarModel::kMinTag, QString::fromStdString(tagLabels.minTag));
+}
+
+QRectF TemperatureTapeItem::tagRect(int tag) const {
+    const double W = width(), H = height();
+    if (W <= 0 || H <= 0) return {};
+    auto X = [&](double u) { return u * W / kUnitsWide; };
+    auto Y = [&](double u) { return u * H / kUnitsHigh; };
+    QFont small(QStringLiteral("Martian Mono"));
+    small.setPixelSize(9);
+    const QFontMetricsF fm(small);
+    const double arrowStart = X(ColorBarModel::kTagX0 - ColorBarModel::kTagX0Offset - ColorBarModel::kTagArrowLength);
+    // At least the text and 6 px on each side, starting 4 px inside the tape; at least the original's height and the
+    // text's with 2 px to spare, centred on the tag's position.
+    const double left = 4.0;
+    const double width = std::max(arrowStart - left, fm.horizontalAdvance(QStringLiteral("MAX")) + 12.0);
+    const double height = std::max(Y(ColorBarModel::kTagHeight), fm.height() + 4.0);
+    const double y = Y(model().tagY(tag));
+    return {left, y - height / 2.0, width, height};
 }
 
 void TemperatureTapeItem::mousePressEvent(QMouseEvent* e) {

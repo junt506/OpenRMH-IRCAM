@@ -66,7 +66,11 @@ Item {
         // Quadrant 1 (upper right) and 4 put the label to the left, 2 and 3 to the right; 1 and 2 below, 3 and 4 above.
         readonly property bool toLeft: cross.quadrant === 1 || cross.quadrant === 4
         readonly property bool above: cross.quadrant === 3 || cross.quadrant === 4
-        x: toLeft ? -width - 4 : cross.width + 4
+        // The quadrant decides, unless the label would pass the tape (image.overlayRight) or the view's left edge.
+        readonly property bool rightBlocked: cross.x + cross.width + 4 + width > cross.image.overlayRight
+        readonly property bool leftBlocked: cross.x - width - 4 < 0
+        readonly property bool onLeft: (toLeft || rightBlocked) && !(leftBlocked && !rightBlocked)
+        x: onLeft ? -width - 4 : cross.width + 4
         y: above ? -height - 2 : cross.height + 2
         width: text.implicitWidth + 12
         height: text.implicitHeight + 6

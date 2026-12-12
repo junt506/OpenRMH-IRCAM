@@ -10,6 +10,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFontDatabase>
+#include <QFontMetrics>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QtQml/qqmlextensionplugin.h>
@@ -1525,6 +1526,46 @@ private slots:
         QTRY_VERIFY(!mark->isVisible());
         QVERIFY(QMetaObject::invokeMethod(toggle, "triggered"));
         QTRY_VERIFY(mark->isVisible());
+        app.session().close();
+    }
+
+    void tapeTagsFitTheirText() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
+        QVERIFY(tape);
+        QFont font(QStringLiteral("Martian Mono"));
+        font.setPixelSize(9);
+        const int text = QFontMetrics(font).horizontalAdvance(QStringLiteral("MAX"));
+        for (QSize size : {QSize(640, 480), QSize(1280, 800)}) {
+            app.window()->resize(size);
+            QTRY_COMPARE(app.window()->size(), size);
+            for (int tag : {ircam::ColorBarModel::kMaxTag, ircam::ColorBarModel::kMinTag}) {
+                const QRectF r = tape->tagRect(tag);
+                QVERIFY2(r.left() >= 2 && r.width() >= text + 12 && r.height() >= QFontMetrics(font).height() + 2,
+                         qPrintable(QStringLiteral("%1,%2 %3x%4 (text %5)").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height()).arg(text)));
+            }
+        }
+        app.session().close();
+    }
+
+    void trackerLabelsStayLeftOfTheTape() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(520, 390);
+        QTRY_COMPARE(app.window()->width(), 520);
+        app.session().setRunning(true);
+        app.tools().press(ircam::app::ToolController::CentreTrack);
+        auto* cross = find<QQuickItem>(app, "tracker.centre");
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        QTRY_VERIFY(cross->isVisible());
+        QQuickItem* label = nullptr;
+        for (QQuickItem* c : cross->childItems())
+            if (c->childItems().size() == 1 && c->childItems().front()->property("text").toString().startsWith(QStringLiteral("Center"))) label = c;
+        QVERIFY(label);
+        const double tapeLeft = tape->mapToScene(QPointF(0, 0)).x();
+        QTRY_VERIFY2(label->mapToScene(QPointF(label->width(), 0)).x() <= tapeLeft,
+                     qPrintable(QString::number(label->mapToScene(QPointF(label->width(), 0)).x())));
         app.session().close();
     }
 
