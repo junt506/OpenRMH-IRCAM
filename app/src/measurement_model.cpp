@@ -18,6 +18,8 @@ namespace {
 
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
+bool validKind(int kind) { return kind >= 0 && kind <= 2; }  // Spot, Line, Roi; QML may pass anything
+
 QString valueText(double v) { return std::isnan(v) ? QStringLiteral("--") : QString::fromStdString(formatDotNetFixed(v, 3)); }
 
 }  // namespace
@@ -55,6 +57,7 @@ void MeasurementModel::clampTo(QSize frame) {
 }
 
 int MeasurementModel::add(int kindValue) {
+    if (!validKind(kindValue)) return -1;
     const auto kind = static_cast<ElementKind>(kindValue);
     const QSize s = frameSize();
     const double cx = s.width() * 0.5, cy = s.height() * 0.5;
@@ -100,6 +103,7 @@ int MeasurementModel::add(int kindValue) {
 }
 
 void MeasurementModel::remove(int kindValue, int index) {
+    if (!validKind(kindValue)) return;
     const auto kind = static_cast<ElementKind>(kindValue);
     auto& order = orderOf(kind);
     order.erase(std::remove(order.begin(), order.end(), index), order.end());
@@ -114,6 +118,7 @@ void MeasurementModel::remove(int kindValue, int index) {
 }
 
 void MeasurementModel::removeAll(int kind) {
+    if (!validKind(kind)) return;
     const std::vector<int> all = orderOf(static_cast<ElementKind>(kind));
     for (int i : all) remove(kind, i);
 }
@@ -123,6 +128,7 @@ void MeasurementModel::removeAllElements() {
 }
 
 void MeasurementModel::bringToFront(int kindValue, int index) {
+    if (!validKind(kindValue)) return;
     const auto kind = static_cast<ElementKind>(kindValue);
     auto& order = orderOf(kind);
     const auto it = std::find(order.begin(), order.end(), index);
@@ -135,11 +141,14 @@ void MeasurementModel::bringToFront(int kindValue, int index) {
 
 QVariantList MeasurementModel::order(int kind) const {
     QVariantList out;
+    if (!validKind(kind)) return out;
     for (int i : order_[std::size_t(kind)]) out << i;
     return out;
 }
 
-int MeasurementModel::count(ElementKind kind) const { return int(order_[std::size_t(kind)].size()); }
+int MeasurementModel::count(ElementKind kind) const {
+    return validKind(int(kind)) ? int(order_[std::size_t(kind)].size()) : 0;
+}
 
 void MeasurementModel::moveSpot(int index, QPointF pos) {
     if (index < 0 || index >= kMaxSpots || !spots_[std::size_t(index)].active) return;

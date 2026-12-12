@@ -51,6 +51,20 @@ struct Rig {
 class TestMeasurements : public QObject {
     Q_OBJECT
 private slots:
+    void invalidKindsAreIgnored() {
+        Rig r;
+        QVERIFY(r.start());
+        for (int kind : {-1, 3, 42}) {
+            QCOMPARE(r.model.add(kind), -1);
+            r.model.remove(kind, 0);
+            r.model.removeAll(kind);
+            r.model.bringToFront(kind, 0);
+            QVERIFY(r.model.order(kind).isEmpty());
+            QCOMPARE(r.model.countOf(kind), 0);
+        }
+        QCOMPARE(r.model.add(kSpot), 0);  // the real kinds still work
+    }
+
     void addsTakeTheFirstFreeIndexUpToTheLimit() {
         Rig r;
         QVERIFY(r.start());
