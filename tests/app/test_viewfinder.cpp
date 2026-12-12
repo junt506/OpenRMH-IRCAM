@@ -1235,6 +1235,104 @@ private slots:
         app.session().close();
     }
 
+    void zoomPaneShowsTheZoomBoxRegion() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.session().settings().sharpening = false;
+        app.session().setNoiseReduction(false);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
+        app.session().setRunning(false);
+        app.session().setZoomBox(QRectF(60, 40, 64, 48));
+        app.session().setSplitView(true);
+        auto* zoom = find<ircam::app::ThermalImageItem>(app, "zoomImage");
+        QVERIFY(zoom);
+        QTRY_VERIFY(zoom->isVisible() && zoom->width() >= 200);
+        QTRY_COMPARE(zoom->property("sourceRect").toRectF(), QRectF(60, 40, 64, 48));
+        // The region fills the pane's image rect, aspect kept.
+        const QRectF r = zoom->imageRect();
+        QVERIFY(std::abs(r.width() / r.height() - 64.0 / 48.0) < 0.01);
+        QCOMPARE(zoom->imageToItem(60, 40), r.topLeft());
+        QCOMPARE(zoom->imageToItem(124, 88), r.bottomRight());
+        QCOMPARE(zoom->itemToImage(r.center().x(), r.center().y()), QPointF(92, 64));
+        QTest::qWait(150);
+        const QImage shot = app.window()->grabWindow();
+        const auto rgb = app.session().pipeline()->mapCpu(0, 0, 0, 0);
+        const double sx = shot.width() / app.window()->width(), sy = shot.height() / app.window()->height();
+        auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
+        for (auto [x, y] : {std::pair{70, 50}, {92, 64}, {118, 80}}) {  // pixel centres: bilinear passes through them
+            const QPointF c = zoom->mapToScene(zoom->imageToItem(x + 0.5, y + 0.5));
+            const QColor got = shot.pixelColor(int(c.x() * sx), int(c.y() * sy));
+            const std::size_t i = (std::size_t(y) * 256 + x) * 3;
+            QVERIFY2(std::abs(got.red() - to8(rgb[i])) <= 6 && std::abs(got.green() - to8(rgb[i + 1])) <= 6 &&
+                         std::abs(got.blue() - to8(rgb[i + 2])) <= 6,
+                     qPrintable(QStringLiteral("(%1,%2) %3,%4,%5 vs %6,%7,%8").arg(x).arg(y).arg(got.red()).arg(got.green())
+                                    .arg(got.blue()).arg(to8(rgb[i])).arg(to8(rgb[i + 1])).arg(to8(rgb[i + 2]))));
+        }
+        // Its Max and Min marks.
+        QTRY_VERIFY(find<QQuickItem>(app, "zoom.max") && find<QQuickItem>(app, "zoom.max")->isVisible());
+        app.session().close();
+    }
+
+    void zoomPaneFollowsRotation() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.session().setZoomBox(QRectF(60, 40, 64, 48));
+        app.session().setSplitView(true);
+        auto* zoom = find<ircam::app::ThermalImageItem>(app, "zoomImage");
+        QTRY_VERIFY(zoom->isVisible() && zoom->width() >= 200);
+        app.session().rotateCcw();  // 90: the region shown 48 wide, 64 tall, its top edge on the left
+        QTRY_VERIFY(std::abs(zoom->imageRect().width() / zoom->imageRect().height() - 48.0 / 64.0) < 0.01);
+        const QRectF r = zoom->imageRect();
+        QCOMPARE(zoom->imageToItem(60, 40), QPointF(r.left(), r.bottom()));
+        app.session().close();
+    }
+
+    void zoomBoxKeepsItsAspectWhenAnEdgeIsDragged() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().setZoomBox(QRectF(40, 40, 32, 24));
+        app.session().setSplitView(true);
+        QQuickItem* edge = nullptr;
+        QTRY_VERIFY((edge = find<QQuickItem>(app, "zoomBox.edge.r")) && edge->isVisible());
+        QTest::qWait(100);
+        const double sx = 256.0 / image->imageRect().width();
+        drag(app, edge, QPointF(40, 0));
+        QRectF z = app.session().zoomBox();
+        QCOMPARE(z.topLeft(), QPointF(40, 40));
+        QVERIFY2(std::abs(z.width() - (32 + 40 * sx)) <= 1.0, qPrintable(QString::number(z.width())));
+        QVERIFY(std::abs(z.width() / z.height() - 256.0 / 192.0) < 1e-6);
+        QTest::qWait(50);
+        drag(app, find<QQuickItem>(app, "zoomBox.edge.b"), QPointF(0, 30));  // from the height
+        z = app.session().zoomBox();
+        QVERIFY(std::abs(z.width() / z.height() - 256.0 / 192.0) < 1e-6);
+        QCOMPARE(z.topLeft(), QPointF(40, 40));
+        QTest::qWait(50);
+        drag(app, find<QQuickItem>(app, "zoomBox"), QPointF(2000, 0));  // to the right edge: stays inside
+        z = app.session().zoomBox();
+        QVERIFY2(z.right() <= 256.0 + 1e-9, qPrintable(QString::number(z.right())));
+        app.session().close();
+    }
+
+    void zoomBoxShowsOnlyInSplitView() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* box = find<QQuickItem>(app, "zoomBox");
+        auto* zoom = find<QQuickItem>(app, "zoomImage");
+        QVERIFY(box && zoom);
+        QVERIFY(!box->isVisible());
+        QVERIFY(!zoom->isVisible());
+        app.session().setSplitView(true);
+        QTRY_VERIFY(box->isVisible() && zoom->isVisible());
+        app.session().setSplitView(false);
+        QTRY_VERIFY(!box->isVisible() && !zoom->isVisible());
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

@@ -52,6 +52,9 @@ class MeasurementModel : public QObject {
     // MovableObjectsRenderZOrder: which kind is drawn (and grabbed) in front, _ZOrden_CrosshairsInFront (0),
     // _ZOrden_RectanglesInFront (1, the default) or _ZOrden_LinesInFront (2).
     Q_PROPERTY(int zOrder MEMBER zOrder_ NOTIFY changed)
+    // The zoom window's region (the split view's zoom box) while split view is on: {max, min, maxPos, minPos,
+    // maxLabel, minLabel}, empty otherwise. The original computes these (ZoomROI...) but never drew them (ADR-018).
+    Q_PROPERTY(QVariantMap zoom READ zoom NOTIFY changed)
     Q_PROPERTY(int revision READ revision NOTIFY changed)  // bumps on every change, for QML bindings
 public:
     static constexpr int kMaxSpots = 10, kMaxLines = 5, kMaxRois = 10;  // _MaxNumberOfMovable...
@@ -91,6 +94,7 @@ public:
 
     void clampTo(QSize frame);  // keep every element inside a frame of this size
     int revision() const { return revision_; }
+    QVariantMap zoom() const { return zoom_; }
 
 signals:
     void changed();
@@ -134,6 +138,7 @@ private:
     QPointF cursorPos_;
     QString cursorLabel_;
     int revision_ = 0;
+    QVariantMap zoom_;
     QColor spotSelected_{0, 255, 0}, spotPassive_{255, 255, 255};
     QColor lineSelected_{0, 255, 0}, linePassive_{255, 255, 255};
     QColor roiSelected_{0, 255, 0}, roiPassive_{255, 255, 255};

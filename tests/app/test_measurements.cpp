@@ -247,6 +247,25 @@ private slots:
         QCOMPARE(r.session.rotation(), 180);
     }
 
+    void zoomReadingsAreTheRegionsExtremes() {
+        Rig r;
+        QVERIFY(r.start());
+        QVERIFY(r.model.zoom().isEmpty());  // split view off
+        r.session.setZoomBox(QRectF(60, 40, 64, 48));
+        r.session.setSplitView(true);
+        const ircam::LiveFrame f = r.frame();
+        const ircam::RoiStatistics st = ircam::roiStatistics(r.session.pipeline()->camera(), f.thermal.data(), f.width, f.height,
+                                                             60, 40, 64, 48, 1.0f, 0.0f);
+        const QVariantMap z = r.model.zoom();
+        QCOMPARE(z.value(QStringLiteral("max")).toDouble(), st.max);
+        QCOMPARE(z.value(QStringLiteral("min")).toDouble(), st.min);
+        QCOMPARE(z.value(QStringLiteral("maxPos")).toPointF(), QPointF(st.maxX, st.maxY));
+        QVERIFY(z.value(QStringLiteral("maxLabel")).toString().startsWith(QStringLiteral("Max: ")));
+        QVERIFY(z.value(QStringLiteral("minLabel")).toString().startsWith(QStringLiteral("Min: ")));
+        r.session.setSplitView(false);
+        QVERIFY(r.model.zoom().isEmpty());
+    }
+
     void dualBoxAndElementsFollowAFrameOfAnotherSize() {
         Rig r;
         QSignalSpy sizes(&r.session, &LiveSession::frameSizeChanged);

@@ -218,6 +218,18 @@ void MeasurementModel::refresh() {
             r.maxLabel = r.minLabel = QString();
         }
     }
+    if (session_->splitView() && have) {
+        const QRectF z = session_->zoomBox();
+        const RoiStatistics st = roiStatistics(pipe->camera(), raw, f->width, f->height, z.x(), z.y(), z.width(), z.height(), scale, offset);
+        zoom_ = {{QStringLiteral("max"), st.max},
+                 {QStringLiteral("min"), st.min},
+                 {QStringLiteral("maxPos"), QPointF(st.maxX, st.maxY)},
+                 {QStringLiteral("minPos"), QPointF(st.minX, st.minY)},
+                 {QStringLiteral("maxLabel"), LiveView::temperatureLabel("Max", st.max, unit)},
+                 {QStringLiteral("minLabel"), LiveView::temperatureLabel("Min", st.min, unit)}};
+    } else {
+        zoom_.clear();
+    }
     if (cursorEnabled_ && cursorValid_ && have) {
         const double t = spotTemperature(pipe->camera(), raw, f->width, f->height, cursorPos_.x(), cursorPos_.y(), scale, offset);
         // "Temp: 23.456 °C: X: 100 Y: 80", as RMH_OpenGL_RenderStringOnTexture draws the cursor label.
