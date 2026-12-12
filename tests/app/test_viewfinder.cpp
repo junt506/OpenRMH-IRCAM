@@ -1102,6 +1102,383 @@ private slots:
         app.session().close();
     }
 
+    void itemToImageInvertsImageToItemAtEveryRotation() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().setFixedAspect(true);
+        app.session().rotateCcw();  // 90: the frame shown 192 wide, 256 tall
+        QTRY_COMPARE(image->imageRect(), QRectF(140, 0, 360, 480));
+        QCOMPARE(image->imageToItem(0, 0), QPointF(140, 480));  // the top-left pixel corner at the bottom left
+        app.session().rotateCw();
+        for (int turn = 0; turn < 4; turn++) {
+            for (QSize size : {QSize(640, 480), QSize(900, 480)}) {
+                for (bool fixed : {true, false}) {
+                    app.session().setFixedAspect(fixed);
+                    app.window()->resize(size);
+                    QTRY_COMPARE(image->size().toSize(), size);
+                    for (QPointF p : {QPointF(0, 0), QPointF(100.5, 37.25), QPointF(256, 192), QPointF(3, 190)}) {
+                        const QPointF i = image->imageToItem(p.x(), p.y());
+                        const QPointF back = image->itemToImage(i.x(), i.y());
+                        QVERIFY2(std::abs(back.x() - p.x()) < 1e-6 && std::abs(back.y() - p.y()) < 1e-6,
+                                 qPrintable(QStringLiteral("rot %1: %2,%3 -> %4,%5").arg(app.session().rotation())
+                                                .arg(p.x()).arg(p.y()).arg(back.x()).arg(back.y())));
+                    }
+                }
+            }
+            app.session().rotateCcw();
+        }
+        app.session().close();
+    }
+
+    void rotatedImageIsDrawnRotated() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().settings().sharpening = false;
+        app.session().setUpscale(ircam::render::Upscale::Nearest);
+        app.session().setNoiseReduction(false);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
+        app.session().setRunning(false);
+        for (int turn : {90, 180, 270}) {
+            app.session().rotateCcw();
+            QCOMPARE(app.session().rotation(), turn);
+            QTest::qWait(150);
+            const QImage shot = app.window()->grabWindow();
+            const auto rgb = app.session().pipeline()->mapCpu(0, 0, 0, 0);
+            const double sx = shot.width() / image->width(), sy = shot.height() / image->height();
+            auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
+            for (auto [x, y] : {std::pair{20, 15}, {200, 150}, {128, 40}}) {
+                const QPointF c = image->imageToItem(x + 0.5, y + 0.5);
+                const QColor got = shot.pixelColor(int(c.x() * sx), int(c.y() * sy));
+                const std::size_t i = (std::size_t(y) * 256 + x) * 3;
+                QVERIFY2(std::abs(got.red() - to8(rgb[i])) <= 1 && std::abs(got.green() - to8(rgb[i + 1])) <= 1 &&
+                             std::abs(got.blue() - to8(rgb[i + 2])) <= 1,
+                         qPrintable(QStringLiteral("rot %1 (%2,%3)").arg(turn).arg(x).arg(y)));
+            }
+        }
+        app.session().close();
+    }
+
+    void dragASpotAtNinetyDegrees() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().rotateCcw();
+        QCOMPARE(m.add(0), 0);
+        QQuickItem* spot = nullptr;
+        QTRY_VERIFY((spot = find<QQuickItem>(app, "spot.1")) && spot->isVisible());
+        QTest::qWait(50);
+        const QPointF before = m.spot(0).value(QStringLiteral("pos")).toPointF();
+        drag(app, spot, QPointF(40, 0));  // right on screen is down in the image at 90
+        const QPointF after = m.spot(0).value(QStringLiteral("pos")).toPointF();
+        QCOMPARE(after.x(), before.x());
+        const double expected = before.y() + 40.0 * 192 / image->imageRect().width();
+        QVERIFY2(std::abs(after.y() - expected) <= 1.0, qPrintable(QStringLiteral("%1 vs %2").arg(after.y()).arg(expected)));
+        app.session().close();
+    }
+
+    void roiEdgeUnderThePointerMovesAtNinetyDegrees() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().rotateCcw();
+        QCOMPARE(m.add(2), 0);
+        m.setRoi(0, QRectF(60, 60, 40, 30));
+        QQuickItem* edge = nullptr;
+        QTRY_VERIFY((edge = find<QQuickItem>(app, "roi.1.edge.r")) && edge->isVisible());
+        QTest::qWait(50);
+        drag(app, edge, QPointF(40, 0));  // the screen's right edge is the image's bottom at 90
+        const QRectF g = m.roi(0).value(QStringLiteral("rect")).toRectF();
+        QCOMPARE(g.topLeft(), QPointF(60, 60));
+        QCOMPARE(g.width(), 40.0);
+        const double expected = 30 + 40.0 * 192 / image->imageRect().width();
+        QVERIFY2(std::abs(g.height() - expected) <= 1.0, qPrintable(QStringLiteral("%1 vs %2").arg(g.height()).arg(expected)));
+        app.session().close();
+    }
+
+    void trackerLabelsRemapTheirQuadrant() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        const int table[4][4] = {{1, 2, 3, 4}, {2, 3, 4, 1}, {3, 4, 1, 2}, {4, 1, 2, 3}};  // 0, 90, 180, 270
+        auto* cross = find<QQuickItem>(app, "tracker.maximum");
+        for (int turn = 0; turn < 4; turn++) {
+            QCOMPARE(app.session().rotation(), turn * 90);
+            for (int q = 1; q <= 4; q++) QCOMPARE(image->displayQuadrant(q), table[turn][q - 1]);
+            const int imageQuadrant = app.trackers().maximum()->quadrant();
+            QTRY_COMPARE(cross->property("quadrant").toInt(), table[turn][imageQuadrant - 1]);
+            app.session().rotateCcw();
+        }
+        app.session().close();
+    }
+
+    void wheelRotatesOnlyWhenEnabled() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        const QPoint at = image->mapToScene(image->imageToItem(40, 150)).toPoint();
+        auto wheel = [&](int dy) {
+            QWheelEvent e(QPointF(at), app.window()->mapToGlobal(QPointF(at)), {}, {0, dy}, Qt::NoButton, {}, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(app.window(), &e);
+        };
+        wheel(-120);
+        QCOMPARE(app.session().rotation(), 0);  // off by default
+        app.session().setWheelRotation(true);
+        wheel(-120);  // Delta < 0: clockwise
+        QCOMPARE(app.session().rotation(), 270);
+        wheel(120);
+        QCOMPARE(app.session().rotation(), 0);
+        app.session().close();
+    }
+
+    void zoomPaneShowsTheZoomBoxRegion() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.session().settings().sharpening = false;
+        app.session().setNoiseReduction(false);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
+        app.session().setRunning(false);
+        app.session().setZoomBox(QRectF(60, 40, 64, 48));
+        app.session().setSplitView(true);
+        auto* zoom = find<ircam::app::ThermalImageItem>(app, "zoomImage");
+        QVERIFY(zoom);
+        QTRY_VERIFY(zoom->isVisible() && zoom->width() >= 200);
+        QTRY_COMPARE(zoom->property("sourceRect").toRectF(), QRectF(60, 40, 64, 48));
+        // The region fills the pane's image rect, aspect kept.
+        const QRectF r = zoom->imageRect();
+        QVERIFY(std::abs(r.width() / r.height() - 64.0 / 48.0) < 0.01);
+        QCOMPARE(zoom->imageToItem(60, 40), r.topLeft());
+        QCOMPARE(zoom->imageToItem(124, 88), r.bottomRight());
+        QCOMPARE(zoom->itemToImage(r.center().x(), r.center().y()), QPointF(92, 64));
+        QTest::qWait(150);
+        const QImage shot = app.window()->grabWindow();
+        const auto rgb = app.session().pipeline()->mapCpu(0, 0, 0, 0);
+        const double sx = shot.width() / app.window()->width(), sy = shot.height() / app.window()->height();
+        auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
+        for (auto [x, y] : {std::pair{70, 50}, {92, 64}, {118, 80}}) {  // pixel centres: bilinear passes through them
+            const QPointF c = zoom->mapToScene(zoom->imageToItem(x + 0.5, y + 0.5));
+            const QColor got = shot.pixelColor(int(c.x() * sx), int(c.y() * sy));
+            const std::size_t i = (std::size_t(y) * 256 + x) * 3;
+            QVERIFY2(std::abs(got.red() - to8(rgb[i])) <= 6 && std::abs(got.green() - to8(rgb[i + 1])) <= 6 &&
+                         std::abs(got.blue() - to8(rgb[i + 2])) <= 6,
+                     qPrintable(QStringLiteral("(%1,%2) %3,%4,%5 vs %6,%7,%8").arg(x).arg(y).arg(got.red()).arg(got.green())
+                                    .arg(got.blue()).arg(to8(rgb[i])).arg(to8(rgb[i + 1])).arg(to8(rgb[i + 2]))));
+        }
+        // Its Max and Min marks.
+        QTRY_VERIFY(find<QQuickItem>(app, "zoom.max") && find<QQuickItem>(app, "zoom.max")->isVisible());
+        app.session().close();
+    }
+
+    void zoomPaneFollowsRotation() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.session().setZoomBox(QRectF(60, 40, 64, 48));
+        app.session().setSplitView(true);
+        auto* zoom = find<ircam::app::ThermalImageItem>(app, "zoomImage");
+        QTRY_VERIFY(zoom->isVisible() && zoom->width() >= 200);
+        app.session().rotateCcw();  // 90: the region shown 48 wide, 64 tall, its top edge on the left
+        QTRY_VERIFY(std::abs(zoom->imageRect().width() / zoom->imageRect().height() - 48.0 / 64.0) < 0.01);
+        const QRectF r = zoom->imageRect();
+        QCOMPARE(zoom->imageToItem(60, 40), QPointF(r.left(), r.bottom()));
+        app.session().close();
+    }
+
+    void zoomBoxKeepsItsAspectWhenAnEdgeIsDragged() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().setZoomBox(QRectF(40, 40, 32, 24));
+        app.session().setSplitView(true);
+        QQuickItem* edge = nullptr;
+        QTRY_VERIFY((edge = find<QQuickItem>(app, "zoomBox.edge.r")) && edge->isVisible());
+        QTest::qWait(100);
+        const double sx = 256.0 / image->imageRect().width();
+        drag(app, edge, QPointF(40, 0));
+        QRectF z = app.session().zoomBox();
+        QCOMPARE(z.topLeft(), QPointF(40, 40));
+        QVERIFY2(std::abs(z.width() - (32 + 40 * sx)) <= 1.0, qPrintable(QString::number(z.width())));
+        QVERIFY(std::abs(z.width() / z.height() - 256.0 / 192.0) < 1e-6);
+        QTest::qWait(50);
+        drag(app, find<QQuickItem>(app, "zoomBox.edge.b"), QPointF(0, 30));  // from the height
+        z = app.session().zoomBox();
+        QVERIFY(std::abs(z.width() / z.height() - 256.0 / 192.0) < 1e-6);
+        QCOMPARE(z.topLeft(), QPointF(40, 40));
+        QTest::qWait(50);
+        drag(app, find<QQuickItem>(app, "zoomBox"), QPointF(2000, 0));  // to the right edge: stays inside
+        z = app.session().zoomBox();
+        QVERIFY2(z.right() <= 256.0 + 1e-9, qPrintable(QString::number(z.right())));
+        app.session().close();
+    }
+
+    void zoomBoxShowsOnlyInSplitView() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* box = find<QQuickItem>(app, "zoomBox");
+        auto* zoom = find<QQuickItem>(app, "zoomImage");
+        QVERIFY(box && zoom);
+        QVERIFY(!box->isVisible());
+        QVERIFY(!zoom->isVisible());
+        app.session().setSplitView(true);
+        QTRY_VERIFY(box->isVisible() && zoom->isVisible());
+        app.session().setSplitView(false);
+        QTRY_VERIFY(!box->isVisible() && !zoom->isVisible());
+        app.session().close();
+    }
+
+    void contextMenuRotatesAndSplits() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto item = [&](const char* name) { return find<QObject>(app, (QByteArray("menu.") + name).constData()); };
+        auto trigger = [&](const char* name) { QVERIFY(QMetaObject::invokeMethod(item(name), "triggered")); };
+        QCOMPARE(item("LiveViewSplitViewToolStripMenuItem")->property("text").toString(), QStringLiteral("Toggle Live View Split View"));
+        QCOMPARE(item("LiveViewMWRotationStripMenuItem")->property("title").toString(), QStringLiteral("Live View Mouse Wheel Rotation"));
+        QCOMPARE(item("toolStripMenuItem2")->property("text").toString(), QStringLiteral("Enable"));
+        QCOMPARE(item("toolStripMenuItem3")->property("text").toString(), QStringLiteral("Disable"));
+        QCOMPARE(item("RotateLiveViewCWStripMenuItem")->property("text").toString(), QStringLiteral("Rotate Live View Image CW"));
+        QCOMPARE(item("RotateLiveViewCCWStripMenuItem")->property("text").toString(), QStringLiteral("Rotate Live View Image CCW"));
+        for (const char* name : {"LiveViewSplitViewToolStripMenuItem", "LiveViewMWRotationStripMenuItem",
+                                 "RotateLiveViewCWStripMenuItem", "RotateLiveViewCCWStripMenuItem"})
+            QVERIFY2(item(name)->property("enabled").toBool(), name);
+        trigger("LiveViewSplitViewToolStripMenuItem");
+        QVERIFY(app.session().splitView());
+        trigger("LiveViewSplitViewToolStripMenuItem");
+        QVERIFY(!app.session().splitView());
+        trigger("toolStripMenuItem2");
+        QVERIFY(app.session().wheelRotation());
+        trigger("toolStripMenuItem3");
+        QVERIFY(!app.session().wheelRotation());
+        trigger("RotateLiveViewCWStripMenuItem");
+        QCOMPARE(app.session().rotation(), 270);
+        trigger("RotateLiveViewCCWStripMenuItem");
+        QCOMPARE(app.session().rotation(), 0);
+        app.session().close();
+    }
+
+    void splitViewEntriesWithNoCameraAreDisabled() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        for (const char* name : {"menu.LiveViewSplitViewToolStripMenuItem", "menu.LiveViewMWRotationStripMenuItem",
+                                 "menu.RotateLiveViewCWStripMenuItem", "menu.RotateLiveViewCCWStripMenuItem"}) {
+            QObject* o = find<QObject>(app, name);
+            QVERIFY2(o, name);
+            QVERIFY2(!o->property("enabled").toBool(), name);
+        }
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.LiveViewSplitViewToolStripMenuItem"), "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.RotateLiveViewCWStripMenuItem"), "triggered"));
+        QTest::qWait(100);  // a split, rotated view with no frame draws nothing and does not crash
+        QVERIFY(app.window()->isVisible());
+    }
+
+    void splitViewSurvivesANarrowWindow() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* zoom = find<QQuickItem>(app, "zoomImage");
+        auto* image = find<QQuickItem>(app, "thermalImage");
+        app.session().setSplitView(true);
+        app.window()->resize(500, 400);  // less than 385 + 3 + 200: the zoom window gives way
+        QTRY_COMPARE(app.window()->width(), 500);
+        QTRY_VERIFY(!zoom->isVisible());
+        QTRY_COMPARE(image->width(), 500.0);
+        QVERIFY(!find<QQuickItem>(app, "zoomBox")->isVisible());  // no zoom window, no zoom box
+        app.window()->resize(900, 480);
+        QTRY_VERIFY(zoom->isVisible());
+        QVERIFY(zoom->width() >= 200 && image->width() >= 385);
+        app.session().close();
+    }
+
+    void wheelStepsOncePerNotch() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        const QPoint at = image->mapToScene(image->imageToItem(40, 150)).toPoint();
+        auto wheel = [&](int dx, int dy) {
+            QWheelEvent e(QPointF(at), app.window()->mapToGlobal(QPointF(at)), {}, {dx, dy}, Qt::NoButton, {}, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(app.window(), &e);
+        };
+        app.session().setWheelRotation(true);
+        for (int i = 0; i < 3; i++) wheel(0, -30);  // a high-resolution wheel: a notch is 120 in steps
+        QCOMPARE(app.session().rotation(), 0);
+        wheel(0, -30);
+        QCOMPARE(app.session().rotation(), 270);  // one quarter turn per notch
+        wheel(0, 0);      // the end of a scroll
+        wheel(120, 0);    // a sideways scroll
+        QCOMPARE(app.session().rotation(), 270);
+        app.session().close();
+    }
+
+    void zoomBoxCornerDragKeepsTheOppositeCorner() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.session().setZoomBox(QRectF(60, 60, 48, 36));
+        app.session().setSplitView(true);
+        QQuickItem* corner = nullptr;
+        QTRY_VERIFY((corner = find<QQuickItem>(app, "zoomBox.corner.tl")) && corner->isVisible());
+        QTest::qWait(100);
+        drag(app, corner, QPointF(-10, -40));
+        const QRectF z = app.session().zoomBox();
+        QVERIFY2(std::abs(z.right() - 108) < 1e-6 && std::abs(z.bottom() - 96) < 1e-6,
+                 qPrintable(QStringLiteral("%1,%2 %3x%4").arg(z.x()).arg(z.y()).arg(z.width()).arg(z.height())));
+        QVERIFY(z.width() > 48);
+        app.session().close();
+    }
+
+    void zoomBoxEdgeUnderThePointerMovesAtNinetyDegrees() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.session().rotateCcw();
+        app.session().setZoomBox(QRectF(60, 60, 48, 36));
+        app.session().setSplitView(true);
+        QQuickItem* edge = nullptr;
+        QTRY_VERIFY((edge = find<QQuickItem>(app, "zoomBox.edge.r")) && edge->isVisible());
+        QTest::qWait(100);
+        drag(app, edge, QPointF(30, 0));  // the screen's right edge is the image's bottom at 90: the height grows
+        const QRectF z = app.session().zoomBox();
+        QVERIFY2(z.height() > 36 + 5 && std::abs(z.width() / z.height() - 256.0 / 192.0) < 1e-6,
+                 qPrintable(QStringLiteral("%1x%2").arg(z.width()).arg(z.height())));
+        QCOMPARE(z.y(), 60.0);  // the image's top (the screen's left) stays
+        app.session().close();
+    }
+
+    void zoomBoxIsGrabbedOverAnRoi() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.session().setZoomBox(QRectF(60, 60, 48, 36));
+        QCOMPARE(app.measurements().add(2), 0);
+        app.measurements().setRoi(0, QRectF(50, 50, 70, 60));  // covers the zoom box
+        app.session().setSplitView(true);
+        QQuickItem* box = nullptr;
+        QTRY_VERIFY((box = find<QQuickItem>(app, "zoomBox")) && box->isVisible());
+        QTest::qWait(100);
+        drag(app, box, QPointF(40, 0));
+        QVERIFY2(app.session().zoomBox().x() > 65, qPrintable(QString::number(app.session().zoomBox().x())));
+        QCOMPARE(app.measurements().roi(0).value(QStringLiteral("rect")).toRectF(), QRectF(50, 50, 70, 60));
+        app.session().close();
+    }
+
+    void zoomPaneUsesTheChosenUpscalerButNeverNearest() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* zoom = find<ircam::app::ThermalImageItem>(app, "zoomImage");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().setUpscale(ircam::render::Upscale::Lanczos3);
+        QCOMPARE(zoom->effectiveUpscale(), int(ircam::render::Upscale::Lanczos3));
+        app.session().setUpscale(ircam::render::Upscale::Nearest);
+        QCOMPARE(zoom->effectiveUpscale(), int(ircam::render::Upscale::Bilinear));
+        QCOMPARE(image->effectiveUpscale(), int(ircam::render::Upscale::Nearest));
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

@@ -3,7 +3,7 @@
 // A movable, resizable rectangle over the image (ROIs and the dual-palette box): drag the body to move it, an edge to
 // move that side (RMH_OpenGL_GetSellectedRectangelSizableSide) or a corner to move two sides, never below the minimum
 // size. It asks for changes through
-// changeRequested(rect) in image pixels; the owner clamps and stores them.
+// changeRequested(rect, fromHeight, leftMoved, topMoved) in image pixels; the owner clamps and stores them.
 import QtQuick
 import IrcamUi
 
@@ -16,14 +16,39 @@ Item {
     property string title
     property MeasurementModel measurements
     signal grabbed()
-    signal changeRequested(rect area)
+    // `fromHeight`: the drag set the height (a top or bottom edge, or a mostly vertical corner drag), for boxes that
+    // keep their aspect (the zoom box).
+    // `leftMoved` / `topMoved`: the image's left or top side was dragged (so its opposite side is the anchor).
+    signal changeRequested(rect area, bool fromHeight, bool leftMoved, bool topMoved)
 
-    readonly property point topLeft: { image.imageRect; return image.imageToItem(area.x, area.y); }
-    readonly property point bottomRight: { image.imageRect; return image.imageToItem(area.x + area.width, area.y + area.height); }
-    x: topLeft.x
-    y: topLeft.y
-    width: bottomRight.x - topLeft.x
-    height: bottomRight.y - topLeft.y
+    // Two opposite corners on the view; which is which depends on the rotation.
+    readonly property point cornerA: { image.imageRect; return image.imageToItem(area.x, area.y); }
+    readonly property point cornerB: { image.imageRect; return image.imageToItem(area.x + area.width, area.y + area.height); }
+    x: Math.min(cornerA.x, cornerB.x)
+    y: Math.min(cornerA.y, cornerB.y)
+    width: Math.abs(cornerB.x - cornerA.x)
+    height: Math.abs(cornerB.y - cornerA.y)
+
+    // The image side ("left", "right", "top", "bottom") under a side of the view, for the view's rotation:
+    // 90 shows the image's top on the left, its right side on top; 180 swaps opposites; 270 is the inverse of 90.
+    function imageSide(viewSide) {
+        const order = ["left", "top", "right", "bottom"];  // clockwise
+        const i = order.indexOf(viewSide);
+        return order[(i + image.rotation / 90) % 4];
+    }
+    // Resizes by the view sides moved (dx, dy in image pixels).
+    function resizedOnView(start, dx, dy, viewSides) {
+        const sides = viewSides.map(imageSide);
+        return resized(start, dx, dy, sides.includes("left"), sides.includes("right"), sides.includes("top"), sides.includes("bottom"));
+    }
+    function movesSide(viewSides, imageSideName) { return viewSides.map(imageSide).includes(imageSideName); }
+    // Whether a drag of these view sides by (dx, dy) image pixels sets the height.
+    function setsHeight(viewSides, dx, dy) {
+        const sides = viewSides.map(imageSide);
+        const vertical = sides.includes("top") || sides.includes("bottom");
+        const horizontal = sides.includes("left") || sides.includes("right");
+        return vertical && (!horizontal || Math.abs(dy) > Math.abs(dx));
+    }
 
     function toImage(item, mouse) { const q = item.mapToItem(image, mouse.x, mouse.y); return image.itemToImage(q.x, q.y); }
 
@@ -58,7 +83,7 @@ Item {
         onPressed: (mouse) => { box.grabbed(); grab = box.toImage(this, mouse); start = box.area; }
         onPositionChanged: (mouse) => {
             const p = box.toImage(this, mouse);
-            box.changeRequested(Qt.rect(Math.round(start.x + p.x - grab.x), Math.round(start.y + p.y - grab.y), start.width, start.height));
+            box.changeRequested(Qt.rect(Math.round(start.x + p.x - grab.x), Math.round(start.y + p.y - grab.y), start.width, start.height), false, false, false);
         }
     }
 
@@ -83,8 +108,9 @@ Item {
                 onPositionChanged: (mouse) => {
                     const p = box.toImage(this, mouse);
                     const side = edge.modelData.side;
-                    box.changeRequested(box.resized(start, Math.round(p.x - grab.x), Math.round(p.y - grab.y),
-                                                    side === "left", side === "right", side === "top", side === "bottom"));
+                    const dx = Math.round(p.x - grab.x), dy = Math.round(p.y - grab.y);
+                    box.changeRequested(box.resizedOnView(start, dx, dy, [side]), box.setsHeight([side], dx, dy),
+                                        box.movesSide([side], "left"), box.movesSide([side], "top"));
                 }
             }
         }
@@ -115,7 +141,10 @@ Item {
                 onPositionChanged: (mouse) => {
                     const p = box.toImage(this, mouse);
                     const m = corner.modelData;
-                    box.changeRequested(box.resized(start, Math.round(p.x - grab.x), Math.round(p.y - grab.y), m.left, !m.left, m.top, !m.top));
+                    const dx = Math.round(p.x - grab.x), dy = Math.round(p.y - grab.y);
+                    const sides = [m.left ? "left" : "right", m.top ? "top" : "bottom"];
+                    box.changeRequested(box.resizedOnView(start, dx, dy, sides), box.setsHeight(sides, dx, dy),
+                                        box.movesSide(sides, "left"), box.movesSide(sides, "top"));
                 }
             }
         }

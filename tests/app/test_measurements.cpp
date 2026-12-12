@@ -187,6 +187,101 @@ private slots:
         QVERIFY(r.model.cursorLabel().isEmpty());
     }
 
+    void rotationStepsLikeTheOriginal() {
+        LiveSession s;
+        QSignalSpy changed(&s, &LiveSession::stateChanged);
+        QCOMPARE(s.rotation(), 0);
+        QVERIFY(!s.wheelRotation());
+        QVERIFY(!s.splitView());
+        s.rotateCw();  // RMH_OpenGL_RotateLiveViewCW: -90, below 0 wraps to 270
+        QCOMPARE(s.rotation(), 270);
+        s.rotateCw();
+        QCOMPARE(s.rotation(), 180);
+        s.rotateCcw();  // +90, past 270 wraps to 0
+        QCOMPARE(s.rotation(), 270);
+        s.rotateCcw();
+        QCOMPARE(s.rotation(), 0);
+        s.rotateCcw();
+        QCOMPARE(s.rotation(), 90);
+        QCOMPARE(changed.count(), 5);
+        s.setWheelRotation(true);
+        s.setSplitView(true);
+        QVERIFY(s.wheelRotation() && s.splitView());
+    }
+
+    void zoomBoxDefaultsAndLocksItsAspect() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 32, 24));  // InitialRectWidth x InitialRectWidth * H / W on the P2
+        s.setZoomBox(QRectF(10, 10, 50, 10));  // from the width
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 50, 37.5));
+        s.setZoomBox(QRectF(10, 10, 10, 30), true);  // from the height
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 40, 30));
+        s.setZoomBox(QRectF(10, 10, 5, 5));  // below the minimum: the smallest box of the frame's aspect
+        const QRectF m = s.zoomBox();
+        QVERIFY2(qFuzzyCompare(m.height(), 20.0 * 192 / 288) && qFuzzyCompare(m.width(), 20.0 * 192 / 288 * 256 / 192),
+                 qPrintable(QStringLiteral("%1 x %2").arg(m.width()).arg(m.height())));
+        s.setZoomBox(QRectF(240, 100, 40, 30));  // past the right edge: moved in
+        QCOMPARE(s.zoomBox(), QRectF(216, 100, 40, 30));
+        s.setZoomBox(QRectF(0, 0, 400, 100));  // larger than the frame: the whole frame
+        QCOMPARE(s.zoomBox(), QRectF(0, 0, 256, 192));
+    }
+
+    void zoomBoxCornerKeepsTheOppositeCorner() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        s.setZoomBox(QRectF(40, 40, 32, 24));
+        // The top-left corner dragged up and left (mostly vertically): the bottom-right corner stays.
+        s.setZoomBox(QRectF(38, 20, 34, 44), true, true, true);
+        const QRectF z = s.zoomBox();
+        QVERIFY2(std::abs(z.right() - 72) < 1e-9 && std::abs(z.bottom() - 64) < 1e-9,
+                 qPrintable(QStringLiteral("%1,%2 %3x%4").arg(z.x()).arg(z.y()).arg(z.width()).arg(z.height())));
+        QVERIFY(std::abs(z.width() / z.height() - 256.0 / 192.0) < 1e-9);
+        // A single right edge keeps the top left, as the original.
+        s.setZoomBox(QRectF(40, 40, 50, 24));
+        QCOMPARE(s.zoomBox().topLeft(), QPointF(40, 40));
+    }
+
+    void zoomBoxFollowsAFrameOfAnotherSize() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        s.noteFrameSize(QSize(160, 120));  // never moved: the new frame's default
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 20, 15));
+        s.setZoomBox(QRectF(100, 80, 40, 30));
+        s.noteFrameSize(QSize(80, 60));  // moved: kept, inside the new frame
+        QCOMPARE(s.zoomBox(), QRectF(40, 30, 40, 30));
+    }
+
+    void rHotkeyRotatesClockwise() {
+        Rig r;
+        QVERIFY(r.tools.hotKey(QStringLiteral("R")));
+        QCOMPARE(r.session.rotation(), 270);
+        QVERIFY(r.tools.hotKey(QStringLiteral("r")));
+        QCOMPARE(r.session.rotation(), 180);
+    }
+
+    void zoomReadingsAreTheRegionsExtremes() {
+        Rig r;
+        QVERIFY(r.start());
+        QVERIFY(r.model.zoom().isEmpty());  // split view off
+        r.session.setZoomBox(QRectF(60, 40, 64, 48));
+        r.session.setSplitView(true);
+        const ircam::LiveFrame f = r.frame();
+        const ircam::RoiStatistics st = ircam::roiStatistics(r.session.pipeline()->camera(), f.thermal.data(), f.width, f.height,
+                                                             60, 40, 64, 48, 1.0f, 0.0f);
+        const QVariantMap z = r.model.zoom();
+        QCOMPARE(z.value(QStringLiteral("max")).toDouble(), st.max);
+        QCOMPARE(z.value(QStringLiteral("min")).toDouble(), st.min);
+        QCOMPARE(z.value(QStringLiteral("maxPos")).toPointF(), QPointF(st.maxX, st.maxY));
+        QVERIFY(z.value(QStringLiteral("maxLabel")).toString().startsWith(QStringLiteral("Max: ")));
+        QVERIFY(z.value(QStringLiteral("minLabel")).toString().startsWith(QStringLiteral("Min: ")));
+        r.session.setSplitView(false);
+        QVERIFY(r.model.zoom().isEmpty());
+    }
+
     void dualBoxAndElementsFollowAFrameOfAnotherSize() {
         Rig r;
         QSignalSpy sizes(&r.session, &LiveSession::frameSizeChanged);

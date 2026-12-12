@@ -159,9 +159,37 @@ void LiveSession::setDualBox(QRectF box) {
     emit stateChanged();
 }
 
+void LiveSession::rotateCw() {
+    rotation_ = rotation_ == 0 ? 270 : rotation_ - 90;
+    emit stateChanged();
+}
+
+void LiveSession::rotateCcw() {
+    rotation_ = rotation_ == 270 ? 0 : rotation_ + 90;
+    emit stateChanged();
+}
+
+void LiveSession::setWheelRotation(bool on) {
+    wheelRotation_ = on;
+    emit stateChanged();
+}
+
+void LiveSession::setSplitView(bool on) {
+    splitView_ = on;
+    emit stateChanged();
+}
+
+void LiveSession::setZoomBox(QRectF box, bool fromHeight, bool leftMoved, bool topMoved) {
+    zoomBox_ = keepAspectBoxInFrame(box, frameSize(), fromHeight, leftMoved, topMoved);
+    zoomBoxMoved_ = true;
+    emit stateChanged();
+}
+
 void LiveSession::noteFrameSize(QSize size) {
     if (size == frameSize_) return;
     frameSize_ = size;
+    // A box never touched starts where the original starts it on this frame; a moved one is kept, inside the frame.
+    zoomBox_ = keepAspectBoxInFrame(zoomBoxMoved_ ? zoomBox_ : QRectF(QPointF(10, 10), initialRectSize(size)), size, false);
     setDualBox(dualBox_);  // a smaller camera: keep the box on the image
     emit frameSizeChanged(size);
 }

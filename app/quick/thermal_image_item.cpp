@@ -41,6 +41,10 @@ public:
         }
         upscale_ = s->upscale();
         fixed_ = s->fixedAspect();
+        rotation_ = s->rotation();
+        auto* self = static_cast<ThermalImageItem*>(item);
+        source_ = self->sourceRect();
+        upscale_ = static_cast<render::Upscale>(self->effectiveUpscale());
         dualOn_ = s->dualPaletteEnabled();
         dualInvert_ = s->settings().invertDual;
         dualBox_ = s->dualBox();
@@ -85,7 +89,15 @@ public:
             // Rounded like the legacy rectangles (RMH_Math_Round), so the box drawn is the box outlined.
             renderer_.setDualBox(dualOn_ && dual_ != nullptr, unsigned(std::lround(dualBox_.x())), unsigned(std::lround(dualBox_.y())),
                                  unsigned(std::lround(dualBox_.width())), unsigned(std::lround(dualBox_.height())), dualInvert_);
-            const QRect r = fitImage(fbSize_, QSize(int(width_), int(height_)), fixed_);
+            // The region shown: the source rect (the zoom window) clipped to the frame, or the whole frame.
+            const QRectF frame(0, 0, width_, height_);
+            const QRectF region = source_.isEmpty() ? frame : source_.intersected(frame);
+            const QRectF shown = region.isEmpty() ? frame : region;
+            renderer_.setView(rotation_, float(shown.left() / width_), float(shown.top() / height_), float(shown.right() / width_),
+                              float(shown.bottom() / height_));
+            const bool turned = rotation_ == 90 || rotation_ == 270;  // shown H wide, W tall
+            const QSize size = QSize(int(std::lround(shown.width())), int(std::lround(shown.height())));
+            const QRect r = fitImage(fbSize_, turned ? size.transposed() : size, fixed_);
             renderer_.draw(r.x(), fbSize_.height() - r.y() - r.height(), r.width(), r.height(), invert_, upscale_);
         }
         QQuickOpenGLUtils::resetOpenGLState();
@@ -104,7 +116,8 @@ private:
     render::ThermalRenderer renderer_;
     bool initialised_ = false, have_ = false, uploadPending_ = false, invert_ = false, fixed_ = true;
     bool dualOn_ = false, dualInvert_ = false;
-    QRectF dualBox_;
+    int rotation_ = 0;
+    QRectF dualBox_, source_;
     render::Upscale upscale_ = render::Upscale::Bilinear;
     std::uint64_t seen_ = ~std::uint64_t(0), generation_ = ~std::uint64_t(0);
     TemporalDenoise denoise_;
@@ -143,25 +156,90 @@ void ThermalImageItem::setSession(LiveSession* session) {
     update();
 }
 
-QRectF ThermalImageItem::imageRect() const {
+namespace {
+
+// The view position (0..1, row 0 at the top) of the frame position q (0..1), and back: the shader's framePosition
+// (ThermalRenderer::setView) and its inverse. At 90 the image's top edge is on the left, as the original.
+QPointF frameToView(QPointF q, int rotation) {
+    switch (rotation) {
+        case 90: return {q.y(), 1.0 - q.x()};
+        case 180: return {1.0 - q.x(), 1.0 - q.y()};
+        case 270: return {1.0 - q.y(), q.x()};
+        default: return q;
+    }
+}
+
+QPointF viewToFrame(QPointF v, int rotation) {
+    switch (rotation) {
+        case 90: return {1.0 - v.y(), v.x()};
+        case 180: return {1.0 - v.x(), 1.0 - v.y()};
+        case 270: return {v.y(), 1.0 - v.x()};
+        default: return v;
+    }
+}
+
+}  // namespace
+
+int ThermalImageItem::rotation() const { return session_ ? session_->rotation() : 0; }
+
+int ThermalImageItem::displayQuadrant(int imageQuadrant) const {
+    if (imageQuadrant < 1 || imageQuadrant > 4) return imageQuadrant;
+    // 90: Q1->Q2, Q2->Q3, Q3->Q4, Q4->Q1; 180: two steps; 270: three.
+    const int steps = rotation() / 90;
+    return (imageQuadrant - 1 + steps) % 4 + 1;
+}
+
+QRectF ThermalImageItem::shownRegion() const {
     const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
-    const QSize area = size().toSize();
-    if (!f) return QRectF(QPointF(0, 0), size());
-    return QRectF(fitImage(area, QSize(int(f->width), int(f->height)), session_->fixedAspect()));
+    if (!f) return {};
+    const QRectF frame(0, 0, f->width, f->height);
+    const QRectF region = sourceRect_.isEmpty() ? frame : sourceRect_.intersected(frame);
+    return region.isEmpty() ? frame : region;
+}
+
+void ThermalImageItem::setSourceRect(QRectF r) {
+    if (r == sourceRect_) return;
+    sourceRect_ = r;
+    update();
+    emit imageRectChanged();
+}
+
+int ThermalImageItem::effectiveUpscale() const {
+    if (!session_) return int(render::Upscale::Nearest);
+    const render::Upscale u = session_->upscale();
+    // The zoom window interpolates (GL_LINEAR) at least: the chosen upscaler when there is one, never nearest.
+    return int(forceLinear_ && u == render::Upscale::Nearest ? render::Upscale::Bilinear : u);
+}
+
+void ThermalImageItem::setForceLinear(bool on) {
+    if (on == forceLinear_) return;
+    forceLinear_ = on;
+    update();
+    emit forceLinearChanged();
+}
+
+QRectF ThermalImageItem::imageRect() const {
+    const QRectF shown = shownRegion();
+    if (shown.isEmpty()) return QRectF(QPointF(0, 0), size());
+    const bool turned = rotation() == 90 || rotation() == 270;
+    const QSize s(int(std::lround(shown.width())), int(std::lround(shown.height())));
+    return QRectF(fitImage(size().toSize(), turned ? s.transposed() : s, session_->fixedAspect()));
 }
 
 QPointF ThermalImageItem::imageToItem(double x, double y) const {
-    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
-    if (!f || f->width == 0 || f->height == 0) return {x, y};
+    const QRectF shown = shownRegion();
+    if (shown.isEmpty()) return {x, y};
     const QRectF r = imageRect();
-    return {r.x() + x * r.width() / f->width, r.y() + y * r.height() / f->height};
+    const QPointF v = frameToView(QPointF((x - shown.x()) / shown.width(), (y - shown.y()) / shown.height()), rotation());
+    return {r.x() + v.x() * r.width(), r.y() + v.y() * r.height()};
 }
 
 QPointF ThermalImageItem::itemToImage(double x, double y) const {
-    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
+    const QRectF shown = shownRegion();
     const QRectF r = imageRect();
-    if (!f || f->width == 0 || f->height == 0 || r.width() <= 0 || r.height() <= 0) return {x, y};
-    return {(x - r.x()) * f->width / r.width(), (y - r.y()) * f->height / r.height()};
+    if (shown.isEmpty() || r.width() <= 0 || r.height() <= 0) return {x, y};
+    const QPointF q = viewToFrame(QPointF((x - r.x()) / r.width(), (y - r.y()) / r.height()), rotation());
+    return {shown.x() + q.x() * shown.width(), shown.y() + q.y() * shown.height()};
 }
 
 QSize ThermalImageItem::frameSize() const {

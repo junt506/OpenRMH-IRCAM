@@ -12,139 +12,227 @@ Item {
     property MeasurementModel measurements
     property alias image: image
 
-    ThermalImageItem {
-        id: image
-        objectName: "thermalImage"
-        anchors.fill: parent
-        session: viewfinder.session
-        overlayRight: tape.x - 8   // labels stay clear of the temperature tape
-    }
-
-    // Trackers glide at the display rate.
-    FrameAnimation {
-        running: viewfinder.trackers !== null
-        onTriggered: viewfinder.trackers.advance(frameTime)
-    }
-    component Crosshair: TrackerCrosshair {
-        image: viewfinder.image
-        labelBackground: viewfinder.measurements ? viewfinder.measurements.labelBackground : true
-        labelColour: viewfinder.measurements ? viewfinder.measurements.labelColour : "white"
-        labelBackgroundColour: viewfinder.measurements ? viewfinder.measurements.labelBackgroundColour : Qt.rgba(35 / 255, 35 / 255, 35 / 255, 1)
-    }
-    Crosshair {
-        objectName: "tracker.maximum"
-        tracker: viewfinder.trackers.maximum
-        colour: viewfinder.measurements ? viewfinder.measurements.maxColour : tracker.colour
-    }
-    Crosshair {
-        objectName: "tracker.minimum"
-        tracker: viewfinder.trackers.minimum
-        colour: viewfinder.measurements ? viewfinder.measurements.minColour : tracker.colour
-    }
-    Crosshair {
-        objectName: "tracker.centre"
-        tracker: viewfinder.trackers.centre
-        colour: viewfinder.measurements ? viewfinder.measurements.centreColour : tracker.colour
-    }
-
-    // The cursor tool reads the pixel under the pointer (on the image only, not the bars beside it); the right button
-    // opens the context menu there. Under the temperature tape, so the tape keeps its own clicks and wheel.
-    MouseArea {
-        anchors.fill: image
-        acceptedButtons: Qt.RightButton
-        hoverEnabled: viewfinder.measurements !== null && viewfinder.measurements.cursorEnabled
-        onPositionChanged: (mouse) => {
-            if (!viewfinder.measurements.cursorEnabled) return;
-            const r = image.imageRect;
-            if (mouse.x >= r.x && mouse.x < r.x + r.width && mouse.y >= r.y && mouse.y < r.y + r.height)
-                viewfinder.measurements.setCursor(image.itemToImage(mouse.x, mouse.y));
-            else
-                viewfinder.measurements.clearCursor();
-        }
-        onExited: viewfinder.measurements.clearCursor()
-        onClicked: contextMenu.popup()
-    }
-    LiveContextMenu { id: contextMenu; session: viewfinder.session; measurements: viewfinder.measurements }
-
-    // The measurement elements, in front of the trackers and the temperature tape (so one dropped under the tape can
-    // still be grabbed): the dual box, then ROIs, lines and spots stacked as "Change Drawing Order" says
-    // (MovableObjectsRenderZOrder), then the cursor reading. Within a kind the last grabbed is on top (the port's
-    // choice; the original draws by index).
+    // The split view (LiveViewSplitContainer): the live view, and the zoom window beside it while split view is on,
+    // with a draggable 3 px border (SplitterWidth). Every toggle sets the border to half the width
+    // (_LiveViewStream_DefaultSplitterDistanceRatio); the live view keeps 385 px and the zoom window 200 px
+    // (Panel1MinSize, Panel2MinSize) where the window allows.
     Item {
-        id: elements
-        anchors.fill: image
-        z: 1
-        visible: viewfinder.measurements !== null
-
-        // The rank of each kind: 0 crosshairs in front, 1 rectangles in front (the default), 2 lines in front.
-        readonly property int zOrder: viewfinder.measurements ? viewfinder.measurements.zOrder : 1
-        DualBoxItem { image: viewfinder.image; session: viewfinder.session; measurements: viewfinder.measurements }
-        Item {
-            anchors.fill: parent
-            z: elements.zOrder === 1 ? 3 : 2
-            Repeater {
-                model: 10   // MeasurementModel::kMaxRois
-                RoiItem { anchors.fill: parent; measurements: viewfinder.measurements; image: viewfinder.image }
-            }
-        }
-        Item {
-            anchors.fill: parent
-            z: elements.zOrder === 2 ? 3 : 1
-            Repeater {
-                model: 5    // kMaxLines
-                LineItem { anchors.fill: parent; measurements: viewfinder.measurements; image: viewfinder.image }
-            }
-        }
-        Item {
-            anchors.fill: parent
-            z: elements.zOrder === 0 ? 3 : elements.zOrder === 1 ? 2 : 1
-            Repeater {
-                model: 10   // kMaxSpots
-                SpotItem { measurements: viewfinder.measurements; image: viewfinder.image }
-            }
-        }
-        CursorLabel { z: 4; measurements: viewfinder.measurements; image: viewfinder.image }
-    }
-
-    Brackets { anchors.fill: parent }
-
-    TemperatureTape {
-        id: tape
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: 30
-        anchors.topMargin: 46
-        anchors.bottomMargin: 46
-        session: viewfinder.session
-    }
-
-    // Camera · port · rate · lost, top centre on its own dark pill (clear of the rail, the tape and the labels).
-    Rectangle {
-        id: statusPill
-        objectName: "statusPill"
-        z: 2
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: 14
-        width: Math.min(statusLine.implicitWidth + 28, parent.width / 2 - 20)
-        height: statusLine.implicitHeight + 12
-        radius: height / 2
-        color: Qt.rgba(0.078, 0.082, 0.075, 0.82)
-        border.color: Theme.line
-        StatusLine {
-            id: statusLine
-            anchors.centerIn: parent
-            width: parent.width - 28
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideMiddle
-            session: viewfinder.session
-        }
-    }
-
-    Toasts {
-        z: 2
+        id: split
         anchors.fill: parent
-        statusLog: viewfinder.statusLog
+        readonly property bool zoomOn: viewfinder.session !== null && viewfinder.session.splitView
+        property real zoomWidth: width * 0.5
+        // Where the window cannot hold both minimums, the zoom window gives way.
+        readonly property real room: width - 385 - 3
+        readonly property real shownZoomWidth: zoomOn && room >= 200 ? Math.min(Math.max(zoomWidth, 200), room) : 0
+        onZoomOnChanged: if (zoomOn) zoomWidth = width * 0.5
+
+        Item {
+            id: liveArea
+            x: 0
+            width: split.shownZoomWidth > 0 ? split.width - split.shownZoomWidth - 3 : split.width
+            height: split.height
+
+            ThermalImageItem {
+                id: image
+                objectName: "thermalImage"
+                anchors.fill: parent
+                session: viewfinder.session
+                overlayRight: tape.x - 8   // labels stay clear of the temperature tape
+            }
+
+            // Trackers glide at the display rate.
+            FrameAnimation {
+                running: viewfinder.trackers !== null
+                onTriggered: viewfinder.trackers.advance(frameTime)
+            }
+            component Crosshair: TrackerCrosshair {
+                image: viewfinder.image
+                labelBackground: viewfinder.measurements ? viewfinder.measurements.labelBackground : true
+                labelColour: viewfinder.measurements ? viewfinder.measurements.labelColour : "white"
+                labelBackgroundColour: viewfinder.measurements ? viewfinder.measurements.labelBackgroundColour : Qt.rgba(35 / 255, 35 / 255, 35 / 255, 1)
+            }
+            Crosshair {
+                objectName: "tracker.maximum"
+                tracker: viewfinder.trackers.maximum
+                colour: viewfinder.measurements ? viewfinder.measurements.maxColour : tracker.colour
+            }
+            Crosshair {
+                objectName: "tracker.minimum"
+                tracker: viewfinder.trackers.minimum
+                colour: viewfinder.measurements ? viewfinder.measurements.minColour : tracker.colour
+            }
+            Crosshair {
+                objectName: "tracker.centre"
+                tracker: viewfinder.trackers.centre
+                colour: viewfinder.measurements ? viewfinder.measurements.centreColour : tracker.colour
+            }
+
+            // The cursor tool reads the pixel under the pointer (on the image only, not the bars beside it); the right button
+            // opens the context menu there. Under the temperature tape, so the tape keeps its own clicks and wheel.
+            MouseArea {
+                anchors.fill: image
+                acceptedButtons: Qt.RightButton
+                hoverEnabled: viewfinder.measurements !== null && viewfinder.measurements.cursorEnabled
+                onPositionChanged: (mouse) => {
+                    if (!viewfinder.measurements.cursorEnabled) return;
+                    const r = image.imageRect;
+                    if (mouse.x >= r.x && mouse.x < r.x + r.width && mouse.y >= r.y && mouse.y < r.y + r.height)
+                        viewfinder.measurements.setCursor(image.itemToImage(mouse.x, mouse.y));
+                    else
+                        viewfinder.measurements.clearCursor();
+                }
+                onExited: viewfinder.measurements.clearCursor()
+                onClicked: contextMenu.popup()
+                // TexturePanel_MouseWheel: with "Live View Mouse Wheel Rotation" enabled, down turns clockwise, up
+                // counter-clockwise; otherwise the wheel passes on.
+                // One quarter turn per notch (120): high-resolution wheels and touchpads send parts of a notch; an
+                // empty or sideways scroll turns nothing, as WinForms' MouseWheel fires only for a vertical, non-zero
+                // delta.
+                property int wheelRest: 0
+                onWheel: (wheel) => {
+                    if (!viewfinder.session || !viewfinder.session.wheelRotation) {
+                        wheel.accepted = false;
+                        return;
+                    }
+                    const dy = wheel.angleDelta.y;
+                    if (dy === 0) return;
+                    if (wheelRest !== 0 && (dy < 0) !== (wheelRest < 0)) wheelRest = 0;  // a change of direction starts over
+                    wheelRest += dy;
+                    while (Math.abs(wheelRest) >= 120) {
+                        if (wheelRest < 0) {
+                            viewfinder.session.rotateCw();
+                            wheelRest += 120;
+                        } else {
+                            viewfinder.session.rotateCcw();
+                            wheelRest -= 120;
+                        }
+                    }
+                }
+            }
+            LiveContextMenu { id: contextMenu; session: viewfinder.session; measurements: viewfinder.measurements }
+
+            // The measurement elements, in front of the trackers and the temperature tape (so one dropped under the tape can
+            // still be grabbed): the dual box, then ROIs, lines and spots stacked as "Change Drawing Order" says
+            // (MovableObjectsRenderZOrder), then the cursor reading. Within a kind the last grabbed is on top (the port's
+            // choice; the original draws by index).
+            Item {
+                id: elements
+                anchors.fill: image
+                z: 1
+                visible: viewfinder.measurements !== null
+
+                // The rank of each kind: 0 crosshairs in front, 1 rectangles in front (the default), 2 lines in front.
+                readonly property int zOrder: viewfinder.measurements ? viewfinder.measurements.zOrder : 1
+                DualBoxItem { image: viewfinder.image; session: viewfinder.session; measurements: viewfinder.measurements }
+                // Drawn over the other elements, as the original draws "Zoom" last.
+                ZoomBoxItem {
+                    z: 3.5
+                    image: viewfinder.image
+                    session: viewfinder.session
+                    measurements: viewfinder.measurements
+                    paneShown: split.shownZoomWidth > 0
+                }
+                Item {
+                    anchors.fill: parent
+                    z: elements.zOrder === 1 ? 3 : 2
+                    Repeater {
+                        model: 10   // MeasurementModel::kMaxRois
+                        RoiItem { anchors.fill: parent; measurements: viewfinder.measurements; image: viewfinder.image }
+                    }
+                }
+                Item {
+                    anchors.fill: parent
+                    z: elements.zOrder === 2 ? 3 : 1
+                    Repeater {
+                        model: 5    // kMaxLines
+                        LineItem { anchors.fill: parent; measurements: viewfinder.measurements; image: viewfinder.image }
+                    }
+                }
+                Item {
+                    anchors.fill: parent
+                    z: elements.zOrder === 0 ? 3 : elements.zOrder === 1 ? 2 : 1
+                    Repeater {
+                        model: 10   // kMaxSpots
+                        SpotItem { measurements: viewfinder.measurements; image: viewfinder.image }
+                    }
+                }
+                CursorLabel { z: 4; measurements: viewfinder.measurements; image: viewfinder.image }
+            }
+
+            Brackets { anchors.fill: parent }
+
+            TemperatureTape {
+                id: tape
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: 30
+                anchors.topMargin: 46
+                anchors.bottomMargin: 46
+                session: viewfinder.session
+            }
+
+            // Camera · port · rate · lost, top centre on its own dark pill (clear of the rail, the tape and the labels).
+            Rectangle {
+                id: statusPill
+                objectName: "statusPill"
+                z: 2
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: 14
+                width: Math.min(statusLine.implicitWidth + 28, parent.width / 2 - 20)
+                height: statusLine.implicitHeight + 12
+                radius: height / 2
+                color: Qt.rgba(0.078, 0.082, 0.075, 0.82)
+                border.color: Theme.line
+                StatusLine {
+                    id: statusLine
+                    anchors.centerIn: parent
+                    width: parent.width - 28
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideMiddle
+                    session: viewfinder.session
+                }
+            }
+
+            Toasts {
+                z: 2
+                anchors.fill: parent
+                statusLog: viewfinder.statusLog
+            }
+        }
+
+        Rectangle {
+            id: splitHandle
+            objectName: "splitHandle"
+            visible: split.shownZoomWidth > 0
+            x: liveArea.width
+            width: 3
+            height: split.height
+            color: handleArea.pressed || handleArea.containsMouse ? Theme.lime : Theme.line
+            MouseArea {
+                id: handleArea
+                anchors.fill: parent
+                anchors.margins: -3
+                hoverEnabled: true
+                cursorShape: Qt.SplitHCursor
+                preventStealing: true
+                onPositionChanged: (mouse) => {
+                    if (!pressed) return;
+                    const x = mapToItem(split, mouse.x, mouse.y).x;
+                    split.zoomWidth = Math.max(200, Math.min(split.width - x - 3, split.width - 385 - 3));
+                }
+            }
+        }
+
+        ZoomPane {
+            id: zoomPane
+            visible: split.zoomOn && width > 0
+            x: liveArea.width + 3
+            width: split.shownZoomWidth
+            height: split.height
+            session: viewfinder.session
+            measurements: viewfinder.measurements
+        }
     }
 }

@@ -331,3 +331,61 @@ TEST_CASE("renderer: leaves the GL state as Qt's painter expects it") {
     CHECK(viewport[2] == 20);
     CHECK(get(GL_CURRENT_PROGRAM) == 0);
 }
+
+TEST_CASE("renderer: rotation turns the view like LiveViewRotationDegrees (90 = top edge on the left)") {
+    if (!haveGl()) return;
+    ThermalRenderer r;
+    REQUIRE(r.initialize());
+    const int W = 4, H = 3;
+    std::vector<std::uint16_t> in(std::size_t(W) * H);
+    for (int i = 0; i < W * H; i++) in[std::size_t(i)] = static_cast<std::uint16_t>(1000 * (i + 1));
+    auto at = [&](int row, int col) { return in[std::size_t(row) * W + col]; };
+    r.uploadGray(in.data(), W, H);
+    r.setView(90, 0.0f, 0.0f, 1.0f, 1.0f);
+    auto out = r.renderGray(H, W, Upscale::Nearest);  // H wide, W tall
+    REQUIRE(out.size() == std::size_t(W) * H);
+    for (int y = 0; y < W; y++)
+        for (int x = 0; x < H; x++) CHECK(out[std::size_t(y) * H + x] == at(x, W - 1 - y));
+    r.setView(180, 0.0f, 0.0f, 1.0f, 1.0f);
+    out = r.renderGray(W, H, Upscale::Nearest);
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) CHECK(out[std::size_t(y) * W + x] == at(H - 1 - y, W - 1 - x));
+    r.setView(270, 0.0f, 0.0f, 1.0f, 1.0f);
+    out = r.renderGray(H, W, Upscale::Nearest);
+    for (int y = 0; y < W; y++)
+        for (int x = 0; x < H; x++) CHECK(out[std::size_t(y) * H + x] == at(H - 1 - x, y));
+    r.setView(45, 0.0f, 0.0f, 1.0f, 1.0f);  // not a quarter turn: as 0
+    out = r.renderGray(W, H, Upscale::Nearest);
+    CHECK(out == in);
+    r.release();
+}
+
+TEST_CASE("renderer: a source window shows that region of the frame") {
+    if (!haveGl()) return;
+    ThermalRenderer r;
+    REQUIRE(r.initialize());
+    const int W = 8, H = 6;
+    const auto in = testFrame(W, H);
+    r.uploadGray(in.data(), W, H);
+    r.setView(0, 0.25f, 0.0f, 0.75f, 0.5f);  // columns 2..5, rows 0..2
+    const auto out = r.renderGray(4, 3, Upscale::Nearest);
+    REQUIRE(out.size() == 12u);
+    for (int y = 0; y < 3; y++)
+        for (int x = 0; x < 4; x++) CHECK(out[std::size_t(y) * 4 + x] == in[std::size_t(y) * W + 2 + x]);
+    r.release();
+}
+
+TEST_CASE("renderer: the exact path ignores the view") {
+    if (!haveGl()) return;
+    ThermalRenderer r;
+    REQUIRE(r.initialize());
+    const std::uint32_t W = 16, H = 12;
+    const auto in = testFrame(W, H);
+    REQUIRE(r.setPalette(3));
+    r.uploadGray(in.data(), W, H);
+    const auto plain = r.renderExact(false);
+    r.setView(90, 0.25f, 0.25f, 0.5f, 0.5f);
+    CHECK(r.renderExact(false) == plain);
+    CHECK(plain == cpuMap(in, W, H, 3, false));
+    r.release();
+}

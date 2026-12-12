@@ -54,6 +54,8 @@ qt_add_qml_module(ircam_quick
         qml/DualBoxItem.qml
         qml/CursorLabel.qml
         qml/LiveContextMenu.qml
+        qml/ZoomBoxItem.qml
+        qml/ZoomPane.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

@@ -195,9 +195,10 @@ bool ToolController::hotKey(const QString& key) {
         case 'C': press(UnitC); return true;
         case 'F': press(UnitF); return true;
         case 'K': press(UnitK); return true;
+        case 'R': session_->rotateCw(); return true;  // LiveViewStream_KeyPress: RMH_OpenGL_RotateLiveViewCW
         // Hotkeys of features not ported yet: taken, so they do nothing else.
         case '6':
-        case 'Q': case 'T': case 'U': case 'S': case 'V': case 'M': case 'N': case 'P': case 'R':
+        case 'Q': case 'T': case 'U': case 'S': case 'V': case 'M': case 'N': case 'P':
             return true;
         default: return false;
     }

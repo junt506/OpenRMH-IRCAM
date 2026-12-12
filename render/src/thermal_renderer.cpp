@@ -72,6 +72,16 @@ void main() {
 const char* kInterpolate = R"(
 in vec2 uv;
 uniform int upscale;  // 0 nearest, 1 bilinear, 2 bicubic (Catmull-Rom), 3 Lanczos-3 -- all on the grayscale field
+uniform int rotation; // LiveViewRotationDegrees: 0, 90 (the image's top edge on the left), 180, 270
+uniform vec4 window;  // the source window (u0, v0, u1, v1) in the frame, row 0 at the top
+// The frame position (0..1, row 0 at the top) shown at view position s (0..1, row 0 at the top).
+vec2 framePosition(vec2 s) {
+    vec2 q = s;
+    if (rotation == 90) q = vec2(1.0 - s.y, s.x);
+    else if (rotation == 180) q = vec2(1.0 - s.x, 1.0 - s.y);
+    else if (rotation == 270) q = vec2(s.y, 1.0 - s.x);
+    return window.xy + q * (window.zw - window.xy);
+}
 const float PI = 3.14159265358979;
 float sampleGray(ivec2 p, ivec2 size) { return float(texelFetch(gray, clamp(p, ivec2(0), size - 1), 0).r); }
 float catmullRom(float x) {
@@ -105,7 +115,7 @@ float filtered(vec2 t, ivec2 size, int radius, bool lanczos) {
 }
 uint interpolatedGray(out ivec2 nearest) {
     ivec2 size = textureSize(gray, 0);
-    vec2 t = vec2(uv.x, 1.0 - uv.y) * vec2(size);  // texel space, row 0 at the top
+    vec2 t = framePosition(vec2(uv.x, 1.0 - uv.y)) * vec2(size);  // texel space, row 0 at the top
     nearest = clamp(ivec2(floor(t)), ivec2(0), size - 1);  // decides the dual-box membership
     float v;
     if (upscale == 0) {
@@ -149,6 +159,8 @@ struct ThermalRenderer::Impl {
     unsigned dualX = 0, dualY = 0, dualW = 0, dualH = 0;
     std::uint32_t w = 0, h = 0;
     int paletteIndex = -1;
+    int rotation = 0;
+    float window[4] = {0.0f, 0.0f, 1.0f, 1.0f};
 
     GLuint compile(GLenum type, const std::string& source, std::string* error) {
         GLuint s = gl->glCreateShader(type);
@@ -216,6 +228,8 @@ struct ThermalRenderer::Impl {
         gl->glUniform1ui(gl->glGetUniformLocation(program, "dualStart"), dualY * w + dualX);
         gl->glUniform1ui(gl->glGetUniformLocation(program, "dualWidth"), width);
         gl->glUniform1ui(gl->glGetUniformLocation(program, "dualHeight"), dualH);
+        gl->glUniform1i(gl->glGetUniformLocation(program, "rotation"), rotation);  // absent (-1) in the exact program
+        gl->glUniform4f(gl->glGetUniformLocation(program, "window"), window[0], window[1], window[2], window[3]);
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindVertexArray(vao);
     }
@@ -350,6 +364,15 @@ void ThermalRenderer::uploadGray(const std::uint16_t* gray, std::uint32_t width,
 
 std::uint32_t ThermalRenderer::width() const { return d_->w; }
 std::uint32_t ThermalRenderer::height() const { return d_->h; }
+
+void ThermalRenderer::setView(int rotationDegrees, float u0, float v0, float u1, float v1) {
+    const bool quarter = rotationDegrees == 90 || rotationDegrees == 180 || rotationDegrees == 270;
+    d_->rotation = quarter ? rotationDegrees : 0;
+    d_->window[0] = u0;
+    d_->window[1] = v0;
+    d_->window[2] = u1;
+    d_->window[3] = v1;
+}
 
 void ThermalRenderer::draw(int viewportWidth, int viewportHeight, bool invert, Upscale upscale) {
     draw(0, 0, viewportWidth, viewportHeight, invert, upscale);

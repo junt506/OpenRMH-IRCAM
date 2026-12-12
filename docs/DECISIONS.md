@@ -199,3 +199,22 @@ Between kinds, "Change Drawing Order" keeps the original's three settings (ROI b
 **Consequences.** An edge pixel, e.g. a hot component at the frame's border, can be measured. Readings inside the
 image are the original's; only the reachable area grew. Overlapping elements of one kind behave like windows (the
 last touched on top) instead of by index.
+
+## ADR-018 — Rotation and the zoom window: what the port changes (2026-12-11)
+
+**Context.** The original stores spots, lines, ROIs and the dual box in screen positions (`RMH_OpenGL_Winforms.h`
+converts them to image positions when reading), so after a rotation they cover a different part of the scene. Its
+zoom window computes the region's Max and Min every frame but never draws them ("ZOOM TEMPERATURE LABELS - NOT
+FINISHED !!!", `RMH_Application_ThermalViewer.cpp`). Its cursor label prints screen positions. The owner approved the
+three changes below on 2026-12-11.
+**Decision.**
+1. Elements keep image coordinates and turn with the image: they stay on the object, and their readings are those of
+   the same pixels at every rotation.
+2. The zoom window marks its region's hottest and coldest pixels with "Max: …" / "Min: …".
+3. The cursor label's X/Y are image pixels.
+The rotation states, their stepping, the menu entries, the wheel option (off by default), the tracker label quadrant
+remap, the zoom box (ROI colours, aspect locked, minimum size) and the split view's 50 % toggle and minimums are the
+original's.
+**Consequences.** Rotating never moves a measurement off its target. A user who relied on the original's screen-fixed
+elements would see them follow the image instead.
+
