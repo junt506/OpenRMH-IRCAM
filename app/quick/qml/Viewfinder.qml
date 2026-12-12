@@ -26,11 +26,23 @@ Item {
         readonly property real room: width - 385 - 3
         readonly property real shownZoomWidth: zoomOn && room >= 200 ? Math.min(Math.max(zoomWidth, 200), room) : 0
         onZoomOnChanged: if (zoomOn) zoomWidth = width * 0.5
+        // Smart tracking's panel (design 2026-12-12 Part B): a fixed width while tracking is on (one column, or two
+        // from the fifth target), never leaving the live view under 385 px; with split view it shares the zoom
+        // window's width, the zoom window on top.
+        readonly property bool trackingOn: viewfinder.tracking !== null && viewfinder.tracking.enabled
+        readonly property real oneColumn: Math.max(160, Math.min(280, width * 0.2))
+        readonly property real trackingWidth: {
+            if (!trackingOn) return 0;
+            const wanted = trackingPanel.columns === 2 ? Math.min(width / 3, 2 * oneColumn) : oneColumn;
+            const w = Math.min(wanted, Math.max(0, width - 385 - 3));
+            return w >= 160 ? w : 0;  // no room for tiles of a usable size: no panel
+        }
+        readonly property real panelWidth: shownZoomWidth > 0 ? shownZoomWidth : trackingWidth
 
         Item {
             id: liveArea
             x: 0
-            width: split.shownZoomWidth > 0 ? split.width - split.shownZoomWidth - 3 : split.width
+            width: split.panelWidth > 0 ? split.width - split.panelWidth - 3 : split.width
             height: split.height
 
             ThermalImageItem {
@@ -229,7 +241,7 @@ Item {
         Rectangle {
             id: splitHandle
             objectName: "splitHandle"
-            visible: split.shownZoomWidth > 0
+            visible: split.panelWidth > 0
             x: liveArea.width
             width: 3
             height: split.height
@@ -254,10 +266,29 @@ Item {
             visible: split.zoomOn && width > 0
             x: liveArea.width + 3
             width: split.shownZoomWidth
-            height: split.height
+            height: split.trackingOn && trackingPanel.visible ? Math.round(split.height * 0.45) : split.height
             session: viewfinder.session
             measurements: viewfinder.measurements
             trackers: viewfinder.trackers
+        }
+
+        TrackingPanel {
+            id: trackingPanel
+            visible: split.trackingOn && split.panelWidth > 0
+            x: liveArea.width + 3
+            y: zoomPane.visible ? zoomPane.height + 3 : 0
+            width: split.panelWidth
+            height: split.height - y
+            tracking: viewfinder.tracking
+            session: viewfinder.session
+        }
+        TrackingOverlay {
+            anchors.fill: parent
+            z: 5
+            visible: trackingPanel.visible
+            image: viewfinder.image
+            panel: trackingPanel
+            liveArea: liveArea
         }
     }
 }

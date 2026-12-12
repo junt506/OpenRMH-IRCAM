@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+// One smart-tracking tile (design 2026-12-12 Part B): its target zoomed so it fills about half the tile, gliding as
+// the target moves, in its slot's colour with its number and hottest temperature. Left-click pins / unpins it,
+// right-click dismisses its target. A tile whose target has gone fades out.
+import QtQuick
+import IrcamUi
+
+Item {
+    id: tile
+    required property int index
+    required property int trackId
+    required property int slot
+    required property string colour
+    required property real bx
+    required property real by
+    required property real bw
+    required property real bh
+    required property real cx
+    required property real cy
+    required property string label
+    required property bool pinned
+    required property bool lost
+    required property bool ending
+    property LiveSession session
+    property TrackingModel tracking
+
+    objectName: "tracking.tile." + (slot + 1)
+    opacity: ending ? 0 : 1
+    Behavior on opacity { NumberAnimation { duration: tile.ending ? 1000 : 200 } }
+
+    // The framing in image pixels: the frame's aspect, twice the target's size (at least 16 x 12), kept on the frame.
+    readonly property size frame: view.frameSize
+    readonly property real aspect: frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 4 / 3
+    property real fx: cx
+    property real fy: cy
+    property real fw: Math.max(16, 2 * Math.max(bw, bh * aspect))
+    Behavior on fx { NumberAnimation { duration: 80 } }
+    Behavior on fy { NumberAnimation { duration: 80 } }
+    Behavior on fw { NumberAnimation { duration: 160 } }
+    readonly property rect framing: {
+        const w = Math.min(fw, frame.width > 0 ? frame.width : fw), h = w / aspect;
+        const x = Math.max(0, Math.min(fx - w / 2, frame.width - w)), y = Math.max(0, Math.min(fy - h / 2, frame.height - h));
+        return Qt.rect(x, y, w, h);
+    }
+
+    Rectangle { anchors.fill: parent; color: Qt.rgba(0.1, 0.1, 0.1, 1) }
+    ThermalImageItem {
+        id: view
+        objectName: tile.objectName + ".image"
+        x: 2
+        y: 2
+        width: parent.width - 4
+        height: parent.height - strip.height - 4
+        session: tile.session
+        sourceRect: tile.framing
+        forceLinear: true
+    }
+    Rectangle {
+        id: strip
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 22
+        color: Qt.rgba(0.078, 0.082, 0.075, 0.92)
+        Text {
+            id: number
+            anchors.left: parent.left
+            anchors.leftMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            text: String.fromCharCode(0x2460 + tile.slot)  // circled 1..10
+            color: tile.colour
+            font.pixelSize: 15
+        }
+        Text {
+            anchors.left: number.right
+            anchors.leftMargin: 6
+            anchors.right: badge.left
+            anchors.verticalCenter: parent.verticalCenter
+            text: tile.label
+            elide: Text.ElideRight
+            color: Theme.text
+            font.family: Theme.numberFont
+            font.pixelSize: 11
+        }
+        Text {
+            id: badge
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            text: tile.lost ? "LOST" : tile.pinned ? "PIN" : ""
+            color: tile.lost ? Theme.dim : Theme.lime
+            font.family: Theme.labelFont
+            font.pixelSize: 12
+            font.letterSpacing: 1
+        }
+    }
+    Rectangle { anchors.fill: parent; color: "transparent"; border.width: 2; border.color: tile.colour }
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        enabled: !tile.ending
+        onClicked: (mouse) => {
+            if (!tile.tracking) return;
+            if (mouse.button === Qt.RightButton) tile.tracking.dismiss(tile.trackId);
+            else tile.tracking.pin(tile.trackId);
+        }
+    }
+}

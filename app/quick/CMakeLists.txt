@@ -56,6 +56,9 @@ qt_add_qml_module(ircam_quick
         qml/LiveContextMenu.qml
         qml/ZoomBoxItem.qml
         qml/ZoomPane.qml
+        qml/TrackingTile.qml
+        qml/TrackingPanel.qml
+        qml/TrackingOverlay.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)
