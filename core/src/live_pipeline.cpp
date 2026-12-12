@@ -258,29 +258,10 @@ std::vector<std::uint16_t> LivePipeline::mapCpu(unsigned dualX, unsigned dualY, 
     return out;
 }
 
-std::vector<std::uint8_t> colourFrame(const LiveFrame& f, const DualBoxArea& dual) {
-    const std::size_t n = std::size_t(f.width) * f.height;
-    std::vector<std::uint8_t> out;
-    if (!f.livePalette || f.agc.size() < n || n == 0) return out;
-    out.resize(n * 3);
-    // The box on the flattened index, as the renderer's inDualBox (D31: width 0 at index 0 covers the whole frame).
-    const bool dualOn = dual.enabled && f.dualPalette != nullptr;
-    const std::size_t w = f.width, start = std::size_t(dual.y) * w + dual.x, width = std::min<std::size_t>(dual.width, w);
-    auto inBox = [&](std::size_t j) {
-        if (!dualOn) return false;
-        if (width == 0) return start == 0 && dual.height > 0;
-        if (j < start) return false;
-        const std::size_t d = j - start;
-        return d / w < dual.height && d % w < width;
-    };
-    auto eight = [](unsigned short v) { return std::uint8_t(std::min(255, (int(v) + 128) >> 8)); };
-    for (std::size_t j = 0; j < n; j++) {
-        const bool inside = inBox(j);
-        const PaletteTable& p = inside ? *f.dualPalette : *f.livePalette;
-        unsigned g = std::min<unsigned>(f.agc[j], 16383u);
-        if (inside ? dual.invert : f.invertLive) g = 16383u - g;
-        for (int c = 0; c < 3; c++) out[j * 3 + std::size_t(c)] = eight(p.rgb[c][g]);
-    }
+std::vector<std::uint8_t> toEightBit(std::span<const std::uint16_t> rgb16) {
+    std::vector<std::uint8_t> out(rgb16.size());
+    for (std::size_t i = 0; i < rgb16.size(); i++)  // cvRound: to nearest, halves to even
+        out[i] = std::uint8_t(std::min(255.0, std::nearbyint(double(rgb16[i]) * 0.00390625)));
     return out;
 }
 

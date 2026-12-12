@@ -276,36 +276,12 @@ TEST_CASE("live pipeline: sharpening after clear view does not bring the noise b
     CHECK(interiorStd(agcOn) * 2.5 <= interiorStd(agcOff));
 }
 
-// The clean recording's picture (captures design 2026-12-12): the renderer's exact lookup, on the CPU, to 8-bit RGB.
-TEST_CASE("colourFrame: palette lookup, invert and the dual box as the renderer draws them") {
-    auto live = ircam::paletteTable(0);
-    auto dual = ircam::paletteTable(5);
-    REQUIRE(live);
-    REQUIRE(dual);
-    ircam::LiveFrame f;
-    f.width = 4;
-    f.height = 3;
-    f.agc = {0, 100, 8000, 16383, 20000, 3, 4, 5, 6, 7, 8, 9};
-    f.livePalette = live.get();
-    f.dualPalette = dual.get();
-    auto eight = [](unsigned short v) { return std::uint8_t(std::min(255, (int(v) + 128) >> 8)); };
-    auto expect = [&](const ircam::PaletteTable& p, unsigned g, std::size_t i, const std::vector<std::uint8_t>& rgb) {
-        for (int c = 0; c < 3; c++) CHECK(rgb[i * 3 + std::size_t(c)] == eight(p.rgb[c][g]));
-    };
-    auto rgb = ircam::colourFrame(f, {});
-    REQUIRE(rgb.size() == 4u * 3u * 3u);
-    expect(*live, 0, 0, rgb);
-    expect(*live, 8000, 2, rgb);
-    expect(*live, 16383, 4, rgb);  // 20000 is clamped to 16383
-    f.invertLive = true;
-    rgb = ircam::colourFrame(f, {});
-    expect(*live, 16383 - 100, 1, rgb);
-    f.invertLive = false;
-    rgb = ircam::colourFrame(f, {true, 1, 1, 2, 1, false});  // the dual box covers pixels (1,1) and (2,1)
-    expect(*live, 16383, 4, rgb);  // (0,1): outside (agc 20000, clamped)
-    expect(*dual, 4, 6, rgb);   // (2,1): inside (agc[6] = 4)
-    expect(*dual, 3, 5, rgb);   // (1,1): inside (agc[5] = 3)
-    expect(*live, 5, 7, rgb);   // (3,1): outside
-    rgb = ircam::colourFrame(f, {true, 1, 1, 2, 1, true});  // the dual palette inverted
-    expect(*dual, 16383 - 3, 5, rgb);
+// The clean recording's picture (captures design 2026-12-12): the original's CPU palette lookup (mapCpu, the
+// ProcessedThermalImage), converted to 8 bits as its video writer did (OpenCV convertTo x 1/256, cvRound).
+TEST_CASE("toEightBit: 16-bit colour to 8-bit, rounded as the original's recording") {
+    const std::vector<std::uint16_t> in = {0, 127, 128, 383, 384, 65280, 65407, 65408, 65535};
+    const auto out = ircam::toEightBit(in);
+    // OpenCV's saturate_cast rounds halves to even (cvRound): 128 / 256 = 0.5 -> 0, 384 / 256 = 1.5 -> 2.
+    const std::vector<std::uint8_t> want = {0, 0, 0, 1, 2, 255, 255, 255, 255};
+    CHECK(out == want);
 }
