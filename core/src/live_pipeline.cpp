@@ -157,6 +157,9 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
         const std::uint16_t robustMax = std::max<std::uint16_t>(d.sorted[count - 1 - skip], std::uint16_t(robustMin + 1));
         const std::uint16_t* lo = &robustMin;
         const std::uint16_t* hi = &robustMax;
+        // The few pixels beyond them take the range's ends (the palette's ends): the legacy AGC does not clamp, and a
+        // value outside its range would convert out of range.
+        for (std::size_t i = 0; i < count; i++) d.cleanRaw[i] = std::clamp(d.cleanRaw[i], robustMin, robustMax);
         auto t = [&](std::uint16_t raw) {
             return RMH_IRThermalCamera_ReadPixelTemperature(&camera_, raw, camera_.ThermalCameraSupportPool) * s.unitScale;
         };

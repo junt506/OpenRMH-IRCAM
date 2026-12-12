@@ -254,7 +254,8 @@ wants (design `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` Par
   the legacy sequence stays bit-exact. The viewfinder turns it on by default; the Widgets parity viewer keeps the
   original. Holding B shows the original processing (Linear, no Clear view), also on a frozen frame.
 - **Measured** on the owner's HC-1 recording (a still stretch of a 1.7 °C room, `ircam-clearview-bench`):
-  - Linear with sharpening (the default): fine grain 3.3× lower, flicker 2.4× lower;
+  - Linear with sharpening (the default): fine grain 3.7× lower, flicker 2.4× lower;
+  - Linear without sharpening: 2.7× and 1.8× lower;
   - Balanced: 3.4× and 2.9× lower.
 - **Balanced** contrast (plateau histogram equalisation) is a choice beside Linear, in the automatic range mode only.
   The tape keeps evenly spaced ticks labelled with the temperatures that fall at them, and hides its MAX/MIN tags.
