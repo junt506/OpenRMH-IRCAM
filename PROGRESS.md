@@ -386,6 +386,27 @@ Design: the same document, Part B. Plan: `docs/superpowers/plans/2026-12-12-smar
   left-click pins, right-click dismisses.
 - Owner check: the tracking section of `HARDWARE_TEST_REQUEST.md`.
 
+### Tracking lock and display defaults (2026-12-12, branch `port/tracking-lock`)
+Design: `docs/superpowers/specs/2026-12-12-tracking-lock-design.md`. Plan:
+`docs/superpowers/plans/2026-12-12-tracking-lock.md`. Decision: ADR-022.
+
+This round answers the owner's first camera check.
+- **Display:**
+  - Clear view is off by default. Its switch stays in Settings.
+  - Balanced contrast is removed.
+- **Whole objects:** a close person is one object, clothes included. The room is the 30th percentile of the frame,
+  oversized regions and regions along the frame's edges are split, and nearby regions merge. A new preset, Any, is
+  the default.
+- **Steadier tracks:** a track needs 3 frames before it shows, pieces are absorbed, a growing box keeps its track,
+  and boxes move smoothly.
+- **HOTTEST · ALL · MOVING:**
+  - The tracking panel replaces MOVE, so the rail keeps only TRACK.
+  - Hottest locks one target until it leaves; the other targets get LOCK chips.
+- **`ircam-tracking-bench`:** runs tracking over a RAW recording.
+  - On the HC-1 recording, the close person is one object in every frame they're in view.
+  - It takes about 0.4 ms per frame.
+- **Owner check:** `HARDWARE_TEST_REQUEST.md`.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

@@ -289,3 +289,48 @@ and for components on a desk (design `docs/superpowers/specs/2026-12-12-tracking
 **Consequences.** Hands-free watching of several warm things at once. Preset values are starting points, to be tuned
 with the owner's recordings.
 
+## ADR-022 — Whole objects and a Hottest lock (2026-12-12)
+
+**Context.** On the owner's first camera check, tracking cut a person standing close into pieces: arm, shoulder,
+legs and scraps of shirt. Each piece got its own tile, the pieces changed every frame, and the tiles piled up. The
+owner asked for one simple mode that tracks only the hottest thing until it leaves. The owner also couldn't tell
+TRACK from MOVE. They chose "smarter grouping, no AI" over an AI detector. Design:
+`docs/superpowers/specs/2026-12-12-tracking-lock-design.md`.
+
+**Decision.** This supersedes ADR-021's detection, Movement button and presets.
+- **Room-referenced regions.**
+  - The room is the 30th percentile of the frame, so a person may fill more than half of it.
+  - An object is an 8-connected region at least ½·warmth above the room that holds a pixel a full warmth above it,
+    so clothes and skin are one person.
+- **Splitting.** A region is cut again at its own median temperature, up to 4 times, when either:
+  - it is too big for the preset; or
+  - it lies along two frame edges and is not a full warmth above a ring 2–5 px outside it (a gradient or a warm
+    wall).
+- **Merging.** Regions whose boxes overlap or nearly touch merge into one object.
+- **Preset temperature checks.** The minimum applies to the hottest point (a person shows some skin). The maximum
+  applies to the 90th-percentile temperature, so a person holding a hot mug still counts.
+- **Presets.** A new first preset, **Any**, is the default.
+- **Rejected: a per-pixel edge-step test.** Real P2 edges spread over about a dozen pixels, at 0.15–0.4 °C per pixel
+  (measured with `ircam-tracking-bench` on the HC-1 recording). The test threw real bodies away.
+- **Tracker.**
+  - A track is shown only after 3 frames in a row.
+  - A piece inside a tracked box starts no track of its own.
+  - A box that grows or shrinks keeps its track: the smaller box is at least half inside the other.
+  - Boxes move half way to the object each frame.
+- **Hottest lock** (`WarmTracker::setSingle`):
+  - It locks the hottest confirmed track and keeps it, whatever turns up hotter, until its track ends: the target
+    leaves the frame or is unseen for 25 frames.
+  - 12 frames later it locks the hottest again.
+  - A LOCK chip on any other target moves the lock there (`lock(id)`).
+  - Right-clicking the tile skips to the next hottest.
+- **One mode choice:** HOTTEST (the default), ALL or MOVING, in the tracking panel and in Settings. The rail keeps
+  TRACK only. Presets no longer change the mode, and the per-preset Movement setting is gone.
+
+**Consequences.**
+- One box per person, and a lock that stays put.
+- The trade-offs:
+  - two people touching become one object;
+  - a large warm region in the middle of the frame, within the preset's size, is one object;
+  - nothing here knows what a thing is: presets tune size and temperature.
+- **Cost:** about 0.3–0.45 ms per frame on the bench.
+
