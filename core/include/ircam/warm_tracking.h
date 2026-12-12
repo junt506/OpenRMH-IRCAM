@@ -35,9 +35,10 @@ struct WarmObject {
 };
 
 // Whole objects (design 2026-12-12 tracking lock): a region is everything connected that is at least half the
-// warmth above the room (the frame's median) and holds a pixel a full warmth above it, so a person is one object,
-// clothes included. A region too big for the preset, or without a clear edge (a gradient), is cut again at its own
-// typical temperature, up to kMaxSplits times. Regions whose boxes overlap or nearly touch merge.
+// warmth above the room (the 30th percentile of the frame) and holds a pixel a full warmth above it, so a person is
+// one object, clothes included. A region too big for the preset, or one along two of the frame's edges that is not
+// clearly warmer than the ring around it (a gradient), is cut again at its own typical temperature, up to kMaxSplits
+// times. Regions whose boxes overlap or nearly touch merge.
 class WarmDetector {
 public:
     static constexpr int kMaxSplits = 4;
@@ -50,7 +51,8 @@ public:
 private:
     // The connected parts (8-neighbours) of `pool` at or above `floor` that hold a pixel at or above `seed`.
     void regions(std::span<const float> t, const std::vector<int>& pool, double floor, double seed, std::vector<std::vector<int>>& out);
-    double edgeStep(std::span<const float> t, const std::vector<int>& px);  // mean inside - outside across its edge
+    double ringContrast(std::span<const float> t, const std::vector<int>& px);  // its mean minus a ring's outside it
+    bool wide(const std::vector<int>& px) const;  // touching two frame edges (maybe a gradient or a warm wall)
 
     std::uint32_t w_ = 0, h_ = 0;
     bool paused_ = false;

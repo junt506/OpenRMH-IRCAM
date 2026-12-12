@@ -194,10 +194,10 @@ TEST_CASE("detector: a person holding something hot is still a person") {
 }
 
 TEST_CASE("detector: a warm object on a large warm wall") {
-    // The left 40 % of the frame is a 25 degC wall in a 20 degC room, with a 32 degC animal on it.
+    // The left 55 % of the frame is a 25 degC wall in a 20 degC room (too big for Animal), with a 32 degC animal on it.
     Scene s(20.0f);
     for (std::uint32_t y = 0; y < H; y++)
-        for (std::uint32_t x = 0; x < 102; x++) s.t[std::size_t(y) * W + x] = 25.0f + s.noise(s.rng);
+        for (std::uint32_t x = 0; x < 141; x++) s.t[std::size_t(y) * W + x] = 25.0f + s.noise(s.rng);
     s.disc(51, 96, 15, 32.0f);
     ircam::WarmDetector d;
     const auto objects = d.detect(s.t, W, H, preset("Animal"), 0.0, false);
@@ -236,4 +236,52 @@ TEST_CASE("detector: the presets") {
     CHECK(std::string(p[0].name) == "Any");
     CHECK(std::string(p[ircam::kCustomPreset].name) == "Custom");
     CHECK(ircam::kCustomPreset == 6);
+}
+
+namespace {
+
+// The real P2's optics: edges spread over about a dozen pixels (seen on the owner's recordings, 2026-12-12).
+void soften(Scene& s, int radius, int passes) {
+    std::vector<float> out(s.t.size());
+    for (int p = 0; p < passes; p++) {
+        for (int y = 0; y < int(H); y++)
+            for (int x = 0; x < int(W); x++) {
+                double sum = 0;
+                int n = 0;
+                for (int dy = -radius; dy <= radius; dy++)
+                    for (int dx = -radius; dx <= radius; dx++) {
+                        const int xx = std::clamp(x + dx, 0, int(W) - 1), yy = std::clamp(y + dy, 0, int(H) - 1);
+                        sum += s.t[std::size_t(yy) * W + std::size_t(xx)];
+                        n++;
+                    }
+                out[std::size_t(y) * W + std::size_t(x)] = float(sum / n);
+            }
+        s.t.swap(out);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("detector: a soft-edged person is found, as one object") {
+    Scene s = person();
+    soften(s, 3, 3);
+    for (const char* name : {"Any", "Human"}) {
+        CAPTURE(name);
+        ircam::WarmDetector d;
+        const auto objects = d.detect(s.t, W, H, preset(name), 0.0, false);
+        REQUIRE(objects.size() == 1);
+        CHECK(objects[0].x <= 87);
+        CHECK(objects[0].x + objects[0].w >= 169);
+    }
+}
+
+TEST_CASE("detector: a person filling more than half the frame") {
+    Scene s(20.0f);
+    for (std::uint32_t y = 0; y < H; y++)
+        for (std::uint32_t x = 60; x < 196; x++) s.t[std::size_t(y) * W + x] = 26.0f + s.noise(s.rng);  // 53 % clothes
+    s.disc(128, 50, 20, 32.0f);                                                                          // a face
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Human"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    CHECK(objects[0].area > 20000);  // the whole person, not only the face
 }

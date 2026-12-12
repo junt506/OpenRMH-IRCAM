@@ -13,7 +13,8 @@ constexpr double kSlowBackground = 0.2;   // the still background's update weigh
 constexpr double kMovingFloor = 1.0;      // deg C: a pixel moves if it differs from the still background by this much
 constexpr double kPausedFraction = 0.30;  // more of the frame moving than this: the camera moves
 constexpr double kObjectMoving = 0.10;    // an object moves if this share of its pixels moves
-constexpr double kEdge = 0.25;            // x warmth: the least mean step across an object's edge (a gradient has none)
+constexpr double kRoomShare = 0.30;       // the room: this share of the frame is at or below it (a person may fill half)
+constexpr int kRingFrom = 2, kRingTo = 5; // the ring outside a region (pixels away), past the optics' blur
 constexpr double kTypical = 0.90;         // the share of an object's pixels at or under its "typical" temperature
 
 int findRoot(std::vector<int>& parent, int a) {
@@ -27,17 +28,17 @@ int findRoot(std::vector<int>& parent, int a) {
 }  // namespace
 
 const std::array<WarmPreset, 7>& warmPresets() {
-    // Sizes are pixels at 256 x 192 (49152). A person close to the camera can fill half the frame. The temperature
+    // Sizes are pixels at 256 x 192 (49152). A person close to the camera can fill more than half the frame. The temperature
     // range applies to the hottest point (minTemp: a person shows some skin) and to the typical temperature
     // (maxTemp: a person holding a hot mug is still a person; a 50 degC kettle is not).
     static const std::array<WarmPreset, 7> presets{{
-        {"Any", 1.5, 2, 19661, -1000.0, 1000.0, false},
-        {"Human", 2.0, 40, 25000, 26.0, 38.0, false},
-        {"Animal", 1.5, 12, 15000, 20.0, 40.0, false},
+        {"Any", 1.5, 2, 29491, -1000.0, 1000.0, false},
+        {"Human", 2.0, 40, 29491, 26.0, 38.0, false},
+        {"Animal", 1.5, 12, 24576, 20.0, 40.0, false},
         {"Electronics", 3.0, 2, 4000, -1000.0, 1000.0, true},
         {"Drone", 1.0, 2, 400, -1000.0, 1000.0, false},
-        {"Vehicle", 3.0, 200, 25000, 30.0, 120.0, false},
-        {"Custom", 1.5, 4, 20000, -1000.0, 1000.0, false},
+        {"Vehicle", 3.0, 200, 29491, 30.0, 120.0, false},
+        {"Custom", 1.5, 4, 24576, -1000.0, 1000.0, false},
     }};
     return presets;
 }
@@ -78,22 +79,54 @@ void WarmDetector::regions(std::span<const float> t, const std::vector<int>& poo
     }
 }
 
-double WarmDetector::edgeStep(std::span<const float> t, const std::vector<int>& px) {
+double WarmDetector::ringContrast(std::span<const float> t, const std::vector<int>& px) {
+    // The region's mean against the mean of a ring kRingFrom..kRingTo pixels outside it (grown layer by layer).
     const int W = int(w_), H = int(h_);
     insideMark_++;
-    for (int i : px) inside_[std::size_t(i)] = insideMark_;
-    double sum = 0.0;
+    seenMark_++;
+    double inside = 0.0;
+    for (int i : px) {
+        inside_[std::size_t(i)] = insideMark_;
+        seen_[std::size_t(i)] = seenMark_;
+        inside += t[std::size_t(i)];
+    }
+    inside /= double(px.size());
+    std::vector<int>& layer = queue_;
+    layer.assign(px.begin(), px.end());
+    std::vector<int> next;
+    double ring = 0.0;
     std::size_t count = 0;
+    for (int d = 1; d <= kRingTo && !layer.empty(); d++) {
+        next.clear();
+        for (int i : layer) {
+            const int x = i % W, y = i / W;
+            const int around[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
+            for (int j : around) {
+                if (j < 0 || seen_[std::size_t(j)] == seenMark_) continue;
+                seen_[std::size_t(j)] = seenMark_;
+                next.push_back(j);
+                if (d >= kRingFrom) {
+                    ring += t[std::size_t(j)];
+                    count++;
+                }
+            }
+        }
+        layer.swap(next);
+    }
+    return count ? inside - ring / double(count) : 0.0;
+}
+
+bool WarmDetector::wide(const std::vector<int>& px) const {
+    const int W = int(w_), H = int(h_);
+    bool left = false, right = false, top = false, bottom = false;
     for (int i : px) {
         const int x = i % W, y = i / W;
-        const int next[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
-        for (int j : next) {
-            if (j < 0 || inside_[std::size_t(j)] == insideMark_) continue;
-            sum += double(t[std::size_t(i)]) - double(t[std::size_t(j)]);
-            count++;
-        }
+        left = left || x == 0;
+        right = right || x == W - 1;
+        top = top || y == 0;
+        bottom = bottom || y == H - 1;
     }
-    return count ? sum / double(count) : 0.0;
+    return int(left) + int(right) + int(top) + int(bottom) >= 2;
 }
 
 std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint32_t width, std::uint32_t height, const WarmPreset& p,
@@ -118,11 +151,13 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
     const double warmth = warmthOverride > 0.0 ? warmthOverride : p.warmth;
     const double scale = double(n) / (256.0 * 192.0);
 
-    // The room: the frame's median (every 4th pixel).
+    // The room: the temperature kRoomShare of the frame is at or below (every 4th pixel), so a person filling more
+    // than half of it close up is still warmer than the room.
     sample_.clear();
     for (std::size_t i = 0; i < n; i += 4) sample_.push_back(t[i]);
-    std::nth_element(sample_.begin(), sample_.begin() + std::ptrdiff_t(sample_.size() / 2), sample_.end());
-    const double room = sample_[sample_.size() / 2];
+    const std::size_t at = std::size_t(kRoomShare * double(sample_.size()));
+    std::nth_element(sample_.begin(), sample_.begin() + std::ptrdiff_t(at), sample_.end());
+    const double room = sample_[at];
 
     // Movement against a slowly updated still background; the camera itself moving shows as much of the frame
     // changing from one frame to the next.
@@ -139,8 +174,9 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
     }
     paused_ = double(changed) > kPausedFraction * double(n);
 
-    // Regions half a warmth above the room holding a pixel a full warmth above it; one too big or without a clear
-    // edge is cut again at its own typical (median) temperature.
+    // Regions half a warmth above the room holding a pixel a full warmth above it. One too big, or a wide one touching
+    // two frame edges that is not a full warmth above the ring around it (a gradient, a warm wall), is cut again at its
+    // own typical (median) temperature.
     const double maxArea = p.maxArea * scale, minArea = std::max(1.0, p.minArea * scale);
     struct Work {
         std::vector<int> px;
@@ -155,7 +191,7 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
         Work w = std::move(work.back());
         work.pop_back();
         const bool tooBig = double(w.px.size()) > maxArea;
-        if (!tooBig && edgeStep(t, w.px) >= kEdge * warmth) {
+        if (!tooBig && (!wide(w.px) || ringContrast(t, w.px) >= warmth)) {
             found.push_back(std::move(w.px));
             continue;
         }
