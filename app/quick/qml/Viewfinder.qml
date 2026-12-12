@@ -233,6 +233,7 @@ Item {
             height: split.height
             session: viewfinder.session
             measurements: viewfinder.measurements
+            trackers: viewfinder.trackers
         }
     }
 }

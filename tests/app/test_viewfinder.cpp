@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFontDatabase>
 #include <QJsonDocument>
@@ -1476,6 +1477,54 @@ private slots:
         app.session().setUpscale(ircam::render::Upscale::Nearest);
         QCOMPARE(zoom->effectiveUpscale(), int(ircam::render::Upscale::Bilinear));
         QCOMPARE(image->effectiveUpscale(), int(ircam::render::Upscale::Nearest));
+        app.session().close();
+    }
+
+    void zoomMarksGlideAndStayInTheRegion() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
+        app.session().setZoomBox(QRectF(60, 40, 64, 48));
+        app.session().setSplitView(true);
+        ircam::app::Tracker* zmax = app.trackers().zoomMaximum();
+        QVERIFY(zmax);
+        QTRY_VERIFY(zmax->isVisible());
+        auto inside = [](QPointF p, QRectF r) {
+            return p.x() >= r.left() - 1e-6 && p.x() <= r.right() + 1e-6 && p.y() >= r.top() - 1e-6 && p.y() <= r.bottom() + 1e-6;
+        };
+        QElapsedTimer t;
+        t.start();
+        bool glided = false;
+        while (t.elapsed() < 1000) {
+            QTest::qWait(20);
+            QVERIFY2(inside(zmax->position(), QRectF(60, 40, 64, 48)),
+                     qPrintable(QStringLiteral("%1,%2").arg(zmax->position().x()).arg(zmax->position().y())));
+            if (zmax->target() != zmax->position()) glided = true;
+        }
+        app.session().setZoomBox(QRectF(10, 10, 32, 24));
+        QTRY_VERIFY_WITH_TIMEOUT(inside(zmax->position(), QRectF(10, 10, 32, 24)), 400);
+        QVERIFY(glided || app.trackers().exactTracking());
+        QVERIFY(zmax->label().startsWith(QStringLiteral("Max: ")));
+        app.session().close();
+    }
+
+    void zoomMarksCanBeHidden() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.session().setRunning(true);
+        app.session().setSplitView(true);
+        QQuickItem* mark = nullptr;
+        QTRY_VERIFY((mark = find<QQuickItem>(app, "zoom.max")) && mark->isVisible());
+        QObject* toggle = find<QObject>(app, "menu.zoomShowMarks");
+        QVERIFY(toggle);
+        QVERIFY(QMetaObject::invokeMethod(toggle, "triggered"));
+        QVERIFY(!app.trackers().zoomMarks());
+        QTRY_VERIFY(!mark->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(toggle, "triggered"));
+        QTRY_VERIFY(mark->isVisible());
         app.session().close();
     }
 

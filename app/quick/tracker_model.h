@@ -10,6 +10,7 @@
 #include <QColor>
 #include <QObject>
 #include <QPointF>
+#include <QRectF>
 #include <QSizeF>
 #include <QString>
 #include <QtQml/qqmlregistration.h>
@@ -66,6 +67,10 @@ class TrackerModel : public QObject {
     Q_PROPERTY(ircam::app::Tracker* maximum READ maximum CONSTANT)
     Q_PROPERTY(ircam::app::Tracker* minimum READ minimum CONSTANT)
     Q_PROPERTY(ircam::app::Tracker* centre READ centre CONSTANT)
+    // The zoom window's Max/Min (split view): the zoom box's extremes with the same sticky, sub-pixel, gliding motion.
+    Q_PROPERTY(ircam::app::Tracker* zoomMaximum READ zoomMaximum CONSTANT)
+    Q_PROPERTY(ircam::app::Tracker* zoomMinimum READ zoomMinimum CONSTANT)
+    Q_PROPERTY(bool zoomMarks READ zoomMarks WRITE setZoomMarks NOTIFY settingsChanged)  // shown in the zoom window
     Q_PROPERTY(bool exactTracking READ exactTracking WRITE setExactTracking NOTIFY settingsChanged)
     Q_PROPERTY(double stickyThreshold READ stickyThreshold WRITE setStickyThreshold NOTIFY settingsChanged)
 public:
@@ -74,6 +79,10 @@ public:
     Tracker* maximum() { return &max_; }
     Tracker* minimum() { return &min_; }
     Tracker* centre() { return &centre_; }
+    Tracker* zoomMaximum() { return &zoomMax_; }
+    Tracker* zoomMinimum() { return &zoomMin_; }
+    bool zoomMarks() const { return zoomMarks_; }
+    void setZoomMarks(bool on);
     bool exactTracking() const { return exact_; }
     void setExactTracking(bool exact);
     double stickyThreshold() const { return threshold_; }  // °C
@@ -87,10 +96,15 @@ signals:
 private:
     void onFrame();
     void relabel();  // the labels from the last frame in the current unit
+    void updateZoomMarks();  // the zoom box's extremes from the last frame
 
     LiveSession* session_;
     Tracker max_{QColor(255, 0, 0)}, min_{QColor(0, 127, 255)}, centre_{QColor(255, 255, 255)};  // legacy colours
     StickyExtreme stickyMax_{StickyExtreme::Maximum}, stickyMin_{StickyExtreme::Minimum};
+    Tracker zoomMax_{QColor(255, 0, 0)}, zoomMin_{QColor(0, 127, 255)};
+    StickyExtreme stickyZoomMax_{StickyExtreme::Maximum}, stickyZoomMin_{StickyExtreme::Minimum};
+    QRectF zoomBoxSeen_;
+    bool zoomMarks_ = true;
     bool exact_ = false;
     double threshold_ = 0.1;
 };
