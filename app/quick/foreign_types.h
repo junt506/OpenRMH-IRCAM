@@ -10,6 +10,7 @@
 
 #include "live_session.h"
 #include "measurement_model.h"
+#include "tracking_model.h"
 #include "source_catalog.h"
 #include "status_log.h"
 #include "tool_controller.h"
@@ -34,6 +35,13 @@ struct SourceCatalogForeign {
     Q_GADGET
     QML_FOREIGN(ircam::app::SourceCatalog)
     QML_NAMED_ELEMENT(SourceCatalog)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct TrackingModelForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::TrackingModel)
+    QML_NAMED_ELEMENT(TrackingModel)
     QML_UNCREATABLE("provided by the application")
 };
 

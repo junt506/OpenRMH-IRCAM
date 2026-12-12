@@ -61,6 +61,10 @@ bool HotkeyFilter::eventFilter(QObject* watched, QEvent* event) {
     if (mods & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) return false;  // shortcuts are not hotkeys
     const QString text = key->text();
     if (text.size() != 1) return false;
+    if (text.front().toUpper() == QLatin1Char('G') && screen == QStringLiteral("live")) {  // smart tracking (2026-12-12)
+        if (!key->isAutoRepeat()) emit trackingToggleRequested();
+        return true;
+    }
     return tools_->hotKey(text);
 }
 

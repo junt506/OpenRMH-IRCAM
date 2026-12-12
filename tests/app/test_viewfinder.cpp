@@ -1821,6 +1821,55 @@ private slots:
         app.session().close();
     }
 
+    void gTogglesTracking() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        QVERIFY(!app.tracking().enabled());
+        QTest::keyClick(app.window(), Qt::Key_G);
+        QVERIFY(app.tracking().enabled());
+        QTest::keyClick(app.window(), Qt::Key_G);
+        QVERIFY(!app.tracking().enabled());
+        app.session().close();
+    }
+
+    void railTrackAndMoveToggles() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* track = find<QObject>(app, "rail.track");
+        auto* move = find<QObject>(app, "rail.move");
+        QVERIFY(track && move);
+        QVERIFY(QMetaObject::invokeMethod(track, "clicked"));
+        QVERIFY(app.tracking().enabled());
+        QTRY_VERIFY(track->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(move, "clicked"));
+        QVERIFY(app.tracking().movement());
+        QVERIFY(QMetaObject::invokeMethod(track, "clicked"));
+        QVERIFY(!app.tracking().enabled());
+    }
+
+    void settingsTrackingControls() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        auto* preset = find<QObject>(app, "settings.trackingPreset");
+        auto* slider = find<QObject>(app, "settings.trackingSensitivity");
+        auto* custom = find<QQuickItem>(app, "settings.trackingCustom");
+        QVERIFY(preset && slider && custom);
+        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 2)));
+        QCOMPARE(app.tracking().preset(), 2);  // Electronics
+        QTRY_VERIFY(!custom->isVisible());
+        slider->setProperty("value", 4.5);
+        QVERIFY(QMetaObject::invokeMethod(slider, "moved"));
+        QCOMPARE(app.tracking().sensitivity(), 4.5);
+        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 5)));  // Custom: its limits show
+        QTRY_VERIFY(custom->isVisible());
+        auto* minArea = find<QObject>(app, "settings.customMinArea");
+        QVERIFY(minArea);
+        minArea->setProperty("value", 25);
+        QVERIFY(QMetaObject::invokeMethod(minArea, "valueModified"));
+        QCOMPARE(app.tracking().customMinArea(), 25);
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

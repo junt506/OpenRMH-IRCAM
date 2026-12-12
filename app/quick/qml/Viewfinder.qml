@@ -10,6 +10,7 @@ Item {
     property StatusLog statusLog
     property TrackerModel trackers
     property MeasurementModel measurements
+    property TrackingModel tracking
     property alias image: image
 
     // The split view (LiveViewSplitContainer): the live view, and the zoom window beside it while split view is on,
