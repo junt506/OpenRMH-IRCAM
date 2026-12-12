@@ -85,15 +85,28 @@ public:
     const std::vector<WarmTrack>& update(const std::vector<WarmObject>& objects, bool movementRequired, bool movementPaused,
                                          std::uint32_t width = 0, std::uint32_t height = 0);
     void pin(int id, bool on);
-    void dismiss(int id);
+    void dismiss(int id);  // while single and locked on it: the lock moves to the next hottest at once
     void reset();
     std::vector<WarmTrack> shown() const;  // in slot order
     const std::vector<WarmTrack>& tracks() const { return tracks_; }
 
+    // Hottest lock (design 2026-12-12 tracking lock): only the locked track is shown (slot 0). It locks the hottest
+    // confirmed track, keeps it while it lasts (whatever turns up hotter), and kRelockFrames after it ends locks the
+    // hottest again. lockAt moves the lock to the track at (or within 20 px of) a point; false if there is none.
+    static constexpr int kRelockFrames = 12;
+    void setSingle(bool on);
+    bool single() const { return single_; }
+    bool lockAt(double x, double y);
+    int lockedId() const { return lockedId_; }
+    std::vector<WarmTrack> candidates() const;  // single: the confirmed, shown-able tracks other than the locked one
+
 private:
     void assignSlots();
+    void lockHottest();
     std::vector<WarmTrack> tracks_;
     int nextId_ = 1;
+    bool single_ = false;
+    int lockedId_ = 0, relockWait_ = 0;
 };
 
 }  // namespace ircam

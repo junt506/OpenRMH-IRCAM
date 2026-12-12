@@ -250,3 +250,93 @@ TEST_CASE("tracker: boxes move smoothly") {
     for (int k = 0; k < 10; k++) tr.update({box(110, 60, 20, 20)}, false, false);
     CHECK(tr.shown().front().x == 110);  // and there soon after
 }
+
+// Hottest lock (design 2026-12-12 tracking lock): one target, the hottest, until it leaves.
+namespace {
+
+ircam::WarmObject hot(double cx, double cy, double peak) {
+    ircam::WarmObject o = at(cx, cy, 100);
+    o.peak = peak;
+    return o;
+}
+
+int idNear(const ircam::WarmTracker& tr, double x, double y) {
+    const ircam::WarmTrack* t = nearest(tr.tracks(), x, y);
+    return t ? t->id : 0;
+}
+
+}  // namespace
+
+TEST_CASE("lock: picks the hottest and stays when a hotter one appears") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    const int b = idNear(tr, 180, 100);
+    REQUIRE(tr.lockedId() == b);
+    for (int k = 0; k < 20; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36), hot(120, 150, 45)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == b);
+    const auto shown = tr.shown();
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0].id == b);
+    CHECK(shown[0].slot == 0);
+}
+
+TEST_CASE("lock: leaving the frame releases, then the hottest after the wait") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 5; k++) tr.update({hot(60, 60, 33), hot(230 + 4 * k, 100, 36)}, false, false, 256, 192);
+    const int a = idNear(tr, 60, 60);
+    REQUIRE(tr.lockedId() != a);
+    int frames = 0;
+    while (tr.lockedId() != 0 && frames < 10) {  // it runs out of the right edge
+        tr.update({hot(60, 60, 33)}, false, false, 256, 192);
+        frames++;
+    }
+    CHECK(frames <= 3);  // released at once, not after the grace
+    for (int k = 1; k < ircam::WarmTracker::kRelockFrames; k++) {
+        tr.update({hot(60, 60, 33)}, false, false, 256, 192);
+        CHECK(tr.lockedId() == 0);  // a short wait before the next target
+    }
+    tr.update({hot(60, 60, 33)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == a);
+}
+
+TEST_CASE("lock: lockAt moves the lock; a point on nothing changes nothing") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    const int a = idNear(tr, 60, 60), b = idNear(tr, 180, 100);
+    REQUIRE(tr.lockedId() == b);
+    CHECK(tr.lockAt(61, 59));
+    CHECK(tr.lockedId() == a);
+    CHECK_FALSE(tr.lockAt(5, 185));
+    CHECK(tr.lockedId() == a);
+    for (int k = 0; k < 10; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == a);  // the chosen target stays, though the other is hotter
+}
+
+TEST_CASE("lock: dismiss moves to the next hottest at once") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    const int a = idNear(tr, 60, 60), b = idNear(tr, 180, 100);
+    REQUIRE(tr.lockedId() == b);
+    tr.dismiss(b);
+    CHECK(tr.lockedId() == a);
+    for (int k = 0; k < 5; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == a);
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown()[0].id == a);
+}
+
+TEST_CASE("lock: only the locked track has a slot; candidates are the others") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36), hot(120, 150, 30)}, false, false, 256, 192);
+    CHECK(tr.shown().size() == 1);
+    const auto c = tr.candidates();
+    CHECK(c.size() == 2);
+    for (const auto& t : c) CHECK(t.id != tr.lockedId());
+    tr.setSingle(false);  // ALL: everyone shown again
+    CHECK(tr.shown().size() == 3);
+}

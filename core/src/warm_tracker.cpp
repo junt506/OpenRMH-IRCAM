@@ -66,6 +66,8 @@ void takeBox(WarmTrack& t, const WarmObject& o, bool steady) {
 
 void WarmTracker::reset() {
     tracks_.clear();  // ids keep increasing: a new target never takes an old one's id
+    lockedId_ = 0;
+    relockWait_ = 0;
 }
 
 void WarmTracker::pin(int id, bool on) {
@@ -81,6 +83,10 @@ void WarmTracker::dismiss(int id) {
             t.pinned = false;
             t.slot = -1;
         }
+    if (single_ && id == lockedId_) {  // skip it: the next hottest at once
+        relockWait_ = 0;
+        lockHottest();
+    }
     assignSlots();
 }
 
@@ -206,11 +212,26 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.confirmed = kConfirmFrames <= 1;
         tracks_.push_back(t);
     }
+    if (single_) {
+        // The lock lasts as long as its track; then, after a short wait, the hottest again.
+        const bool alive = std::any_of(tracks_.begin(), tracks_.end(), [&](const WarmTrack& t) { return t.id == lockedId_ && !t.dismissed; });
+        if (lockedId_ != 0 && !alive) {
+            lockedId_ = 0;
+            relockWait_ = kRelockFrames;
+        } else if (lockedId_ == 0) {
+            if (relockWait_ > 0) relockWait_--;
+            if (relockWait_ == 0) lockHottest();
+        }
+    }
     assignSlots();
     return tracks_;
 }
 
 void WarmTracker::assignSlots() {
+    if (single_) {  // only the locked track, in slot 0
+        for (WarmTrack& t : tracks_) t.slot = t.id == lockedId_ && t.confirmed && !t.dismissed ? 0 : -1;
+        return;
+    }
     // Who is shown: pinned, then those already shown, then the most clearly warm waiting; at most kMaxShown.
     std::vector<WarmTrack*> order;
     for (WarmTrack& t : tracks_)
@@ -237,6 +258,51 @@ void WarmTracker::assignSlots() {
         }
     for (WarmTrack& t : tracks_)
         if (t.dismissed) t.slot = -1;
+}
+
+void WarmTracker::setSingle(bool on) {
+    single_ = on;
+    lockedId_ = 0;
+    relockWait_ = 0;
+    if (single_) lockHottest();
+    assignSlots();
+}
+
+void WarmTracker::lockHottest() {
+    const WarmTrack* best = nullptr;
+    for (const WarmTrack& t : tracks_)
+        if (t.confirmed && !t.dismissed && (!best || t.peak > best->peak)) best = &t;
+    lockedId_ = best ? best->id : 0;
+}
+
+bool WarmTracker::lockAt(double x, double y) {
+    constexpr double kReach = 20.0;  // pixels around a box that still count as on it
+    const WarmTrack* best = nullptr;
+    double bestDistance = kReach;
+    for (const WarmTrack& t : tracks_) {
+        if (!t.confirmed || t.dismissed) continue;
+        const double dx = std::max({double(t.x) - x, 0.0, x - double(t.x + t.w - 1)});
+        const double dy = std::max({double(t.y) - y, 0.0, y - double(t.y + t.h - 1)});
+        const double d = std::hypot(dx, dy);
+        // On a box: the smallest box under the point; near boxes: the nearest.
+        if (d < bestDistance || (d == 0.0 && best && bestDistance == 0.0 && t.w * t.h < best->w * best->h)) {
+            best = &t;
+            bestDistance = d;
+        }
+    }
+    if (!best) return false;
+    lockedId_ = best->id;
+    relockWait_ = 0;
+    assignSlots();
+    return true;
+}
+
+std::vector<WarmTrack> WarmTracker::candidates() const {
+    std::vector<WarmTrack> out;
+    if (!single_) return out;
+    for (const WarmTrack& t : tracks_)
+        if (t.confirmed && !t.dismissed && t.id != lockedId_) out.push_back(t);
+    return out;
 }
 
 std::vector<WarmTrack> WarmTracker::shown() const {
