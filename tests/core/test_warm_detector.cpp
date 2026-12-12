@@ -275,13 +275,70 @@ TEST_CASE("detector: a soft-edged person is found, as one object") {
     }
 }
 
-TEST_CASE("detector: a person filling more than half the frame") {
+TEST_CASE("detector: a person filling half the frame") {
     Scene s(20.0f);
-    for (std::uint32_t y = 0; y < H; y++)
-        for (std::uint32_t x = 60; x < 196; x++) s.t[std::size_t(y) * W + x] = 26.0f + s.noise(s.rng);  // 53 % clothes
-    s.disc(128, 50, 20, 32.0f);                                                                          // a face
+    for (std::uint32_t y = 64; y < H; y++)
+        for (std::uint32_t x = 50; x < 206; x++) s.t[std::size_t(y) * W + x] = 26.0f + s.noise(s.rng);  // clothes
+    s.disc(128, 40, 26, 32.0f);  // a face, the room above it
     ircam::WarmDetector d;
     const auto objects = d.detect(s.t, W, H, preset("Human"), 0.0, false);
     REQUIRE(objects.size() == 1);
     CHECK(objects[0].area > 20000);  // the whole person, not only the face
+}
+
+namespace {
+
+// A clothed person standing very close: clothes over the full height between x0 and x1, a face and two bare arms.
+Scene closePerson(int x0, int x1) {
+    Scene s(22.0f);
+    for (int y = 0; y < int(H); y++)
+        for (int x = x0; x < x1; x++) s.t[std::size_t(y) * W + std::size_t(x)] = 26.0f + s.noise(s.rng);
+    s.disc((x0 + x1) / 2.0, 30, 22, 31.0f);
+    for (int y = 60; y < 170; y++)
+        for (int x = 0; x < 14; x++) {
+            s.t[std::size_t(y) * W + std::size_t(x0 + x)] = 31.0f + s.noise(s.rng);
+            s.t[std::size_t(y) * W + std::size_t(x1 - 1 - x)] = 31.0f + s.noise(s.rng);
+        }
+    soften(s, 3, 2);
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("detector: a person filling most of the frame is still one object") {
+    // Up to about 70 %: beyond it the room estimate (30th percentile) falls on the clothes (a known limit, ADR-022).
+    for (int fill : {63, 68}) {
+        const int width = int(W) * fill / 100, x0 = (int(W) - width) / 2;
+        for (const char* name : {"Any", "Human"}) {
+            CAPTURE(fill);
+            CAPTURE(name);
+            Scene s = closePerson(x0, x0 + width);
+            ircam::WarmDetector d;
+            const auto objects = d.detect(s.t, W, H, preset(name), 0.0, false);
+            REQUIRE(objects.size() == 1);
+            CHECK(objects[0].area > int(W * H) / 2);
+        }
+    }
+}
+
+TEST_CASE("detector: a person in front of a warm wall, with the default preset") {
+    // A 25 degC wall over the left 44 % of a 21 degC room; a person (27 degC clothes, 31 degC face and hands) on it.
+    Scene s(21.0f);
+    for (std::uint32_t y = 0; y < H; y++)
+        for (std::uint32_t x = 0; x < 113; x++) s.t[std::size_t(y) * W + x] = 25.0f + s.noise(s.rng);
+    for (std::uint32_t y = 50; y < H; y++)
+        for (std::uint32_t x = 35; x < 80; x++) s.t[std::size_t(y) * W + x] = 27.0f + s.noise(s.rng);
+    s.disc(57, 38, 12, 31.0f);
+    s.disc(30, 120, 6, 31.0f);
+    s.disc(85, 120, 6, 31.0f);
+    soften(s, 2, 2);
+    for (const char* name : {"Any", "Human"}) {
+        CAPTURE(name);
+        ircam::WarmDetector d;
+        const auto objects = d.detect(s.t, W, H, preset(name), 0.0, false);
+        REQUIRE(objects.size() == 1);
+        CHECK(objects[0].x >= 15);             // not the wall's edge
+        CHECK(objects[0].x + objects[0].w <= 100);
+        CHECK(objects[0].area < 12000);        // the person, not the 21700-px wall
+    }
 }

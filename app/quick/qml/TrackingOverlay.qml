@@ -13,13 +13,40 @@ Item {
     property Item panel
     property Item liveArea
 
+    // The candidates as a model kept by id: each frame updates them in place, so a chip under the mouse survives
+    // between press and release (a plain list would rebuild every chip 25 times a second).
+    ListModel { id: candidateModel }
+    Connections {
+        target: overlay.panel ? overlay.panel.tracking : null
+        function onTracksChanged() { overlay.syncCandidates(); }
+    }
+    function syncCandidates() {
+        const list = overlay.panel && overlay.panel.tracking ? overlay.panel.tracking.candidates : [];
+        const seen = {};
+        for (const c of list) {
+            seen[c.id] = true;
+            const fields = {candidateId: c.id, bx: c.box.x, by: c.box.y, bw: c.box.width, bh: c.box.height};
+            let found = -1;
+            for (let i = 0; i < candidateModel.count; i++)
+                if (candidateModel.get(i).candidateId === c.id) { found = i; break; }
+            if (found >= 0) candidateModel.set(found, fields);
+            else candidateModel.append(fields);
+        }
+        for (let i = candidateModel.count - 1; i >= 0; i--)
+            if (!seen[candidateModel.get(i).candidateId]) candidateModel.remove(i);
+    }
+
     Repeater {
-        model: overlay.panel && overlay.panel.tracking ? overlay.panel.tracking.candidates : []
+        model: candidateModel
         Rectangle {
             id: candidate
-            required property var modelData
-            objectName: "tracking.candidate." + modelData.id
-            readonly property rect box: modelData.box
+            required property int candidateId
+            required property real bx
+            required property real by
+            required property real bw
+            required property real bh
+            objectName: "tracking.candidate." + candidateId
+            readonly property rect box: Qt.rect(bx, by, bw, bh)
             readonly property point a: { overlay.image.imageRect; return overlay.image.mapToItem(overlay, overlay.image.imageToItem(box.x - 1, box.y - 1)); }
             readonly property point b: { overlay.image.imageRect; return overlay.image.mapToItem(overlay, overlay.image.imageToItem(box.x + box.width + 1, box.y + box.height + 1)); }
             x: Math.min(a.x, b.x)
@@ -57,7 +84,7 @@ Item {
                     anchors.margins: -3
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: overlay.panel.tracking.lockTrack(candidate.modelData.id)
+                    onClicked: overlay.panel.tracking.lockTrack(candidate.candidateId)
                 }
             }
         }

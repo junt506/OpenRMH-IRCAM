@@ -352,3 +352,49 @@ TEST_CASE("lock: lock(id) chooses that target; an unknown id changes nothing") {
     CHECK_FALSE(tr.lock(999));
     CHECK(tr.lockedId() == a);
 }
+
+// Final review fixes (2026-12-12).
+TEST_CASE("tracker: a small object left inside a vanished target's box does not take its track") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 5; k++) tr.update({box(80, 20, 100, 160)}, false, false, 256, 192);  // a person, locked
+    const int person = tr.lockedId();
+    REQUIRE(person != 0);
+    for (int k = 0; k < 40; k++) tr.update({box(122, 92, 20, 15)}, false, false, 256, 192);  // only a warm seat is left
+    for (const auto& t : tr.tracks())
+        if (t.id == person) CHECK(t.misses > 0);  // never matched to the seat
+    CHECK(tr.lockedId() != person);
+}
+
+TEST_CASE("tracker: a target fading out at the frame's edge ends at once") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 5; k++) tr.update({box(200, 60, 56, 80)}, false, false, 256, 192);  // standing at the right edge
+    REQUIRE(tr.lockedId() != 0);
+    int frames = 0;
+    while (tr.lockedId() != 0 && frames < 30) {  // no longer detected (it left), no velocity
+        tr.update({}, false, false, 256, 192);
+        frames++;
+    }
+    CHECK(frames <= 3);
+}
+
+TEST_CASE("lock: candidates are only targets seen this frame") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    REQUIRE(tr.candidates().size() == 1);
+    tr.update({hot(180, 100, 36)}, false, false, 256, 192);  // the other one has gone (its track coasts)
+    CHECK(tr.candidates().empty());
+}
+
+TEST_CASE("tracker: a close target spanning the frame survives a short miss") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 5; k++) tr.update({box(40, 0, 180, 192)}, false, false, 256, 192);  // top to bottom, still
+    const int id = tr.lockedId();
+    REQUIRE(id != 0);
+    for (int k = 0; k < 3; k++) tr.update({}, false, false, 256, 192);  // the detector misses it for three frames
+    tr.update({box(40, 0, 180, 192)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == id);
+}

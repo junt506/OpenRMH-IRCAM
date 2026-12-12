@@ -1874,6 +1874,36 @@ private slots:
         app.session().close();
     }
 
+    void candidateChipClicksSurviveNewFrames() {  // every camera frame republishes the candidates (25 a second)
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        QVariantMap locked = testTracks(1).first().toMap();
+        locked.insert(QStringLiteral("locked"), true);
+        auto other = [](double x) { return QVariantMap{{QStringLiteral("id"), 7}, {QStringLiteral("box"), QRectF(x, 100, 20, 20)}}; };
+        app.tracking().setTestTracks({locked}, {other(150)});
+        QQuickItem* chip = nullptr;
+        QTRY_VERIFY((chip = find<QQuickItem>(app, "tracking.candidate.7.lock")) && chip->isVisible());
+        const QPoint at = chip->mapToScene(QPointF(chip->width() / 2, chip->height() / 2)).toPoint();
+        QTest::mousePress(app.window(), Qt::LeftButton, {}, at);
+        app.tracking().setTestTracks({locked}, {other(150.4)});  // the next frame: the box moved a little
+        QTest::qWait(30);
+        QTest::mouseRelease(app.window(), Qt::LeftButton, {}, at);
+        QTRY_COMPARE(app.tracking().tracks().first().toMap().value(QStringLiteral("id")).toInt(), 7);
+        app.session().close();
+    }
+
+    void movingHintNamesTheMode() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* hint = find<QQuickItem>(app, "trackingPanel.hint");
+        QVERIFY(hint);
+        QVERIFY(hint->property("text").toString().contains(QStringLiteral("MOVING")));
+    }
+
     void settingsTrackingControls() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

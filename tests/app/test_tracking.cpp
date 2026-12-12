@@ -183,6 +183,14 @@ private slots:
         session.close();
     }
 
+    void reselectingTheModeKeepsTheLock() {  // clicking the lit HOTTEST again must not move a chosen lock
+        LiveSession session;
+        TrackingModel tracking(&session);
+        QSignalSpy changed(&tracking, &TrackingModel::settingsChanged);
+        tracking.setMode(0);
+        QVERIFY(changed.isEmpty());
+    }
+
     void readingsAreUntouched() {
         LiveSession session;
         TrackingModel tracking(&session);

@@ -62,6 +62,7 @@ Result run(const Fields& fields, std::uint32_t w, std::uint32_t h, int preset, i
             std::sort(sorted.begin(), sorted.end());
             std::printf("%4zu room %5.1fC p90 %5.1fC max %5.1fC objects %2zu", k, sorted[sorted.size() / 2], sorted[sorted.size() * 9 / 10],
                         sorted.back(), objects.size());
+            for (const auto& o : objects) std::printf("  [%d,%d %dx%d a%d %.1fC]", o.x, o.y, o.w, o.h, o.area, o.peak);
             for (const auto& t : shown) std::printf("  #%d %d,%d %dx%d %.1fC", t.id, t.x, t.y, t.w, t.h, t.peak);
             std::printf("\n");
         }

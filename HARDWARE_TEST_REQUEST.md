@@ -33,9 +33,11 @@ HOTTEST is chosen, and the preset is **Any**.
 
 1. **Stand in front of the camera, as in your screenshot.** You should get **one** box around all of you, and one
    tile marked **LOCKED**.
-2. **Hold something warm next to you,** such as a mug, a phone charger or a laptop.
+2. **Put something warm down on a desk, well away from you**, such as a mug, a phone charger or a laptop. Leave at
+   least a hand's width of cooler space between you on the screen. Anything you hold or touch counts as part of you,
+   by design.
    - The lock stays on you.
-   - The other warm thing gets a thin grey outline with a small **LOCK** chip.
+   - The warm thing gets a thin grey outline with a small **LOCK** chip.
    - Click the chip: the lock moves to it.
 3. **Walk out of the frame.** The tile goes. About half a second later the lock picks the hottest thing left.
 4. **Right-click the tile:** it skips to the next hottest thing.
@@ -45,7 +47,7 @@ HOTTEST is chosen, and the preset is **Any**.
 1. **ALL:** a tile for each warm thing, up to ten. You should be one tile, not many.
 2. **MOVING:** hold the camera still.
    - Only things that move get a tile.
-   - If you pan the camera, the panel says "Hold the camera still for MOVE".
+   - If you pan the camera, the panel says "Hold the camera still for MOVING".
 3. **Presets:** try **Human** while you stand in view, and **Electronics** on a desk.
 
 ## 4. A short recording for tuning (≈ 2 min, optional but very useful)
@@ -64,6 +66,7 @@ seconds. The file stays on your computer (`hc1/` is never uploaded). I can then 
 
 - Were you **one** box? If not, roughly how many, and when (standing close, far, moving)?
 - Did HOTTEST stay on you while something hotter was in view? Did the LOCK chip move it?
+- Standing very close (filling most of the screen), were you still one box?
 - Did the lock let go when you left, and pick something else after a moment?
 - Can you now tell HOTTEST, ALL and MOVING apart?
 - A screenshot of anything odd helps a lot.

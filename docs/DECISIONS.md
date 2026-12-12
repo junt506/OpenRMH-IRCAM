@@ -302,10 +302,16 @@ TRACK from MOVE. They chose "smarter grouping, no AI" over an AI detector. Desig
   - The room is the 30th percentile of the frame, so a person may fill more than half of it.
   - An object is an 8-connected region at least ½·warmth above the room that holds a pixel a full warmth above it,
     so clothes and skin are one person.
-- **Splitting.** A region is cut again at its own median temperature, up to 4 times, when either:
-  - it is too big for the preset; or
-  - it lies along two frame edges and is not a full warmth above a ring 2–5 px outside it (a gradient or a warm
-    wall).
+- **Splitting.** A region that is too big for the preset, or that lies along two frame edges, is cut at its own
+  median temperature, up to 4 times. What happens next depends on the region:
+  - **A gradient** (not a full warmth above a ring 2–5 px outside it) always splits.
+  - **Hotter parts within 8 px of its outer edge** (a close person's face, arms and legs) mean it stays whole, up to
+    1.5× the preset's largest size (90 % of the frame at most).
+  - **Hotter parts deep inside it** (a person in front of a warm wall) mean it splits into those parts.
+  - **No hotter parts at all:** it stays whole only if it fits the preset.
+  - **Known limit:** a person filling more than about 70 % of the frame can still split, because the 30th-percentile
+    "room" then falls on their clothes. A lower percentile pulled an uneven room into the body on the HC-1
+    recording.
 - **Merging.** Regions whose boxes overlap or nearly touch merge into one object.
 - **Preset temperature checks.** The minimum applies to the hottest point (a person shows some skin). The maximum
   applies to the 90th-percentile temperature, so a person holding a hot mug still counts.
@@ -317,11 +323,16 @@ TRACK from MOVE. They chose "smarter grouping, no AI" over an AI detector. Desig
   - A piece inside a tracked box starts no track of its own.
   - A box that grows or shrinks keeps its track: the smaller box is at least half inside the other.
   - Boxes move half way to the object each frame.
+  - An object smaller than a fifth of a track never takes that track, so a seat left where a person stood does not
+    steal the lock.
+  - A track whose object last touched one frame edge, or an edge it was moving towards, ends after 2 missed frames:
+    it left.
 - **Hottest lock** (`WarmTracker::setSingle`):
   - It locks the hottest confirmed track and keeps it, whatever turns up hotter, until its track ends: the target
     leaves the frame or is unseen for 25 frames.
   - 12 frames later it locks the hottest again.
-  - A LOCK chip on any other target moves the lock there (`lock(id)`).
+  - A LOCK chip on any other target seen in this frame moves the lock there (`lock(id)`). Chips are kept by id
+    across frames, so a click survives the 25-a-second updates.
   - Right-clicking the tile skips to the next hottest.
 - **One mode choice:** HOTTEST (the default), ALL or MOVING, in the tracking panel and in Settings. The rail keeps
   TRACK only. Presets no longer change the mode, and the per-preset Movement setting is gone.

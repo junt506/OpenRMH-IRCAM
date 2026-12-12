@@ -15,6 +15,9 @@ constexpr double kVelocityKeep = 0.5;  // velocity smoothing
 constexpr double kCoastDecay = 0.8;    // an unseen track's velocity fades
 constexpr double kBoxKeep = 0.5;       // the steady box moves half way to the object's box each frame
 constexpr double kContained = 0.5;     // share of the smaller box inside the other: the same object (grown, or a piece)
+constexpr double kMinShrink = 0.2;     // an object under this share of a track's size is not that track (a seat left
+                                       // where a person stood)
+constexpr int kEdgeMargin = 2;         // pixels: an object this close to the frame's edge is at it
 
 double diagonal(const WarmTrack& t) { return std::hypot(double(t.w), double(t.h)); }
 
@@ -92,6 +95,18 @@ void WarmTracker::dismiss(int id) {
 
 const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>& objects, bool movementRequired, bool movementPaused,
                                                   std::uint32_t width, std::uint32_t height) {
+    const bool known = width > 0 && height > 0;
+    // Leaving at the frame's edge: the object touches one side only, or a side it is moving towards (a close person
+    // spanning the frame touches several and is not leaving because the detector misses it for a frame or two).
+    auto atEdge = [&](const WarmObject& o, double vx, double vy) {
+        if (!known) return false;
+        const bool left = o.x <= kEdgeMargin, top = o.y <= kEdgeMargin, right = o.x + o.w >= int(width) - kEdgeMargin,
+                   bottom = o.y + o.h >= int(height) - kEdgeMargin;
+        const int sides = int(left) + int(right) + int(top) + int(bottom);
+        constexpr double kOutward = 0.5;  // pixels per frame
+        return sides == 1 || (left && vx < -kOutward) || (right && vx > kOutward) || (top && vy < -kOutward) ||
+               (bottom && vy > kOutward);
+    };
     // Candidate pairs within each track's gate around its prediction, cheapest first.
     struct Pair {
         double cost;
@@ -105,6 +120,7 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         const double gate = std::clamp(diagonal(t), kMinGate, kMaxGate);
         for (std::size_t oi = 0; oi < objects.size(); oi++) {
             const WarmObject& o = objects[oi];
+            if (o.area < kMinShrink * t.area) continue;
             const double d = std::hypot(o.cx - px, o.cy - py);
             const double sizeChange = std::fabs(std::log(std::max(1, o.area) / double(std::max(1, t.area))));
             if (d > gate) {
@@ -141,6 +157,7 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.cx = o.cx;
         t.cy = o.cy;
         takeBox(t, o, true);
+        t.atEdge = atEdge(o, t.vx, t.vy);
         t.area = o.area;
         t.peak = o.peak;
         t.warmth = o.warmth;
@@ -166,13 +183,14 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.vx *= kCoastDecay;
         t.vy *= kCoastDecay;
     }
-    // An unpinned track ends after its grace, or when it has coasted off the frame.
-    const bool known = width > 0 && height > 0;
+    // An unpinned track ends after its grace, when it has coasted off the frame, or soon when it was last seen at the
+    // frame's edge (it left, though the detector lost it before its centre crossed).
     auto off = [&](const WarmTrack& t) { return known && (t.cx < 0 || t.cy < 0 || t.cx > width - 1.0 || t.cy > height - 1.0); };
     // A tentative track (not yet confirmed) that misses a frame was a flicker: it ends at once.
     tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(),
                                  [&](const WarmTrack& t) {
-                                     return !t.pinned && (t.misses > kGraceFrames || (t.misses > 0 && (off(t) || !t.confirmed)));
+                                     return !t.pinned && (t.misses > kGraceFrames || (t.misses > 0 && (off(t) || !t.confirmed)) ||
+                                                          (t.atEdge && t.misses >= kEdgeMisses));
                                  }),
                   tracks_.end());
     if (known)  // boxes on the frame
@@ -205,6 +223,7 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.cx = o.cx;
         t.cy = o.cy;
         takeBox(t, o, false);
+        t.atEdge = atEdge(o, 0.0, 0.0);
         t.area = o.area;
         t.peak = o.peak;
         t.warmth = o.warmth;
@@ -312,7 +331,7 @@ std::vector<WarmTrack> WarmTracker::candidates() const {
     std::vector<WarmTrack> out;
     if (!single_) return out;
     for (const WarmTrack& t : tracks_)
-        if (t.confirmed && !t.dismissed && t.id != lockedId_) out.push_back(t);
+        if (t.confirmed && !t.dismissed && t.misses == 0 && t.id != lockedId_) out.push_back(t);
     return out;
 }
 

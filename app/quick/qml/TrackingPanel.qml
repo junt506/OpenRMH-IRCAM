@@ -166,6 +166,7 @@ Item {
     Rectangle {
         id: hint
         objectName: "trackingPanel.hint"
+        readonly property alias text: hintText.text
         visible: panel.tracking !== null && panel.tracking.mode === 2 && panel.tracking.movementPaused
         y: header.y + header.height + 4
         width: parent.width
@@ -179,7 +180,7 @@ Item {
             width: parent.width - 12
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
-            text: "Hold the camera still for MOVE"
+            text: "Hold the camera still for MOVING"
             color: Theme.lime
             font.family: Theme.numberFont
             font.pixelSize: 11

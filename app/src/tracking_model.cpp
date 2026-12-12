@@ -49,7 +49,9 @@ void TrackingModel::setEnabled(bool on) {
 }
 
 void TrackingModel::setMode(int mode) {
-    mode_ = std::clamp(mode, int(Hottest), int(Moving));
+    mode = std::clamp(mode, int(Hottest), int(Moving));
+    if (mode == mode_) return;  // re-selecting the lit mode keeps a chosen lock
+    mode_ = mode;
     tracker_.setSingle(mode_ == Hottest);
     publish();
     emit settingsChanged();
