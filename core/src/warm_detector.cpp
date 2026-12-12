@@ -103,14 +103,13 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
     paused_ = double(changed) > kPausedFraction * double(n);
 
     // Warm pixels, then 4-connected regions (union-find).
-    const double minTemp = p.aboveAmbient ? ambient + 3.0 : p.minTemp;
     labels_.assign(n, -1);
     parent_.clear();
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
             const std::size_t i = std::size_t(y) * width + x;
             const double v = t[i];
-            if (v - background_[i] < warmth || v < minTemp || v > p.maxTemp) continue;
+            if (v - background_[i] < warmth) continue;
             const int left = x > 0 ? labels_[i - 1] : -1, up = y > 0 ? labels_[i - width] : -1;
             if (left < 0 && up < 0) {
                 labels_[i] = int(parent_.size());
@@ -145,11 +144,12 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
             a.y1 = std::max(a.y1, y);
         }
     const double minArea = std::max(1.0, p.minArea * scale), maxArea = p.maxArea * scale;
-    // Each region grows into its connected pixels down to a little below its coolest pixel: a target's outline, and
-    // the whole of a large warm area whose rim alone stood out against the box mean (then dropped as too big).
+    // Each region grows into its connected pixels down to a little below its coolest starting pixel: a target's
+    // whole outline (a blurred edge started it, its core belongs to it), and the whole of a large warm area whose rim
+    // alone stood out (then dropped as too big). Its size, peak and warmth are those of the grown region, and the
+    // preset's temperature range applies to its peak (a 50 degC kettle is no person, whatever its edge reads).
     grown_.assign(n, 0);
     std::vector<double> coolest(acc.size(), std::numeric_limits<double>::infinity());
-    // Each region's pixels, bucketed in one pass (a counting sort by root).
     start_.assign(acc.size() + 1, 0);
     for (std::size_t i = 0; i < n; i++)
         if (labels_[i] >= 0) {
@@ -165,53 +165,51 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
         for (std::size_t i = 0; i < n; i++)
             if (labels_[i] >= 0) members_[std::size_t(fill[std::size_t(labels_[i])]++)] = int(i);
     }
+    const double peakMin = p.aboveAmbient ? ambient + 3.0 : p.minTemp;
     for (std::size_t root = 0; root < acc.size(); root++) {
-        Acc& a = acc[root];
-        if (a.area == 0) continue;
+        if (start_[root + 1] == start_[root]) continue;
         const double floor = coolest[root] - 0.5 * warmth;
         queue_.clear();
         for (int k = start_[root]; k < start_[root + 1]; k++) {
             const int i = members_[std::size_t(k)];
-            if (grown_[std::size_t(i)]) continue;
+            if (grown_[std::size_t(i)]) continue;  // already part of a neighbour's region
             grown_[std::size_t(i)] = 1;
             queue_.push_back(i);
         }
-        if (queue_.empty()) {  // already taken by a neighbour's growth: merged into it
-            a.area = 0;
-            continue;
-        }
-        for (std::size_t q = 0; q < queue_.size() && double(queue_.size()) <= maxArea; q++) {
+        if (queue_.empty()) continue;
+        Acc g;
+        for (std::size_t q = 0; q < queue_.size() && double(queue_.size()) <= maxArea + 1.0; q++) {
             const int i = queue_[q], x = i % W, y = i / W;
+            g.sx += x;
+            g.sy += y;
+            g.area++;
+            g.moving += moving_[std::size_t(i)];
+            g.peak = std::max(g.peak, double(t[std::size_t(i)]));
+            g.warmth = std::max(g.warmth, double(t[std::size_t(i)]) - background_[std::size_t(i)]);
+            g.x0 = std::min(g.x0, x);
+            g.y0 = std::min(g.y0, y);
+            g.x1 = std::max(g.x1, x);
+            g.y1 = std::max(g.y1, y);
             const int next[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
             for (int j : next) {
                 if (j < 0 || grown_[std::size_t(j)] || double(t[std::size_t(j)]) < floor) continue;
                 grown_[std::size_t(j)] = 1;
                 queue_.push_back(j);
-                const int jx = j % W, jy = j / W;
-                a.sx += jx;
-                a.sy += jy;
-                a.area++;
-                a.moving += moving_[std::size_t(j)];
-                a.x0 = std::min(a.x0, jx);
-                a.y0 = std::min(a.y0, jy);
-                a.x1 = std::max(a.x1, jx);
-                a.y1 = std::max(a.y1, jy);
             }
         }
-    }
-    for (const Acc& a : acc) {
-        if (a.area == 0 || a.area < minArea || a.area > maxArea) continue;
+        if (double(queue_.size()) > maxArea || g.area < minArea) continue;
+        if (g.peak < peakMin || g.peak > p.maxTemp) continue;
         WarmObject o;
-        o.cx = a.sx / a.area;
-        o.cy = a.sy / a.area;
-        o.x = a.x0;
-        o.y = a.y0;
-        o.w = a.x1 - a.x0 + 1;
-        o.h = a.y1 - a.y0 + 1;
-        o.area = a.area;
-        o.peak = a.peak;
-        o.warmth = a.warmth;
-        o.moving = movement && double(a.moving) >= kObjectMoving * a.area;
+        o.cx = g.sx / g.area;
+        o.cy = g.sy / g.area;
+        o.x = g.x0;
+        o.y = g.y0;
+        o.w = g.x1 - g.x0 + 1;
+        o.h = g.y1 - g.y0 + 1;
+        o.area = g.area;
+        o.peak = g.peak;
+        o.warmth = g.warmth;
+        o.moving = movement && double(g.moving) >= kObjectMoving * g.area;
         out.push_back(o);
     }
     return out;

@@ -110,6 +110,32 @@ private slots:
         QCOMPARE(again.presetNames().size(), 6);
     }
 
+    void cameraLossEndsTheTracks() {
+        LiveSession session;
+        TrackingModel tracking(&session);
+        tracking.setPreset(0);
+        tracking.setEnabled(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
+        session.setRunning(false);  // frames stop, as when the cable is pulled
+        QVERIFY(QMetaObject::invokeMethod(&session, "cameraError", Q_ARG(QString, QStringLiteral("Connection To The Thermal Camera Was Lost!"))));
+        QVERIFY(tracking.tracks().isEmpty());
+        session.close();
+    }
+
+    void customSensitivityIsRemembered() {
+        LiveSession session;
+        {
+            TrackingModel tracking(&session);
+            tracking.setPreset(5);  // Custom
+            tracking.setSensitivity(0.9);
+        }
+        TrackingModel again(&session);
+        QCOMPARE(again.customWarmth(), 0.9);
+        again.setPreset(5);
+        QCOMPARE(again.presetWarmth(), 0.9);
+    }
+
     void readingsAreUntouched() {
         LiveSession session;
         TrackingModel tracking(&session);

@@ -72,7 +72,9 @@ class WarmTracker {
 public:
     static constexpr int kMaxShown = 10, kGraceFrames = 25;
 
-    const std::vector<WarmTrack>& update(const std::vector<WarmObject>& objects, bool movementRequired, bool movementPaused);
+    // width x height: the frame (0: unknown). Known, it keeps tracks on it: an unpinned track coasting out of it ends.
+    const std::vector<WarmTrack>& update(const std::vector<WarmObject>& objects, bool movementRequired, bool movementPaused,
+                                         std::uint32_t width = 0, std::uint32_t height = 0);
     void pin(int id, bool on);
     void dismiss(int id);
     void reset();

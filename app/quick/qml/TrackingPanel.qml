@@ -16,7 +16,26 @@ Item {
     readonly property int count: tracking ? tracking.count : 0
     readonly property alias rows: rowModel
     readonly property real spacing: 4
-    readonly property real tileWidth: Math.max(0, (width - (columns - 1) * spacing) / columns)
+    // The tiles fill the panel without running off it: for the tiles shown, the column count (at least `columns`,
+    // at most 3 for a wide, short panel) that gives the largest tiles, each sized by width and by height.
+    readonly property int shown: Math.max(1, rowModel.count)
+    readonly property real gridHeight: Math.max(0, height - header.height - 4 - (hint.visible ? hint.height + 4 : 0))
+    function tileSizeFor(c) {
+        const rowsNeeded = Math.ceil(shown / c);
+        const byWidth = (width - (c - 1) * spacing) / c;
+        const byHeight = ((gridHeight - (rowsNeeded - 1) * spacing) / rowsNeeded - 22) / 0.75;
+        return Math.max(0, Math.min(byWidth, byHeight));
+    }
+    readonly property int fitColumns: {
+        let best = columns, size = tileSizeFor(columns);
+        for (let c = columns + 1; c <= 3; c++)
+            if (tileSizeFor(c) > size + 1) { best = c; size = tileSizeFor(c); }
+        return best;
+    }
+    // Never under 80 px: where everything cannot fit at that size, tiles of at least 80 px and the panel scrolls.
+    readonly property bool scrolls: tileSizeFor(fitColumns) < 80
+    readonly property int layoutColumns: scrolls ? Math.max(1, Math.min(3, Math.floor((width + spacing) / (80 + spacing)))) : fitColumns
+    readonly property real tileWidth: scrolls ? (width - (layoutColumns - 1) * spacing) / layoutColumns : tileSizeFor(fitColumns)
     readonly property real tileHeight: tileWidth * 0.75 + 22
     onCountChanged: {
         if (count >= 5) {
@@ -80,7 +99,7 @@ Item {
     }
     // A tile's rectangle in the panel's coordinates (the links aim at it).
     function tileRect(index) {
-        const col = index % columns, row = Math.floor(index / columns);
+        const col = index % layoutColumns, row = Math.floor(index / layoutColumns);
         return Qt.rect(col * (tileWidth + spacing), flick.y + row * (tileHeight + spacing) - flick.contentY, tileWidth, tileHeight);
     }
 
@@ -112,19 +131,42 @@ Item {
             ToolTip.text: "Warmer than the surroundings by " + value.toFixed(1) + " °C"
         }
     }
+    // Movement waits while the camera itself moves.
+    Rectangle {
+        id: hint
+        objectName: "trackingPanel.hint"
+        visible: panel.tracking !== null && panel.tracking.movement && panel.tracking.movementPaused
+        y: header.height + 4
+        width: parent.width
+        height: hintText.implicitHeight + 8
+        radius: 4
+        color: Qt.rgba(0.83, 1.0, 0.23, 0.15)
+        border.color: Theme.lime
+        Text {
+            id: hintText
+            anchors.centerIn: parent
+            width: parent.width - 12
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+            text: "Hold the camera still for MOVE"
+            color: Theme.lime
+            font.family: Theme.numberFont
+            font.pixelSize: 11
+        }
+    }
     Flickable {
         id: flick
-        y: header.height + 4
+        y: header.height + 4 + (hint.visible ? hint.height + 4 : 0)
         width: parent.width
         height: parent.height - y
         clip: true
         contentWidth: width
-        contentHeight: Math.ceil(rowModel.count / panel.columns) * (panel.tileHeight + panel.spacing)
+        contentHeight: Math.ceil(rowModel.count / panel.layoutColumns) * (panel.tileHeight + panel.spacing)
         Repeater {
             model: rowModel
             TrackingTile {
-                x: (index % panel.columns) * (panel.tileWidth + panel.spacing)
-                y: Math.floor(index / panel.columns) * (panel.tileHeight + panel.spacing)
+                x: (index % panel.layoutColumns) * (panel.tileWidth + panel.spacing)
+                y: Math.floor(index / panel.layoutColumns) * (panel.tileHeight + panel.spacing)
                 width: panel.tileWidth
                 height: panel.tileHeight
                 session: panel.session

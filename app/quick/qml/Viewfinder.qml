@@ -241,7 +241,7 @@ Item {
         Rectangle {
             id: splitHandle
             objectName: "splitHandle"
-            visible: split.panelWidth > 0
+            visible: split.shownZoomWidth > 0  // only the zoom window's width can be dragged
             x: liveArea.width
             width: 3
             height: split.height
@@ -263,6 +263,7 @@ Item {
 
         ZoomPane {
             id: zoomPane
+            z: 2
             visible: split.zoomOn && width > 0
             x: liveArea.width + 3
             width: split.shownZoomWidth
@@ -274,6 +275,7 @@ Item {
 
         TrackingPanel {
             id: trackingPanel
+            z: 2
             visible: split.trackingOn && split.panelWidth > 0
             x: liveArea.width + 3
             y: zoomPane.visible ? zoomPane.height + 3 : 0
@@ -284,7 +286,7 @@ Item {
         }
         TrackingOverlay {
             anchors.fill: parent
-            z: 5
+            z: 1  // over the live view, under the panel: links end at the panel's edge, never over the tiles
             visible: trackingPanel.visible
             image: viewfinder.image
             panel: trackingPanel

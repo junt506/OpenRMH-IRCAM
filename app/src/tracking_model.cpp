@@ -25,6 +25,7 @@ TrackingModel::TrackingModel(LiveSession* session, QObject* parent) : QObject(pa
         if (enabled_) update();
     });
     connect(session_, &LiveSession::pipelineChanged, this, &TrackingModel::clear);  // a new camera starts fresh
+    connect(session_, &LiveSession::cameraError, this, &TrackingModel::clear);      // unplugged: no frozen tiles
     connect(session_, &LiveSession::stateChanged, this, [this] {
         if (!session_->isOpen() && !tracks_.isEmpty()) clear();
     });
@@ -63,6 +64,12 @@ void TrackingModel::setPreset(int index) {
 }
 
 void TrackingModel::setSensitivity(double celsius) {
+    if (preset_ == kCustomPreset && celsius > 0.0) {  // Custom's warmth is the slider, remembered
+        setCustom(celsius, custom_.minArea, custom_.maxArea, custom_.minTemp, custom_.maxTemp, custom_.movement);
+        sensitivity_ = 0.0;
+        emit settingsChanged();
+        return;
+    }
     sensitivity_ = celsius;
     emit settingsChanged();
 }
@@ -116,7 +123,7 @@ void TrackingModel::update() {
     const std::span<const float> celsius = pipe->temperatureFieldCelsius();
     const WarmPreset p = currentPreset();
     const auto objects = detector_.detect(celsius, f->width, f->height, p, sensitivity_, movement_);
-    tracker_.update(objects, movement_, detector_.movementPaused());
+    tracker_.update(objects, movement_, detector_.movementPaused(), f->width, f->height);
     publish();
 }
 
@@ -139,6 +146,8 @@ void TrackingModel::publish() {
     tracks_ = out;
     emit tracksChanged();
 }
+
+// Tests only: shows these tracks as they are (tracking pauses until it is turned off or the camera changes).
 
 void TrackingModel::setTestTracks(const QVariantList& tracks) {
     testing_ = true;

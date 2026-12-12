@@ -1997,6 +1997,36 @@ private slots:
         app.session().close();
     }
 
+    void allTilesFitThePanel() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1280, 800);
+        QTRY_COMPARE(app.window()->size(), QSize(1280, 800));
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        auto* panel = find<QQuickItem>(app, "trackingPanel");
+        for (bool split : {false, true}) {
+            app.session().setSplitView(split);
+            for (int n : {4, 10}) {
+                app.tracking().setTestTracks(testTracks(n));
+                QTest::qWait(1500);  // tiles of the previous step have faded out
+                if (app.window()->size() != QSize(1280, 800)) QSKIP("the window manager kept the window smaller");
+                for (int k = 1; k <= n; k++) {
+                    auto* tile = find<QQuickItem>(app, QByteArray("tracking.tile.").append(QByteArray::number(k)).constData());
+                    QVERIFY(tile);
+                    const QRectF r(tile->mapToScene(QPointF(0, 0)), tile->size());
+                    const QRectF p(panel->mapToScene(QPointF(0, 0)), panel->size());
+                    QVERIFY2(p.adjusted(-1, -1, 1, 1).contains(r) && r.width() >= 80,
+                             qPrintable(QStringLiteral("split %1, %2 tiles: tile %3 at %4,%5 %6x%7, panel %8,%9 %10x%11").arg(split).arg(n).arg(k)
+                                            .arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height()).arg(p.x()).arg(p.y()).arg(p.width()).arg(p.height())));
+                }
+            }
+        }
+        QVERIFY(!find<QQuickItem>(app, "splitHandle")->isVisible() || app.session().splitView());
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

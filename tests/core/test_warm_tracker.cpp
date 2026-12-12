@@ -150,3 +150,40 @@ TEST_CASE("tracker: a target splitting keeps the larger part") {
     CHECK(big->id == id);
     CHECK(std::abs(big->cx - 116) < 3);
 }
+
+TEST_CASE("tracker: a lost track stays in the frame and ends at its edge") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 6; k++) tr.update({at(200 + 8 * k, 100)}, false, false, 256, 192);  // fast, to the right
+    for (int k = 0; k < 20; k++) {
+        tr.update({}, false, false, 256, 192);
+        for (const auto& t : tr.shown()) {
+            CHECK(t.cx >= 0);
+            CHECK(t.cx <= 255);
+            CHECK(t.x >= 0);
+            CHECK(t.x + t.w <= 256);
+        }
+    }
+    CHECK(tr.shown().empty());  // coasted out of the frame: ended, not kept as an empty tile
+}
+
+TEST_CASE("tracker: a large lost track does not jump to a far object") {
+    ircam::WarmTracker tr;
+    ircam::WarmObject big = at(60, 100, 4000);
+    big.w = 240;
+    big.h = 48;
+    big.x = 0;
+    for (int k = 0; k < 3; k++) tr.update({big}, false, false, 256, 192);
+    const int id = tr.shown().front().id;
+    tr.update({at(200, 40)}, false, false, 256, 192);  // 150 px away
+    for (const auto& t : tr.shown())
+        if (t.id == id) CHECK(std::abs(t.cx - 200) > 50);  // not grabbed
+}
+
+TEST_CASE("tracker: ids keep increasing after a reset") {
+    ircam::WarmTracker tr;
+    tr.update({at(50, 50)}, false, false);
+    const int first = tr.shown().front().id;
+    tr.reset();
+    tr.update({at(50, 50)}, false, false);
+    CHECK(tr.shown().front().id > first);
+}

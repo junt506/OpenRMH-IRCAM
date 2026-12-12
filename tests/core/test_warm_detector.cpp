@@ -121,3 +121,28 @@ TEST_CASE("detector: movement") {
     }
     CHECK(pan.movementPaused());
 }
+
+TEST_CASE("detector: a blurred hot object is judged and reported by its whole region") {
+    // Real optics blur: the edge of a 50 degC disc passes through the Human range. The object is still 50 degC.
+    Scene s;
+    for (std::uint32_t y = 0; y < H; y++)
+        for (std::uint32_t x = 0; x < W; x++) {
+            const double d = std::hypot(double(x) - 128.0, double(y) - 96.0);
+            const double t = d <= 10 ? 1.0 : d >= 16 ? 0.0 : (16 - d) / 6.0;  // a soft 6-px edge
+            s.t[std::size_t(y) * W + x] = float(20.0 + 30.0 * t);
+        }
+    ircam::WarmDetector d;
+    CHECK(d.detect(s.t, W, H, preset("Human"), 0.0, false).empty());  // 50 degC is no person
+    const auto e = d.detect(s.t, W, H, preset("Electronics"), 0.0, false);
+    REQUIRE(e.size() == 1);
+    CHECK(e[0].peak == doctest::Approx(50.0).epsilon(0.01));
+    CHECK(e[0].warmth > 25.0);
+}
+
+TEST_CASE("detector: everything above the preset's range gives nothing") {
+    Scene s;
+    s.disc(60, 60, 8, 45.0f);
+    s.disc(180, 120, 8, 47.0f);
+    ircam::WarmDetector d;
+    CHECK(d.detect(s.t, W, H, preset("Human"), 0.0, false).empty());
+}

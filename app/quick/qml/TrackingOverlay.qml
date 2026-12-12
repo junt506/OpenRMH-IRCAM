@@ -50,7 +50,7 @@ Item {
             }
             // The link from the outline's right side to the tile's left side.
             readonly property rect tile: {
-                overlay.panel.columns; overlay.panel.width; overlay.panel.tileWidth;
+                overlay.panel.layoutColumns; overlay.panel.width; overlay.panel.tileWidth; overlay.panel.y;
                 const r = overlay.panel.tileRect(index);
                 const p = overlay.panel.mapToItem(overlay, r.x, r.y);
                 return Qt.rect(p.x, p.y, r.width, r.height);
