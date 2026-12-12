@@ -42,7 +42,9 @@ void plateauEqualize(const std::uint16_t* raw, std::uint32_t count, std::uint16_
         map[std::size_t(b)] = static_cast<std::uint16_t>(std::lround(std::clamp(v, 0.0, kTop)));
     }
     for (std::uint32_t i = 0; i < count; i++) out14[i] = map[std::size_t(binOf(raw[i]))];
-    if (rawAtLevels) {
+    if (rawAtLevels && span <= 0.0) {  // every value in one bin: one level, at that bin
+        rawAtLevels->fill(static_cast<std::uint16_t>(rawMin + std::int64_t(first) * range / (kBins - 1)));
+    } else if (rawAtLevels) {
         for (int l = 0; l < kPlateauLevels; l++) {
             const double target = kTop * l / (kPlateauLevels - 1);
             int b = 0;

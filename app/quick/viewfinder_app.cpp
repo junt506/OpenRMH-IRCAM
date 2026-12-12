@@ -34,6 +34,7 @@ ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     sources_.refresh();
     tools_.setMeasurements(&measurements_);
     measurements_.setUndo(&undo_);
+    session_.setClearView(true);  // Clear view is the viewfinder's default (the Widgets viewer keeps the original)
     // "Connection To The Thermal Camera Was Lost!" as the legacy status box shows it (an error).
     connect(&session_, &LiveSession::cameraError, this,
             [this](const QString& message) { log_.writeLine(message.toStdString(), StatusType::Error); });

@@ -134,3 +134,52 @@ TEST_CASE("clear view: extreme inputs are safe") {
     cv.apply(fresh, 32, 24);
     for (auto v : fresh) CHECK(v == 9000);
 }
+
+TEST_CASE("clear view: raw values toggling by a quantisation step are averaged") {
+    // The P2's raw values move in steps of 4; in a still, low-contrast scene many pixels toggle by one step.
+    const std::uint32_t W = 128, H = 96;
+    ircam::ClearView cv;
+    std::mt19937 rng(9);
+    std::bernoulli_distribution toggle(0.35);
+    std::vector<std::uint16_t> base(std::size_t(W) * H), f(base.size());
+    for (std::uint32_t y = 0; y < H; y++)
+        for (std::uint32_t x = 0; x < W; x++) base[std::size_t(y) * W + x] = static_cast<std::uint16_t>(18500 + 4 * ((x / 16 + y / 16) % 4));
+    std::vector<std::vector<std::uint16_t>> in, out;
+    for (int frame = 0; frame < 20; frame++) {
+        for (std::size_t i = 0; i < f.size(); i++) f[i] = static_cast<std::uint16_t>(base[i] + (toggle(rng) ? 4 : 0));
+        in.push_back(f);
+        cv.apply(f, W, H, 65535);
+        out.push_back(f);
+    }
+    auto flicker = [&](const std::vector<std::vector<std::uint16_t>>& v) {
+        double s = 0;
+        int n = 0;
+        for (std::size_t k = 12; k < v.size(); k++)
+            for (std::size_t i = 0; i < v[k].size(); i++, n++) s += std::abs(double(v[k][i]) - double(v[k - 1][i]));
+        return s / n;
+    };
+    CHECK(flicker(out) * 2.5 <= flicker(in));
+}
+
+TEST_CASE("clear view: a moving camera does not read as noise") {
+    const std::uint32_t W = 128, H = 96;
+    ircam::ClearView cv;
+    std::vector<std::uint16_t> f(std::size_t(W) * H);
+    auto scene = [&](int shift) {
+        for (std::uint32_t y = 0; y < H; y++)
+            for (std::uint32_t x = 0; x < W; x++)
+                f[std::size_t(y) * W + x] = static_cast<std::uint16_t>(18500 + 40 * (((int(x) + shift) / 8 + int(y) / 8) % 5));
+    };
+    scene(0);
+    cv.apply(f, W, H, 65535);
+    const double still = cv.noiseSigma();
+    for (int k = 1; k <= 10; k++) {  // the whole picture pans 3 px a frame
+        scene(3 * k);
+        const auto expected = f;
+        cv.apply(f, W, H, 65535);
+        double err = 0;
+        for (std::size_t i = 0; i < f.size(); i++) err += std::abs(double(f[i]) - double(expected[i]));
+        CHECK(err / double(f.size()) < 15.0);  // follows the pan: no smear
+    }
+    CHECK(cv.noiseSigma() <= std::max(3.0 * still, 10.0));
+}

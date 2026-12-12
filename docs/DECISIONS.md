@@ -241,14 +241,21 @@ has no undo. The owner asked for each new spot to have its own colour, always vi
 camera). The original's sharpening, on by default, amplifies sensor noise; turning it off lost detail the owner
 wants (design `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` Part C).
 **Decision.**
-- **Clear view** (`ircam::ClearView`) cleans the display field after the AGC and before sharpening:
-  - a per-frame noise estimate (Immerkær);
-  - a motion-adaptive temporal average;
+- **Clear view** (`ircam::ClearView`) cleans a copy of the raw frame before the AGC, for display only:
+  - the noise level is the larger of a robust fine-grain estimate (Immerkær's Laplacian, median form) and a
+    frame-to-frame estimate (capped, so a moving camera does not read as noise), never below the values'
+    quantisation step (4 raw on the P2);
+  - a temporal average averages changes within 1.5 noise levels fully and replaces the pixel from 4 (no trails);
   - a 5×5 bilateral filter;
   - cored detail capped at 3 noise levels.
 
-  It is off in the core, so the legacy sequence stays bit-exact. The viewfinder turns it on by default. Holding B
-  shows the original processing.
+  In the automatic range, the AGC and the colour bar take the cleaned frame's extremes without its outermost 0.02 %
+  of pixels, so one creeping extreme pixel no longer re-stretches a low-contrast picture. It is off in the core, so
+  the legacy sequence stays bit-exact. The viewfinder turns it on by default; the Widgets parity viewer keeps the
+  original. Holding B shows the original processing (Linear, no Clear view), also on a frozen frame.
+- **Measured** on the owner's HC-1 recording (a still stretch of a 1.7 °C room, `ircam-clearview-bench`):
+  - Linear with sharpening (the default): fine grain 3.3× lower, flicker 2.4× lower;
+  - Balanced: 3.4× and 2.9× lower.
 - **Balanced** contrast (plateau histogram equalisation) is a choice beside Linear, in the automatic range mode only.
   The tape keeps evenly spaced ticks labelled with the temperatures that fall at them, and hides its MAX/MIN tags.
 - Linear contrast never changes which colour a temperature gets. Readings are never touched.

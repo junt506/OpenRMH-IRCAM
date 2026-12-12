@@ -52,3 +52,12 @@ TEST_CASE("plateau: a nearly uniform scene is safe") {
     ircam::plateauEqualize(flat.data(), 100, 19000, 19000, 4.0, flatOut.data());  // no range at all
     for (auto v : flatOut) CHECK(v <= 16383);
 }
+
+TEST_CASE("plateau: the levels always increase, even with all the mass in one bin") {
+    std::vector<std::uint16_t> raw(500, 19000), out(500);
+    std::array<std::uint16_t, ircam::kPlateauLevels> levels{};
+    // The range says 18990..19010 (stale metadata) but every value sits in one bin.
+    ircam::plateauEqualize(raw.data(), 500, 18990, 19010, 4.0, out.data(), &levels);
+    for (std::size_t i = 1; i < levels.size(); i++) CHECK(levels[i] >= levels[i - 1]);
+    for (auto v : out) CHECK(v <= 16383);
+}

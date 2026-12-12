@@ -120,6 +120,7 @@ public:
     void setContrast(int mode);
     bool balancedAvailable() const { return !settings_.range.manual && !settings_.range.manualHigh && !settings_.range.manualLow; }
     void setCompareOriginal(bool on);
+    LiveViewSettings effectiveSettings() const;  // what the pipeline runs with (the original's while comparing)
     void setNoiseReduction(bool on);
     bool invertLive() const { return settings_.invertLive; }
     bool invertDual() const { return settings_.invertDual; }
@@ -205,6 +206,7 @@ private:
     QRectF dualBox_{10, 10, 32, 24};
     QSize frameSize_;
     bool compare_ = false;
+    std::vector<std::uint8_t> lastCameraFrame_;  // the last processed camera frame (re-processed when comparing while stopped)
     int rotation_ = 0;
     bool wheelRotation_ = false, splitView_ = false, zoomBoxMoved_ = false, zoomLinked_ = false;
     QRectF zoomBox_{10, 10, 32, 24};  // InitialRectWidth on the P2's 256 x 192

@@ -6,6 +6,7 @@
 #include "ircam/plateau_equalization.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 #include <RMH_ImageProcessing_Core.h>
@@ -35,6 +36,8 @@ struct LivePipeline::Impl {
     std::vector<std::uint8_t> frameBuffer;  // IRCameraFrameData (writable copy: the legacy routines take non-const)
     std::vector<std::uint16_t> agcSharp;    // AGCSharpFrameDataArray
     ClearView clear;                        // display-only clean-up (LiveViewSettings::clearView)
+    std::vector<std::uint16_t> cleanRaw;    // the cleaned copy of the raw frame the AGC reads with Clear view
+    std::vector<std::uint16_t> sorted;      // scratch for its robust extremes
     float kernel[_ImageKernelMaskFilter_Size3x3] = {1, 2, 1, 2, 4, 2, 1, 2, 1};  // GlobalGaussian3x3KernelMask
     bool newKernel = false;                 // NewGaussianKernelMaskGenerateFlag
     float sigma = 2.0f;                     // ImageUnSharpeningSigma
@@ -135,37 +138,63 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
     frame_.agc.assign(std::size_t(w) * h, 0);
     d.agcSharp.assign(std::size_t(w) * h, 0);
     std::uint16_t* agcTarget = s.sharpening ? d.agcSharp.data() : frame_.agc.data();
+    // Clear view: the AGC reads a cleaned copy of the raw frame (the readings above came from the frame itself). In
+    // the automatic range the AGC and the colour bar take the cleaned frame's extremes, so one noisy hottest pixel no
+    // longer pulses the whole picture; the bar's ends are the readings shifted by the cleaning.
+    std::uint16_t* agcSource = frame_.thermal.data();
+    std::uint16_t rawMax = camera_.Tmax_Tmp_Raw, rawMin = camera_.Tmin_Tmp_Raw;
+    double barMax = frame_.maximum, barMin = frame_.minimum;
+    if (s.clearView) {
+        d.cleanRaw.assign(frame_.thermal.begin(), frame_.thermal.end());
+        d.clear.apply(std::span<std::uint16_t>(d.cleanRaw.data(), std::size_t(w) * h), w, h, 65535);
+        // The AGC range: the cleaned frame's extremes, leaving out its 0.02 % outermost pixels at each end (about ten
+        // on the P2), which otherwise creep a count per frame and re-stretch the whole low-contrast picture.
+        const std::size_t count = std::size_t(w) * h, skip = count / 5000;
+        d.sorted.assign(d.cleanRaw.begin(), d.cleanRaw.begin() + std::ptrdiff_t(count));
+        std::nth_element(d.sorted.begin(), d.sorted.begin() + std::ptrdiff_t(skip), d.sorted.end());
+        const std::uint16_t robustMin = d.sorted[skip];
+        std::nth_element(d.sorted.begin(), d.sorted.end() - 1 - std::ptrdiff_t(skip), d.sorted.end());
+        const std::uint16_t robustMax = std::max<std::uint16_t>(d.sorted[count - 1 - skip], std::uint16_t(robustMin + 1));
+        const std::uint16_t* lo = &robustMin;
+        const std::uint16_t* hi = &robustMax;
+        auto t = [&](std::uint16_t raw) {
+            return RMH_IRThermalCamera_ReadPixelTemperature(&camera_, raw, camera_.ThermalCameraSupportPool) * s.unitScale;
+        };
+        barMax = frame_.maximum + (t(*hi) - t(camera_.Tmax_Tmp_Raw));
+        barMin = frame_.minimum + (t(*lo) - t(camera_.Tmin_Tmp_Raw));
+        rawMax = *hi;
+        rawMin = *lo;
+        agcSource = d.cleanRaw.data();
+    } else {
+        d.clear.reset();
+    }
     colorBar_.setRangeFlags(s.range);
     const ColorBarModel::RangeFlags f = s.range;
     const bool manual = f.manual && !f.manualHigh && !f.manualLow;
     const bool high = !f.manual && f.manualHigh && !f.manualLow;
     const bool low = !f.manual && !f.manualHigh && f.manualLow;
     if (manual || high || low) {
-        const float maxIn = static_cast<float>(manual || high ? s.manualMax : frame_.maximum);
-        const float minIn = static_cast<float>(manual || low ? s.manualMin : frame_.minimum);
+        const float maxIn = static_cast<float>(manual || high ? s.manualMax : barMax);
+        const float minIn = static_cast<float>(manual || low ? s.manualMin : barMin);
         colorBar_.setRange(maxIn, minIn);
         // The AGC takes the bar's end only for the manual ends: manual high passes MinimumTemperature, manual low
         // MaximumTemperature (the frame's own values, in double), as the legacy calls do.
-        const double maxAgc = manual || high ? static_cast<double>(colorBar_.maxRange()) : frame_.maximum;
-        const double minAgc = manual || low ? static_cast<double>(colorBar_.minRange()) : frame_.minimum;
-        RMH_IRThermalCamera_LinearAutomaticGainControlTemp(&camera_, frame_.thermal.data(), agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0,
+        const double maxAgc = manual || high ? static_cast<double>(colorBar_.maxRange()) : barMax;
+        const double minAgc = manual || low ? static_cast<double>(colorBar_.minRange()) : barMin;
+        RMH_IRThermalCamera_LinearAutomaticGainControlTemp(&camera_, agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0,
                                                            maxAgc, minAgc, s.unitScale, s.unitOffset);
     } else if (s.contrast == 1) {
         // Balanced (automatic range only): the palette spread by how common each temperature is.
-        colorBar_.setRange(static_cast<float>(frame_.maximum), static_cast<float>(frame_.minimum));
+        colorBar_.setRange(static_cast<float>(barMax), static_cast<float>(barMin));
         std::array<std::uint16_t, kPlateauLevels> rawLevels{};
-        plateauEqualize(frame_.thermal.data(), w * h, camera_.Tmin_Tmp_Raw, camera_.Tmax_Tmp_Raw, 4.0, agcTarget, &rawLevels);
+        plateauEqualize(agcSource, w * h, rawMin, rawMax, 4.0, agcTarget, &rawLevels);
         for (std::uint16_t r : rawLevels)
             frame_.balancedLevels.push_back(
                 (RMH_IRThermalCamera_ReadPixelTemperature(&camera_, r, camera_.ThermalCameraSupportPool) * s.unitScale) + s.unitOffset);
     } else {
-        colorBar_.setRange(static_cast<float>(frame_.maximum), static_cast<float>(frame_.minimum));
-        RMH_ImageProcessing_LinearAutomaticGainControlRaw(frame_.thermal.data(), agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0,
-                                                          camera_.Tmax_Tmp_Raw, camera_.Tmin_Tmp_Raw);
+        colorBar_.setRange(static_cast<float>(barMax), static_cast<float>(barMin));
+        RMH_ImageProcessing_LinearAutomaticGainControlRaw(agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0, rawMax, rawMin);
     }
-    // Clear view: cleaned before sharpening, so sharpening works on edges, not noise. Display field only.
-    if (s.clearView) d.clear.apply(std::span<std::uint16_t>(agcTarget, std::size_t(w) * h), w, h);
-    else d.clear.reset();
     if (s.sharpening) {
         RMH_ImageProcessing_2DUnsharpMaskKernelImageSharpening(d.agcSharp.data(), _ImageProcessing_ImageResolution_14Bit, w, h,
                                                                _ImageKernelMaskFilter_Size3x3, d.kernel, s.sharpeningStrength,

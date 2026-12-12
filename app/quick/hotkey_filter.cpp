@@ -17,8 +17,18 @@ HotkeyFilter::HotkeyFilter(QQuickWindow* window, ToolController* tools, QObject*
 }
 
 bool HotkeyFilter::eventFilter(QObject* watched, QEvent* event) {
-    if (watched != window_ || (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease))
-        return QObject::eventFilter(watched, event);
+    if (watched != window_) return QObject::eventFilter(watched, event);
+    // Losing the window while B is held would lose its release: end the comparison.
+    if (event->type() == QEvent::WindowDeactivate || event->type() == QEvent::FocusOut) {
+        emit compareRequested(false);
+        return false;
+    }
+    if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease) return false;
+    // A B release always ends the comparison, wherever focus or the screen now is.
+    if (event->type() == QEvent::KeyRelease) {
+        auto* released = static_cast<QKeyEvent*>(event);
+        if (released->key() == Qt::Key_B && !released->isAutoRepeat()) emit compareRequested(false);
+    }
     const QQuickItem* focus = window_->activeFocusItem();
     if (focus && (focus->inherits("QQuickTextInput") || focus->inherits("QQuickTextEdit"))) return false;
     auto* key = static_cast<QKeyEvent*>(event);
@@ -30,8 +40,8 @@ bool HotkeyFilter::eventFilter(QObject* watched, QEvent* event) {
     const QString screen = window_->property("currentScreen").toString();
     if (screen != QStringLiteral("live") && screen != QStringLiteral("3d") && screen != QStringLiteral("plots")) return false;
     // Hold B to compare with the original processing (design 2026-12-12 Part C).
-    if (key->key() == Qt::Key_B && key->modifiers() == Qt::NoModifier) {
-        if (!key->isAutoRepeat()) emit compareRequested(event->type() == QEvent::KeyPress && screen == QStringLiteral("live"));
+    if (key->key() == Qt::Key_B && (event->type() == QEvent::KeyRelease || key->modifiers() == Qt::NoModifier)) {
+        if (!key->isAutoRepeat() && event->type() == QEvent::KeyPress && screen == QStringLiteral("live")) emit compareRequested(true);
         return true;
     }
     if (event->type() != QEvent::KeyPress) return false;

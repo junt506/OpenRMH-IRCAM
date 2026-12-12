@@ -8,11 +8,12 @@
 namespace ircam {
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
 constexpr double kSigmaFloor = 1.0;
-constexpr double kSigmaSmoothing = 0.1;        // weight of the new frame's estimate
+constexpr double kSigmaSmoothing = 0.3;        // weight of the new frame's estimate
+constexpr double kMadToSigma = 1.4826;         // median absolute deviation -> standard deviation (normal noise)
 constexpr float kMinTemporalWeight = 0.1f;     // still areas: about ten frames
-constexpr float kMotionSigmas = 3.0f;          // a change this large replaces at once
+constexpr float kNoiseZone = 1.5f;             // changes up to this many noise levels are averaged fully
+constexpr float kMotionSigmas = 4.0f;          // a change this large replaces at once
 constexpr int kRadius = 2;                     // 5 x 5 windows
 constexpr double kSpatialSigma = 1.2;          // pixels
 constexpr double kRangeSigmas = 2.0;           // bilateral range, in noise levels
@@ -20,19 +21,38 @@ constexpr double kDetailGain = 0.6;            // extra gain of cored detail
 constexpr double kCoringLow = 1.5, kCoringHigh = 3.0, kDetailCap = 3.0;  // in noise levels
 constexpr int kLutSize = 1024;
 
-// Immerkaer (1996): sigma = sqrt(pi/2) / (6 (W-2)(H-2)) * sum |I * N|, N = [1 -2 1; -2 4 -2; 1 -2 1].
-double estimateNoise(const std::uint16_t* f, std::uint32_t w, std::uint32_t h) {
-    double sum = 0.0;
-    for (std::uint32_t y = 1; y + 1 < h; y++) {
+// Immerkaer's Laplacian N = [1 -2 1; -2 4 -2; 1 -2 1] (1996), in the robust form: for Gaussian noise the response
+// I * N has standard deviation 6 sigma, so sigma = median |I * N| / (0.6745 x 6). The median ignores the sparse
+// responses of real edges, which the original mean form counts as noise. Every second row.
+double estimateNoise(const std::uint16_t* f, std::uint32_t w, std::uint32_t h, std::vector<float>& scratch) {
+    scratch.clear();
+    for (std::uint32_t y = 1; y + 1 < h; y += 2) {
         const std::uint16_t* a = f + std::size_t(y - 1) * w;
         const std::uint16_t* b = f + std::size_t(y) * w;
         const std::uint16_t* c = f + std::size_t(y + 1) * w;
         for (std::uint32_t x = 1; x + 1 < w; x++) {
             const int v = a[x - 1] - 2 * a[x] + a[x + 1] - 2 * b[x - 1] + 4 * b[x] - 2 * b[x + 1] + c[x - 1] - 2 * c[x] + c[x + 1];
-            sum += std::abs(v);
+            scratch.push_back(float(std::abs(v)));
         }
     }
-    return std::sqrt(kPi / 2.0) * sum / (6.0 * double(w - 2) * double(h - 2));
+    if (scratch.empty()) return 0.0;
+    std::nth_element(scratch.begin(), scratch.begin() + std::ptrdiff_t(scratch.size() / 2), scratch.end());
+    return double(scratch[scratch.size() / 2]) / (0.6745 * 6.0);
+}
+
+// The values' quantisation step (the P2's raw values move in steps of 4): the gcd of the differences between a
+// sample of values and the smallest one, capped at 8 (larger "steps" are the scene's own levels). 1 for continuous
+// data.
+int quantisationStep(const std::uint16_t* f, std::size_t n) {
+    std::uint16_t lo = 65535;
+    for (std::size_t i = 0; i < n; i += 5) lo = std::min(lo, f[i]);
+    int g = 0;
+    for (std::size_t i = 0; i < n && g != 1; i += 5) {
+        int a = f[i] - lo, b = g;
+        while (b) { const int t = a % b; a = b; b = t; }
+        g = a;
+    }
+    return std::clamp(g, 1, 8);
 }
 
 double smoothstep(double e0, double e1, double x) {
@@ -47,13 +67,13 @@ void ClearView::reset() {
     sigma_ = 0.0;
 }
 
-void ClearView::apply(std::span<std::uint16_t> field, std::uint32_t width, std::uint32_t height) {
+void ClearView::apply(std::span<std::uint16_t> field, std::uint32_t width, std::uint32_t height, std::uint16_t maxValue) {
     if (width < 3 || height < 3 || field.size() < std::size_t(width) * height) return;
     const std::size_t n = std::size_t(width) * height;
     const int W = int(width), H = int(height);
 
     // 1. Noise level.
-    const double frameSigma = estimateNoise(field.data(), width, height);
+    const double frameSigma = estimateNoise(field.data(), width, height, sample_);
     if (!have_ || width != w_ || height != h_) {
         w_ = width;
         h_ = height;
@@ -62,12 +82,24 @@ void ClearView::apply(std::span<std::uint16_t> field, std::uint32_t width, std::
         sigma_ = std::max(frameSigma, kSigmaFloor);
         have_ = true;
     } else {
-        sigma_ = std::max((1.0 - kSigmaSmoothing) * sigma_ + kSigmaSmoothing * frameSigma, kSigmaFloor);
-        // 2. Motion-adaptive temporal average.
-        const float motion = float(kMotionSigmas * sigma_);
+        // Frame-to-frame noise: the median |new - average| over every 7th pixel (moving pixels are a minority).
+        sample_.clear();
+        for (std::size_t i = 0; i < n; i += 7) sample_.push_back(std::fabs(float(field[i]) - acc_[i]));
+        std::nth_element(sample_.begin(), sample_.begin() + std::ptrdiff_t(sample_.size() / 2), sample_.end());
+        const double step0 = quantisationStep(field.data(), n);
+        // Capped, so a moving camera (every pixel changing) does not read as noise and smear the picture.
+        const double temporalSigma = std::min(kMadToSigma * double(sample_[sample_.size() / 2]), 2.0 * std::max(frameSigma, step0));
+        const double now = std::max(frameSigma, temporalSigma);
+        sigma_ = std::max((1.0 - kSigmaSmoothing) * sigma_ + kSigmaSmoothing * now, kSigmaFloor);
+        // 2. Motion-adaptive temporal average. Changes within the noise (at least a quantisation step: the P2's raw
+        // values toggle by 4) are averaged fully; the weight then ramps to replacing the pixel at kMotionSigmas, so a
+        // moving thing leaves no trail.
+        const float scale = float(std::max(sigma_, step0));
+        const float zone = kNoiseZone * scale, ramp = (kMotionSigmas - kNoiseZone) * scale;
         for (std::size_t i = 0; i < n; i++) {
             const float d = float(field[i]) - acc_[i];
-            const float a = std::clamp(std::fabs(d) / motion, kMinTemporalWeight, 1.0f);
+            const float t = std::clamp((std::fabs(d) - zone) / ramp, 0.0f, 1.0f);
+            const float a = kMinTemporalWeight + (1.0f - kMinTemporalWeight) * t;
             acc_[i] += a * d;
         }
     }
@@ -126,7 +158,7 @@ void ClearView::apply(std::span<std::uint16_t> field, std::uint32_t width, std::
         const double detail = double(filtered_[i]) - double(base_[i]);
         const double extra = std::clamp(kDetailGain * smoothstep(low, high, std::fabs(detail)) * detail, -cap, cap);
         const double out = double(filtered_[i]) + extra;
-        field[i] = static_cast<std::uint16_t>(std::lround(std::clamp(out, 0.0, 16383.0)));
+        field[i] = static_cast<std::uint16_t>(std::lround(std::clamp(out, 0.0, double(maxValue))));
     }
 }
 

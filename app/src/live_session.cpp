@@ -13,7 +13,6 @@
 namespace ircam::app {
 
 LiveSession::LiveSession(QObject* parent) : QObject(parent) {
-    settings_.clearView = true;  // the viewfinder's default (the core keeps the legacy output unless asked)
     timer_.setInterval(5);  // well under the camera's 40 ms; each tick takes at most the newest frame
     connect(&timer_, &QTimer::timeout, this, &LiveSession::tick);
 }
@@ -247,10 +246,23 @@ void LiveSession::setContrast(int mode) {
     emit stateChanged();
 }
 
+LiveViewSettings LiveSession::effectiveSettings() const {
+    LiveViewSettings s = settings_;
+    if (compare_) {  // the original processing: no Clear view, Linear contrast
+        s.clearView = false;
+        s.contrast = 0;
+    }
+    return s;
+}
+
 void LiveSession::setCompareOriginal(bool on) {
     if (compare_ == on) return;
     compare_ = on;
-    if (!on && pipeline_) pipeline_->resetClearView();  // back to Clear view: its average starts over
+    // Stopped: process the frozen frame again, so the comparison shows at once (the same frame: the same readings).
+    if (!running_ && pipeline_ && !lastCameraFrame_.empty()) {
+        pipeline_->process(lastCameraFrame_, effectiveSettings());
+        emit frameProcessed();
+    }
     emit stateChanged();
 }
 
@@ -296,13 +308,8 @@ bool LiveSession::processPendingFrame() {
         pipeline_->regenerateLookUpTable(frame.data);
         lutPending_ = false;
     }
-    if (compare_ && settings_.clearView) {
-        LiveViewSettings original = settings_;
-        original.clearView = false;
-        pipeline_->process(frame.data, original);
-    } else {
-        pipeline_->process(frame.data, settings_);
-    }
+    lastCameraFrame_.assign(frame.data.begin(), frame.data.end());
+    pipeline_->process(frame.data, effectiveSettings());
     haveFrame_ = true;
     processed_++;
     noteFrameSize(QSize(int(pipeline_->frame().width), int(pipeline_->frame().height)));

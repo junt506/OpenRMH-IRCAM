@@ -223,7 +223,9 @@ std::vector<std::uint8_t> noisyFrame(std::mt19937& rng, double sigma) {
     }
     for (std::uint32_t y = 0; y < kImageH; y++)
         for (std::uint32_t x = 0; x < kW; x++) {
-            const auto r = static_cast<std::uint16_t>(std::lround(19000.0 + n(rng)));
+            // A warm patch (as any real scene has) sets the automatic range; the rest is flat.
+            const double level = (x >= 200 && x < 240 && y >= 20 && y < 60) ? 19400.0 : 19000.0;
+            const auto r = static_cast<std::uint16_t>(std::lround(level + n(rng)));
             f[(std::size_t(kTop + y) * kW + x) * 2 + 0] = static_cast<std::uint8_t>(r & 0xFF);
             f[(std::size_t(kTop + y) * kW + x) * 2 + 1] = static_cast<std::uint8_t>(r >> 8);
         }
@@ -233,8 +235,8 @@ std::vector<std::uint8_t> noisyFrame(std::mt19937& rng, double sigma) {
 double interiorStd(const std::vector<std::uint16_t>& agc) {
     double s = 0, s2 = 0;
     int n = 0;
-    for (std::uint32_t y = 8; y < kImageH - 8; y++)
-        for (std::uint32_t x = 8; x < kW - 8; x++, n++) {
+    for (std::uint32_t y = 80; y < kImageH - 8; y++)  // the flat area, away from the warm patch
+        for (std::uint32_t x = 8; x < 180; x++, n++) {
             s += agc[at(x, y)];
             s2 += double(agc[at(x, y)]) * agc[at(x, y)];
         }

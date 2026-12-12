@@ -1789,6 +1789,38 @@ private slots:
         app.session().close();
     }
 
+    void compareCannotGetStuck() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        QTest::keyPress(app.window(), Qt::Key_B);
+        QVERIFY(app.session().compareOriginal());
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));  // released on another screen
+        QTest::keyRelease(app.window(), Qt::Key_B);
+        QVERIFY(!app.session().compareOriginal());
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        QTest::keyPress(app.window(), Qt::Key_B);
+        QVERIFY(app.session().compareOriginal());
+        QEvent deactivate(QEvent::WindowDeactivate);  // the window loses focus while B is held
+        QCoreApplication::sendEvent(app.window(), &deactivate);
+        QVERIFY(!app.session().compareOriginal());
+        app.session().close();
+    }
+
+    void compareWhileStoppedShowsTheOriginal() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.session().setContrast(1);  // B shows the original processing: Linear, no Clear view
+        QTest::qWait(50);
+        const ircam::LiveFrame before = *app.session().lastFrame();
+        QTest::keyPress(app.window(), Qt::Key_B);
+        QTRY_VERIFY(app.session().lastFrame()->agc != before.agc);  // the frozen frame, processed the original way
+        QVERIFY(app.session().lastFrame()->balancedLevels.empty());
+        QCOMPARE(app.session().lastFrame()->maximum, before.maximum);
+        QVERIFY(app.session().lastFrame()->thermal == before.thermal);
+        QTest::keyRelease(app.window(), Qt::Key_B);
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

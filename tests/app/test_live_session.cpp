@@ -394,11 +394,18 @@ private slots:
         s.close();
     }
 
+    void clearViewIsOffOutsideTheViewfinder() {
+        LiveSession s;  // the Widgets parity viewer's session: the original processing
+        QVERIFY(!s.clearView());
+        QVERIFY(!s.settings().clearView);
+    }
+
     void noiseReductionAndSmoothingChoice() {
         LiveSession s;
         ircam::app::StatusLog log;
         ircam::app::ToolController tools(&s, &log);
-        QVERIFY(s.noiseReduction());  // a new display-only feature, on by default
+        s.setNoiseReduction(true);  // Clear view's earlier name (on by default only in the viewfinder)
+        QVERIFY(s.noiseReduction());
         QCOMPARE(s.smoothUpscale(), ircam::render::Upscale::Bilinear);  // EnhancedResEnableFlag's GL_LINEAR
         QCOMPARE(s.upscale(), ircam::render::Upscale::Bilinear);
         s.setSmoothUpscale(ircam::render::Upscale::Lanczos3);
