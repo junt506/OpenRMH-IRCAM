@@ -55,6 +55,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("tools"), QVariant::fromValue(&tools_)},
         {QStringLiteral("trackers"), QVariant::fromValue(&trackers_)},
         {QStringLiteral("measurements"), QVariant::fromValue(&measurements_)},
+        {QStringLiteral("tracking"), QVariant::fromValue(&tracking_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;
@@ -67,6 +68,7 @@ bool ViewfinderApp::load() {
     connect(hotkeys, &HotkeyFilter::undoRequested, &undo_, &UndoHistory::undo);
     connect(hotkeys, &HotkeyFilter::redoRequested, &undo_, &UndoHistory::redo);
     connect(hotkeys, &HotkeyFilter::compareRequested, &session_, &LiveSession::setCompareOriginal);
+    connect(hotkeys, &HotkeyFilter::trackingToggleRequested, &tracking_, [this] { tracking_.setEnabled(!tracking_.enabled()); });
     hotkeys_ = hotkeys;
     return true;
 }

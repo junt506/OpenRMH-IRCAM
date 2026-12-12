@@ -13,6 +13,7 @@
 #include "live_session.h"
 #include "measurement_model.h"
 #include "undo_history.h"
+#include "tracking_model.h"
 #include "source_catalog.h"
 #include "status_log.h"
 #include "tool_controller.h"
@@ -43,6 +44,7 @@ public:
     TrackerModel& trackers() { return trackers_; }
     MeasurementModel& measurements() { return measurements_; }
     UndoHistory& undo() { return undo_; }
+    TrackingModel& tracking() { return tracking_; }
 
 private:
     LiveSession session_;
@@ -52,6 +54,7 @@ private:
     TrackerModel trackers_{&session_};
     MeasurementModel measurements_{&session_, &log_};
     UndoHistory undo_{&measurements_, &session_, &log_};
+    TrackingModel tracking_{&session_};
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;
     QObject* hotkeys_ = nullptr;

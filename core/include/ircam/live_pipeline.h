@@ -85,6 +85,9 @@ public:
 
     // The last frame's temperature at image pixel (x, y), in the unit of the last process()/readTemperatures().
     // NaN outside the image or before the first frame.
+    // The last frame's temperatures in deg C (not the display unit), width x height; computed once per frame, on
+    // first use (smart tracking reads it). Empty before the first frame.
+    std::span<const float> temperatureFieldCelsius();
     void resetClearView();  // start Clear view's history over (e.g. after comparing with the original)
     double temperatureAt(std::uint32_t x, std::uint32_t y) const;
 

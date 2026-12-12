@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+#include "tracking_model.h"
+
+#include <QPointF>
+#include <QRectF>
+#include <QSettings>
+
+#include "live_session.h"
+#include "live_view.h"
+#include "measurement_model.h"
+
+namespace ircam::app {
+
+TrackingModel::TrackingModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
+    custom_ = warmPresets()[kCustomPreset];
+    QSettings settings;
+    custom_.warmth = settings.value(QStringLiteral("tracking/custom/warmth"), custom_.warmth).toDouble();
+    custom_.minArea = settings.value(QStringLiteral("tracking/custom/minArea"), custom_.minArea).toInt();
+    custom_.maxArea = settings.value(QStringLiteral("tracking/custom/maxArea"), custom_.maxArea).toInt();
+    custom_.minTemp = settings.value(QStringLiteral("tracking/custom/minTemp"), custom_.minTemp).toDouble();
+    custom_.maxTemp = settings.value(QStringLiteral("tracking/custom/maxTemp"), custom_.maxTemp).toDouble();
+    custom_.movement = settings.value(QStringLiteral("tracking/custom/movement"), custom_.movement).toBool();
+    connect(session_, &LiveSession::frameProcessed, this, [this] {
+        if (enabled_) update();
+    });
+    connect(session_, &LiveSession::pipelineChanged, this, &TrackingModel::clear);  // a new camera starts fresh
+    connect(session_, &LiveSession::cameraError, this, &TrackingModel::clear);      // unplugged: no frozen tiles
+    connect(session_, &LiveSession::stateChanged, this, [this] {
+        if (!session_->isOpen() && !tracks_.isEmpty()) clear();
+    });
+}
+
+WarmPreset TrackingModel::currentPreset() const {
+    return preset_ == kCustomPreset ? custom_ : warmPresets()[std::size_t(std::clamp(preset_, 0, kCustomPreset))];
+}
+
+QStringList TrackingModel::presetNames() const {
+    QStringList out;
+    for (const WarmPreset& p : warmPresets()) out << QString::fromLatin1(p.name);
+    return out;
+}
+
+void TrackingModel::setEnabled(bool on) {
+    if (enabled_ == on) return;
+    enabled_ = on;
+    if (!on) clear();
+    emit settingsChanged();
+}
+
+void TrackingModel::setMovement(bool on) {
+    movement_ = on;
+    emit settingsChanged();
+}
+
+void TrackingModel::setPreset(int index) {
+    preset_ = std::clamp(index, 0, kCustomPreset);
+    movement_ = currentPreset().movement;
+    sensitivity_ = 0.0;  // the preset's own warmth until the slider moves
+    tracker_.reset();
+    detector_.reset();
+    publish();
+    emit settingsChanged();
+}
+
+void TrackingModel::setSensitivity(double celsius) {
+    if (preset_ == kCustomPreset && celsius > 0.0) {  // Custom's warmth is the slider, remembered
+        setCustom(celsius, custom_.minArea, custom_.maxArea, custom_.minTemp, custom_.maxTemp, custom_.movement);
+        sensitivity_ = 0.0;
+        emit settingsChanged();
+        return;
+    }
+    sensitivity_ = celsius;
+    emit settingsChanged();
+}
+
+void TrackingModel::setCustom(double warmth, int minArea, int maxArea, double minTemp, double maxTemp, bool movement) {
+    custom_.warmth = warmth;
+    custom_.minArea = minArea;
+    custom_.maxArea = std::max(minArea, maxArea);
+    custom_.minTemp = minTemp;
+    custom_.maxTemp = std::max(minTemp, maxTemp);
+    custom_.movement = movement;
+    QSettings settings;
+    settings.setValue(QStringLiteral("tracking/custom/warmth"), custom_.warmth);
+    settings.setValue(QStringLiteral("tracking/custom/minArea"), custom_.minArea);
+    settings.setValue(QStringLiteral("tracking/custom/maxArea"), custom_.maxArea);
+    settings.setValue(QStringLiteral("tracking/custom/minTemp"), custom_.minTemp);
+    settings.setValue(QStringLiteral("tracking/custom/maxTemp"), custom_.maxTemp);
+    settings.setValue(QStringLiteral("tracking/custom/movement"), custom_.movement);
+    emit settingsChanged();
+}
+
+void TrackingModel::pin(int id) {
+    for (const WarmTrack& t : tracker_.tracks())
+        if (t.id == id) {
+            tracker_.pin(id, !t.pinned);
+            break;
+        }
+    publish();
+}
+
+void TrackingModel::dismiss(int id) {
+    tracker_.dismiss(id);
+    publish();
+}
+
+void TrackingModel::clear() {
+    tracker_.reset();
+    detector_.reset();
+    testing_ = false;
+    if (!tracks_.isEmpty()) {
+        tracks_.clear();
+        emit tracksChanged();
+    }
+}
+
+void TrackingModel::update() {
+    if (testing_) return;
+    LivePipeline* pipe = session_->pipeline();
+    const LiveFrame* f = session_->lastFrame();
+    if (!pipe || !f) return;
+    const std::span<const float> celsius = pipe->temperatureFieldCelsius();
+    const WarmPreset p = currentPreset();
+    const auto objects = detector_.detect(celsius, f->width, f->height, p, sensitivity_, movement_);
+    tracker_.update(objects, movement_, detector_.movementPaused(), f->width, f->height);
+    publish();
+}
+
+void TrackingModel::publish() {
+    if (testing_) return;
+    const LiveViewSettings& s = session_->settings();
+    QVariantList out;
+    for (const WarmTrack& t : tracker_.shown()) {
+        const double peak = t.peak * s.unitScale + s.unitOffset;
+        out << QVariantMap{{QStringLiteral("id"), t.id},
+                           {QStringLiteral("slot"), t.slot},
+                           {QStringLiteral("colour"), MeasurementModel::distinctColour(t.slot)},
+                           {QStringLiteral("box"), QRectF(t.x, t.y, t.w, t.h)},
+                           {QStringLiteral("centre"), QPointF(t.cx, t.cy)},
+                           {QStringLiteral("peak"), peak},
+                           {QStringLiteral("label"), LiveView::temperatureLabel("Max", peak, session_->unit())},
+                           {QStringLiteral("pinned"), t.pinned},
+                           {QStringLiteral("lost"), t.lost}};
+    }
+    tracks_ = out;
+    emit tracksChanged();
+}
+
+// Tests only: shows these tracks as they are (tracking pauses until it is turned off or the camera changes).
+
+void TrackingModel::setTestTracks(const QVariantList& tracks) {
+    testing_ = true;
+    tracks_ = tracks;
+    emit tracksChanged();
+}
+
+}  // namespace ircam::app

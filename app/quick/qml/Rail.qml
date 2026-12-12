@@ -3,6 +3,7 @@
 // The slide-out rail (design §5.2): appears when the pointer reaches the left edge or Tab is pressed, and tucks away
 // autoHideMs after the pointer leaves it. Holds the screens and the full tool grid.
 import QtQuick
+import QtQuick.Controls
 import IrcamUi
 
 Item {
@@ -17,6 +18,7 @@ Item {
     property string currentScreen: "live"
     property ToolController tools
     property LiveSession session
+    property TrackingModel tracking
     signal screenChosen(string name)
 
     function toggle() { if (docked) return; open = !open; if (open) hide.restart(); }
@@ -119,6 +121,39 @@ Item {
                 width: parent.width
                 tools: rail.tools
                 session: rail.session
+            }
+            Item { width: 1; height: 12 }
+            // Smart tracking (design 2026-12-12 Part B): on / off (G) and Movement.
+            Row {
+                spacing: 8
+                component Toggle: Button {
+                    checkable: true
+                    width: 96
+                    height: 30
+                    font.family: Theme.labelFont
+                    font.pixelSize: 14
+                    font.letterSpacing: 2
+                    palette.button: checked ? Theme.lime : Theme.panel
+                    palette.buttonText: checked ? Theme.charcoal : Theme.text
+                }
+                Toggle {
+                    objectName: "rail.track"
+                    text: "TRACK"
+                    checked: rail.tracking ? rail.tracking.enabled : false
+                    onClicked: {
+                        rail.tracking.enabled = !rail.tracking.enabled;
+                        checked = Qt.binding(() => rail.tracking.enabled);
+                    }
+                }
+                Toggle {
+                    objectName: "rail.move"
+                    text: "MOVE"
+                    checked: rail.tracking ? rail.tracking.movement : false
+                    onClicked: {
+                        rail.tracking.movement = !rail.tracking.movement;
+                        checked = Qt.binding(() => rail.tracking.movement);
+                    }
+                }
             }
         }
     }

@@ -263,3 +263,23 @@ wants (design `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` Par
 **Consequences.** A clean picture by default, about 1.7 ms per frame. Balanced trades a straight scale for detail
 in flat scenes.
 
+## ADR-021 — Smart tracking (2026-12-12)
+
+**Context.** The owner asked for zoomed tiles that follow warm things automatically, for hunting with a fixed camera
+and for components on a desk (design `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` Part B, approved
+2026-12-12). AI is a non-goal.
+**Decision.**
+- **Detection.** `ircam::WarmDetector` finds regions warmer than their surroundings: a box mean of temperatures,
+  clipped above the median; a region is grown to its outline, so the rim of a large warm area is dropped as too
+  big. Regions are filtered by a preset's size and temperature (Human, Animal, Electronics, Drone, Vehicle, Custom).
+- **Movement.** Movement compares against a still background. While more than 30 % of the frame changes (the
+  camera moves), Movement pauses. Movement starts tracks; it is not needed to keep them.
+- **Tracking.** `ircam::WarmTracker` keeps identities (prediction, gating, size and overlap costs). Tracks survive a
+  short loss; pinned ones wait. Dismissed ones stay hidden until their object leaves. At most ten are shown in
+  stable slots.
+- **Display.** The viewfinder shows tiles in a right-hand panel, shared with the zoom window, never covering the
+  image. Outlines and links are in the tile's colour; motion eases between camera frames.
+- The presets tune what counts as a target, not what it is. Readings are never touched.
+**Consequences.** Hands-free watching of several warm things at once. Preset values are starting points, to be tuned
+with the owner's recordings.
+

@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// Smart tracking in the app (design 2026-12-12 Part B): TrackingModel on the synthetic P2.
+#include <memory>
+
+#include <QCoreApplication>
+#include <QRectF>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTest>
+
+#include "ircam/camera/synthetic_backend.h"
+#include "live_session.h"
+#include "tracking_model.h"
+
+using ircam::app::LiveSession;
+using ircam::app::TrackingModel;
+
+namespace {
+
+bool openSynthetic(LiveSession& session) {
+    ircam::cam::SyntheticP2Backend::Options o;
+    o.realtime = true;
+    auto backend = std::make_unique<ircam::cam::SyntheticP2Backend>(o);
+    const auto device = backend->enumerate().front();
+    return session.open(std::move(backend), device);
+}
+
+QVariantMap firstTrack(const TrackingModel& m) {
+    const QVariantList t = m.tracks();
+    return t.isEmpty() ? QVariantMap() : t.first().toMap();
+}
+
+}  // namespace
+
+class TestTracking : public QObject {
+    Q_OBJECT
+private slots:
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("ircam-tests"));
+        QCoreApplication::setApplicationName(QStringLiteral("tracking"));
+        QSettings().clear();
+    }
+
+    void trackingFindsTheSyntheticHand() {
+        LiveSession session;
+        TrackingModel tracking(&session);
+        tracking.setPreset(0);  // Human: the synthetic 34 degC disc
+        tracking.setEnabled(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
+        const QVariantMap t = firstTrack(tracking);
+        const QRectF box = t.value(QStringLiteral("box")).toRectF();
+        const ircam::LiveFrame* f = session.lastFrame();
+        QVERIFY(f);
+        QVERIFY2(box.adjusted(-3, -3, 3, 3).contains(QPointF(f->maxX, f->maxY)),
+                 qPrintable(QStringLiteral("box %1,%2 %3x%4; max at %5,%6").arg(box.x()).arg(box.y()).arg(box.width()).arg(box.height())
+                                .arg(f->maxX).arg(f->maxY)));
+        QCOMPARE(t.value(QStringLiteral("slot")).toInt(), 0);
+        QVERIFY(t.value(QStringLiteral("label")).toString().startsWith(QStringLiteral("Max: ")));
+        session.close();
+    }
+
+    void trackingResetsOnANewCamera() {
+        LiveSession session;
+        TrackingModel tracking(&session);
+        tracking.setPreset(0);
+        tracking.setEnabled(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
+        session.close();
+        QVERIFY(tracking.tracks().isEmpty());
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
+        session.close();
+    }
+
+    void pinAndDismissFromTheModel() {
+        LiveSession session;
+        TrackingModel tracking(&session);
+        tracking.setPreset(0);
+        tracking.setEnabled(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
+        const int id = firstTrack(tracking).value(QStringLiteral("id")).toInt();
+        tracking.pin(id);
+        QTRY_VERIFY(firstTrack(tracking).value(QStringLiteral("pinned")).toBool());
+        tracking.pin(id);  // toggles
+        QTRY_VERIFY(!firstTrack(tracking).value(QStringLiteral("pinned")).toBool());
+        tracking.dismiss(id);
+        QTRY_VERIFY(tracking.tracks().isEmpty());
+        session.close();
+    }
+
+    void customPresetIsRemembered() {
+        LiveSession session;
+        {
+            TrackingModel tracking(&session);
+            tracking.setCustom(0.8, 10, 500, 15.0, 45.0, true);
+        }
+        TrackingModel again(&session);
+        QCOMPARE(again.customWarmth(), 0.8);
+        QCOMPARE(again.customMinArea(), 10);
+        QCOMPARE(again.customMaxArea(), 500);
+        QCOMPARE(again.customMinTemp(), 15.0);
+        QCOMPARE(again.customMaxTemp(), 45.0);
+        QVERIFY(again.customMovement());
+        QCOMPARE(again.presetNames().size(), 6);
+    }
+
+    void cameraLossEndsTheTracks() {
+        LiveSession session;
+        TrackingModel tracking(&session);
+        tracking.setPreset(0);
+        tracking.setEnabled(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
+        session.setRunning(false);  // frames stop, as when the cable is pulled
+        QVERIFY(QMetaObject::invokeMethod(&session, "cameraError", Q_ARG(QString, QStringLiteral("Connection To The Thermal Camera Was Lost!"))));
+        QVERIFY(tracking.tracks().isEmpty());
+        session.close();
+    }
+
+    void customSensitivityIsRemembered() {
+        LiveSession session;
+        {
+            TrackingModel tracking(&session);
+            tracking.setPreset(5);  // Custom
+            tracking.setSensitivity(0.9);
+        }
+        TrackingModel again(&session);
+        QCOMPARE(again.customWarmth(), 0.9);
+        again.setPreset(5);
+        QCOMPARE(again.presetWarmth(), 0.9);
+    }
+
+    void readingsAreUntouched() {
+        LiveSession session;
+        TrackingModel tracking(&session);
+        tracking.setPreset(0);
+        tracking.setEnabled(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
+        session.setRunning(false);
+        QTest::qWait(50);
+        const ircam::LiveFrame before = *session.lastFrame();
+        tracking.update();  // once more on the same frame
+        const ircam::LiveFrame after = *session.lastFrame();
+        QVERIFY(before.thermal == after.thermal);
+        QCOMPARE(before.maximum, after.maximum);
+        QVERIFY(before.agc == after.agc);
+        session.close();
+    }
+};
+
+QTEST_MAIN(TestTracking)
+#include "test_tracking.moc"

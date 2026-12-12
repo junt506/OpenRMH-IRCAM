@@ -38,6 +38,8 @@ struct LivePipeline::Impl {
     ClearView clear;                        // display-only clean-up (LiveViewSettings::clearView)
     std::vector<std::uint16_t> cleanRaw;    // the cleaned copy of the raw frame the AGC reads with Clear view
     std::vector<std::uint16_t> sorted;      // scratch for its robust extremes
+    std::vector<float> celsius;             // temperatureFieldCelsius() for frame `celsiusFrame`
+    std::uint64_t frames = 0, celsiusFrame = ~std::uint64_t(0);
     float kernel[_ImageKernelMaskFilter_Size3x3] = {1, 2, 1, 2, 4, 2, 1, 2, 1};  // GlobalGaussian3x3KernelMask
     bool newKernel = false;                 // NewGaussianKernelMaskGenerateFlag
     float sigma = 2.0f;                     // ImageUnSharpeningSigma
@@ -88,6 +90,19 @@ void LivePipeline::readTemperatures(float unitScale, float unitOffset) {
 
 void LivePipeline::resetClearView() { d_->clear.reset(); }
 
+std::span<const float> LivePipeline::temperatureFieldCelsius() {
+    Impl& d = *d_;
+    if (!haveFrame_) return {};
+    if (d.celsiusFrame != d.frames) {
+        const std::size_t n = std::size_t(frame_.width) * frame_.height;
+        d.celsius.resize(n);
+        for (std::size_t i = 0; i < n; i++)
+            d.celsius[i] = float(RMH_IRThermalCamera_ReadPixelTemperature(&camera_, frame_.thermal[i], camera_.ThermalCameraSupportPool));
+        d.celsiusFrame = d.frames;
+    }
+    return d.celsius;
+}
+
 double LivePipeline::temperatureAt(std::uint32_t x, std::uint32_t y) const {
     if (!haveFrame_ || x >= frame_.width || y >= frame_.height) return std::numeric_limits<double>::quiet_NaN();
     const unsigned short raw = frame_.thermal[std::size_t(y) * frame_.width + x];
@@ -121,6 +136,7 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
         RMH_ImageProcessing_GenerateUnsharpKernelMask(_ImageKernelMaskFilter_Size3x3, d.sigma, d.kernel);
     }
 
+    d.frames++;
     // Frame -> thermal data -> metadata -> max/min/centre/average (RMH_ThermalViewer_ReadMaxMinCentTemperatures).
     loadFrame(cameraFrame);
     frame_.thermal.assign(pixels + 16, 0);

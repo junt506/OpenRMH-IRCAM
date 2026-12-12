@@ -23,6 +23,7 @@ signals:
     void undoRequested();  // Ctrl+Z on the live screen
     void redoRequested();  // Ctrl+Shift+Z or Ctrl+Y
     void compareRequested(bool on);  // B held / released
+    void trackingToggleRequested();  // G: smart tracking on / off
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

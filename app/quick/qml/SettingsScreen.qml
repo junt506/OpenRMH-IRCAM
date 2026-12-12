@@ -10,6 +10,7 @@ import IrcamUi
 Rectangle {
     id: settings
     property LiveSession session
+    property TrackingModel tracking
     property StatusLog statusLog
     property SourceCatalog sources
     property TrackerModel trackers
@@ -158,6 +159,106 @@ Rectangle {
                 onToggled: settings.trackers.exactTracking = checked
                 font.family: Theme.numberFont
                 font.pixelSize: 12
+            }
+
+            Heading { text: "SMART TRACKING" }
+            Row {
+                spacing: 10
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Preset (what counts as a target; no AI: it tunes, it does not recognise)"
+                    color: Theme.text
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                ComboBox {
+                    objectName: "settings.trackingPreset"
+                    model: settings.tracking ? settings.tracking.presetNames : []
+                    currentIndex: settings.tracking ? settings.tracking.preset : 0
+                    onActivated: (index) => settings.tracking.preset = index
+                }
+            }
+            Row {
+                spacing: 10
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Sensitivity: warmer than the surroundings by " +
+                          (settings.tracking ? (settings.tracking.sensitivity > 0 ? settings.tracking.sensitivity : settings.tracking.presetWarmth).toFixed(1) : "-") + " °C"
+                    color: Theme.text
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                Slider {
+                    objectName: "settings.trackingSensitivity"
+                    from: 0.3
+                    to: 10.0
+                    stepSize: 0.1
+                    value: settings.tracking ? (settings.tracking.sensitivity > 0 ? settings.tracking.sensitivity : settings.tracking.presetWarmth) : 1.5
+                    onMoved: settings.tracking.sensitivity = value
+                }
+            }
+            // Custom's own limits (remembered between runs).
+            Row {
+                objectName: "settings.trackingCustom"
+                visible: settings.tracking ? settings.tracking.preset === 5 : false
+                spacing: 10
+                component Field: Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.text
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                function store() {
+                    const t = settings.tracking;
+                    t.setCustom(t.customWarmth, minArea.value, maxArea.value, minTemp.value, maxTemp.value, customMove.checked);
+                }
+                Field { text: "Size (px)" }
+                SpinBox {
+                    id: minArea
+                    objectName: "settings.customMinArea"
+                    from: 1
+                    to: 20000
+                    value: settings.tracking ? settings.tracking.customMinArea : 4
+                    editable: true
+                    onValueModified: parent.store()
+                }
+                Field { text: "to" }
+                SpinBox {
+                    id: maxArea
+                    objectName: "settings.customMaxArea"
+                    from: 1
+                    to: 50000
+                    value: settings.tracking ? settings.tracking.customMaxArea : 8000
+                    editable: true
+                    onValueModified: parent.store()
+                }
+                Field { text: "Temperature (°C)" }
+                SpinBox {
+                    id: minTemp
+                    objectName: "settings.customMinTemp"
+                    from: -40
+                    to: 600
+                    value: settings.tracking ? Math.max(-40, settings.tracking.customMinTemp) : -40
+                    editable: true
+                    onValueModified: parent.store()
+                }
+                Field { text: "to" }
+                SpinBox {
+                    id: maxTemp
+                    objectName: "settings.customMaxTemp"
+                    from: -40
+                    to: 600
+                    value: settings.tracking ? Math.min(600, settings.tracking.customMaxTemp) : 600
+                    editable: true
+                    onValueModified: parent.store()
+                }
+                Switch {
+                    id: customMove
+                    objectName: "settings.customMovement"
+                    text: "Movement"
+                    checked: settings.tracking ? settings.tracking.customMovement : false
+                    onToggled: parent.store()
+                }
             }
 
             Heading { text: "STATUS" }

@@ -1821,6 +1821,212 @@ private slots:
         app.session().close();
     }
 
+    void gTogglesTracking() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        QVERIFY(!app.tracking().enabled());
+        QTest::keyClick(app.window(), Qt::Key_G);
+        QVERIFY(app.tracking().enabled());
+        QTest::keyClick(app.window(), Qt::Key_G);
+        QVERIFY(!app.tracking().enabled());
+        app.session().close();
+    }
+
+    void railTrackAndMoveToggles() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* track = find<QObject>(app, "rail.track");
+        auto* move = find<QObject>(app, "rail.move");
+        QVERIFY(track && move);
+        QVERIFY(QMetaObject::invokeMethod(track, "clicked"));
+        QVERIFY(app.tracking().enabled());
+        QTRY_VERIFY(track->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(move, "clicked"));
+        QVERIFY(app.tracking().movement());
+        QVERIFY(QMetaObject::invokeMethod(track, "clicked"));
+        QVERIFY(!app.tracking().enabled());
+    }
+
+    void settingsTrackingControls() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        auto* preset = find<QObject>(app, "settings.trackingPreset");
+        auto* slider = find<QObject>(app, "settings.trackingSensitivity");
+        auto* custom = find<QQuickItem>(app, "settings.trackingCustom");
+        QVERIFY(preset && slider && custom);
+        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 2)));
+        QCOMPARE(app.tracking().preset(), 2);  // Electronics
+        QTRY_VERIFY(!custom->isVisible());
+        slider->setProperty("value", 4.5);
+        QVERIFY(QMetaObject::invokeMethod(slider, "moved"));
+        QCOMPARE(app.tracking().sensitivity(), 4.5);
+        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 5)));  // Custom: its limits show
+        QTRY_VERIFY(custom->isVisible());
+        auto* minArea = find<QObject>(app, "settings.customMinArea");
+        QVERIFY(minArea);
+        minArea->setProperty("value", 25);
+        QVERIFY(QMetaObject::invokeMethod(minArea, "valueModified"));
+        QCOMPARE(app.tracking().customMinArea(), 25);
+    }
+
+    static QVariantList testTracks(int n) {
+        QVariantList out;
+        for (int i = 0; i < n; i++) {
+            const QRectF box(20 + 22 * (i % 10), 30 + 40 * (i / 5 % 3), 12, 12);
+            out << QVariantMap{{QStringLiteral("id"), i + 1},
+                               {QStringLiteral("slot"), i},
+                               {QStringLiteral("colour"), ircam::app::MeasurementModel::distinctColour(i)},
+                               {QStringLiteral("box"), box},
+                               {QStringLiteral("centre"), box.center()},
+                               {QStringLiteral("peak"), 30.0 + i},
+                               {QStringLiteral("label"), QStringLiteral("Max: %1 °C").arg(30 + i)},
+                               {QStringLiteral("pinned"), false},
+                               {QStringLiteral("lost"), false}};
+        }
+        return out;
+    }
+
+    void tilesFollowTheSyntheticHand() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 560);
+        app.tracking().setPreset(0);  // Human: the synthetic 34 degC disc
+        app.tracking().setEnabled(true);
+        QVERIFY(openSynthetic(app));
+        QQuickItem* tile = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((tile = find<QQuickItem>(app, "tracking.tile.1")) && tile->isVisible(), 4000);
+        app.session().setRunning(false);
+        QTest::qWait(600);  // the framing glides to the frozen target
+        const ircam::LiveFrame* f = app.session().lastFrame();
+        auto* view = find<ircam::app::ThermalImageItem>(app, "tracking.tile.1.image");
+        QVERIFY(view);
+        const QRectF source = view->property("sourceRect").toRectF();
+        QVERIFY2(source.adjusted(-2, -2, 2, 2).contains(QPointF(f->maxX, f->maxY)),
+                 qPrintable(QStringLiteral("source %1,%2 %3x%4; max %5,%6").arg(source.x()).arg(source.y()).arg(source.width())
+                                .arg(source.height()).arg(f->maxX).arg(f->maxY)));
+        auto* outline = find<QQuickItem>(app, "tracking.outline.1");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QVERIFY(outline && outline->isVisible());
+        const QPointF hot = image->mapToScene(image->imageToItem(f->maxX + 0.5, f->maxY + 0.5));
+        const QRectF drawn(outline->mapToScene(QPointF(0, 0)), outline->size());
+        QVERIFY2(drawn.adjusted(-4, -4, 4, 4).contains(hot), qPrintable(QStringLiteral("outline misses the target")));
+        app.session().close();
+    }
+
+    void panelGoesToTwoColumnsAndBack() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        auto* panel = find<QQuickItem>(app, "trackingPanel");
+        QVERIFY(panel);
+        app.tracking().setTestTracks(testTracks(5));
+        QTRY_COMPARE(panel->property("columns").toInt(), 2);
+        app.tracking().setTestTracks(testTracks(4));
+        QTest::qWait(1500);
+        QCOMPARE(panel->property("columns").toInt(), 2);  // holds for 3 s
+        QTRY_COMPARE_WITH_TIMEOUT(panel->property("columns").toInt(), 1, 3000);
+        app.session().close();
+    }
+
+    void panelNeverCoversTheImage() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.session().setSplitView(true);
+        app.tracking().setEnabled(true);
+        app.tracking().setTestTracks(testTracks(10));
+        app.window()->resize(600, 450);
+        QTRY_COMPARE(app.window()->width(), 600);
+        auto* panel = find<QQuickItem>(app, "trackingPanel");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QTRY_VERIFY(panel->isVisible() && panel->width() > 0);
+        QTest::qWait(400);
+        const double imageRight = image->mapToScene(QPointF(image->imageRect().right(), 0)).x();
+        QVERIFY2(imageRight <= panel->mapToScene(QPointF(0, 0)).x() + 0.5,
+                 qPrintable(QStringLiteral("image right %1, panel left %2").arg(imageRight).arg(panel->mapToScene(QPointF(0, 0)).x())));
+        QQuickItem* tile = nullptr;
+        QTRY_VERIFY((tile = find<QQuickItem>(app, "tracking.tile.1")) != nullptr);
+        QVERIFY2(tile->width() >= 80, qPrintable(QString::number(tile->width())));
+        app.session().close();
+    }
+
+    void tileClicksPinAndDismiss() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 560);
+        app.tracking().setPreset(0);
+        app.tracking().setEnabled(true);
+        QVERIFY(openSynthetic(app));
+        QQuickItem* tile = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((tile = find<QQuickItem>(app, "tracking.tile.1")) && tile->isVisible(), 4000);
+        QTest::qWait(400);
+        click(app, tile);
+        QTRY_VERIFY(!app.tracking().tracks().isEmpty() && app.tracking().tracks().first().toMap().value(QStringLiteral("pinned")).toBool());
+        const QPoint c = tile->mapToScene(QPointF(tile->width() / 2, tile->height() / 2)).toPoint();
+        QTest::mouseClick(app.window(), Qt::RightButton, {}, c);
+        QTRY_VERIFY(app.tracking().tracks().isEmpty());
+        app.session().close();
+    }
+
+    void linksJoinOutlinesToTiles() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.session().setRunning(false);
+        app.tracking().setEnabled(true);
+        app.tracking().setTestTracks(testTracks(3));
+        QTest::qWait(700);
+        for (int n = 1; n <= 3; n++) {
+            auto* link = find<QQuickItem>(app, QByteArray("tracking.link.").append(QByteArray::number(n)).constData());
+            auto* outline = find<QQuickItem>(app, QByteArray("tracking.outline.").append(QByteArray::number(n)).constData());
+            auto* tile = find<QQuickItem>(app, QByteArray("tracking.tile.").append(QByteArray::number(n)).constData());
+            QVERIFY(link && outline && tile);
+            const QPointF a = link->property("from").toPointF(), b = link->property("to").toPointF();  // scene
+            const QPointF outlineEnd = outline->mapToScene(QPointF(outline->width(), outline->height() / 2));
+            const QPointF tileEnd = tile->mapToScene(QPointF(0, tile->height() / 2));
+            QVERIFY2(QLineF(a, outlineEnd).length() < 3 && QLineF(b, tileEnd).length() < 3,
+                     qPrintable(QStringLiteral("link %1: %2,%3 -> %4,%5").arg(n).arg(a.x()).arg(a.y()).arg(b.x()).arg(b.y())));
+        }
+        app.session().close();
+    }
+
+    void allTilesFitThePanel() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1280, 800);
+        QTRY_COMPARE(app.window()->size(), QSize(1280, 800));
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        auto* panel = find<QQuickItem>(app, "trackingPanel");
+        for (bool split : {false, true}) {
+            app.session().setSplitView(split);
+            for (int n : {4, 10}) {
+                app.tracking().setTestTracks(testTracks(n));
+                QTest::qWait(1500);  // tiles of the previous step have faded out
+                if (app.window()->size() != QSize(1280, 800)) QSKIP("the window manager kept the window smaller");
+                for (int k = 1; k <= n; k++) {
+                    auto* tile = find<QQuickItem>(app, QByteArray("tracking.tile.").append(QByteArray::number(k)).constData());
+                    QVERIFY(tile);
+                    const QRectF r(tile->mapToScene(QPointF(0, 0)), tile->size());
+                    const QRectF p(panel->mapToScene(QPointF(0, 0)), panel->size());
+                    QVERIFY2(p.adjusted(-1, -1, 1, 1).contains(r) && r.width() >= 80,
+                             qPrintable(QStringLiteral("split %1, %2 tiles: tile %3 at %4,%5 %6x%7, panel %8,%9 %10x%11").arg(split).arg(n).arg(k)
+                                            .arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height()).arg(p.x()).arg(p.y()).arg(p.width()).arg(p.height())));
+                }
+            }
+        }
+        QVERIFY(!find<QQuickItem>(app, "splitHandle")->isVisible() || app.session().splitView());
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
