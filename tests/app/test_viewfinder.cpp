@@ -1738,6 +1738,37 @@ private slots:
         QVERIFY(!app.session().settings().clearView);
     }
 
+    void holdingBShowsTheOriginal() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.session().setRunning(true);
+        auto* badge = find<QQuickItem>(app, "compareBadge");
+        QVERIFY(badge);
+        QVERIFY(!badge->isVisible());
+        QTest::keyPress(app.window(), Qt::Key_B);
+        QVERIFY(app.session().compareOriginal());
+        QTRY_VERIFY(badge->isVisible());
+        QTest::keyRelease(app.window(), Qt::Key_B);
+        QVERIFY(!app.session().compareOriginal());
+        QTRY_VERIFY(!badge->isVisible());
+        QVERIFY(app.session().clearView());  // the setting itself is untouched
+        app.session().close();
+    }
+
+    void compareWhileStoppedChangesNoReading() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        const ircam::LiveFrame before = *app.session().lastFrame();
+        QTest::keyPress(app.window(), Qt::Key_B);
+        QTest::qWait(100);
+        QTest::keyRelease(app.window(), Qt::Key_B);
+        const ircam::LiveFrame after = *app.session().lastFrame();
+        QCOMPARE(after.maximum, before.maximum);
+        QCOMPARE(after.minimum, before.minimum);
+        QVERIFY(after.thermal == before.thermal);
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

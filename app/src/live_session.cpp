@@ -242,6 +242,13 @@ void LiveSession::setClearView(bool on) {
 
 void LiveSession::setNoiseReduction(bool on) { setClearView(on); }
 
+void LiveSession::setCompareOriginal(bool on) {
+    if (compare_ == on) return;
+    compare_ = on;
+    if (!on && pipeline_) pipeline_->resetClearView();  // back to Clear view: its average starts over
+    emit stateChanged();
+}
+
 void LiveSession::setFixedAspect(bool fixed) {
     fixedAspect_ = fixed;
     emit stateChanged();
@@ -284,7 +291,13 @@ bool LiveSession::processPendingFrame() {
         pipeline_->regenerateLookUpTable(frame.data);
         lutPending_ = false;
     }
-    pipeline_->process(frame.data, settings_);
+    if (compare_ && settings_.clearView) {
+        LiveViewSettings original = settings_;
+        original.clearView = false;
+        pipeline_->process(frame.data, original);
+    } else {
+        pipeline_->process(frame.data, settings_);
+    }
     haveFrame_ = true;
     processed_++;
     noteFrameSize(QSize(int(pipeline_->frame().width), int(pipeline_->frame().height)));

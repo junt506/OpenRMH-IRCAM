@@ -17,17 +17,24 @@ HotkeyFilter::HotkeyFilter(QQuickWindow* window, ToolController* tools, QObject*
 }
 
 bool HotkeyFilter::eventFilter(QObject* watched, QEvent* event) {
-    if (watched != window_ || event->type() != QEvent::KeyPress) return QObject::eventFilter(watched, event);
+    if (watched != window_ || (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease))
+        return QObject::eventFilter(watched, event);
     const QQuickItem* focus = window_->activeFocusItem();
     if (focus && (focus->inherits("QQuickTextInput") || focus->inherits("QQuickTextEdit"))) return false;
     auto* key = static_cast<QKeyEvent*>(event);
-    if (key->key() == Qt::Key_Tab && key->modifiers() == Qt::NoModifier) {
+    if (key->key() == Qt::Key_Tab && key->modifiers() == Qt::NoModifier && event->type() == QEvent::KeyPress) {
         emit railToggleRequested();
         return true;
     }
     // isLiveViewStreamFormOpen || isTempMeasurementsFormOpen || isSurfacePlotFormOpen.
     const QString screen = window_->property("currentScreen").toString();
     if (screen != QStringLiteral("live") && screen != QStringLiteral("3d") && screen != QStringLiteral("plots")) return false;
+    // Hold B to compare with the original processing (design 2026-12-12 Part C).
+    if (key->key() == Qt::Key_B && key->modifiers() == Qt::NoModifier) {
+        if (!key->isAutoRepeat()) emit compareRequested(event->type() == QEvent::KeyPress && screen == QStringLiteral("live"));
+        return true;
+    }
+    if (event->type() != QEvent::KeyPress) return false;
     // Undo / redo of what is on the live view (design 2026-12-12 Part A).
     const Qt::KeyboardModifiers mods = key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | Qt::MetaModifier);
     // Not while a mouse button is held: a drag in progress keeps its start and is one step once released.

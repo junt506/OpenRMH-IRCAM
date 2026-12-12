@@ -65,6 +65,7 @@ bool ViewfinderApp::load() {
     });
     connect(hotkeys, &HotkeyFilter::undoRequested, &undo_, &UndoHistory::undo);
     connect(hotkeys, &HotkeyFilter::redoRequested, &undo_, &UndoHistory::redo);
+    connect(hotkeys, &HotkeyFilter::compareRequested, &session_, &LiveSession::setCompareOriginal);
     hotkeys_ = hotkeys;
     return true;
 }

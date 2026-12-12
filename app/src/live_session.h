@@ -39,6 +39,8 @@ class LiveSession : public QObject {
     // Clear view (design 2026-12-12 Part C), on by default; noiseReduction is its earlier name.
     Q_PROPERTY(bool clearView READ clearView WRITE setClearView NOTIFY stateChanged)
     Q_PROPERTY(bool noiseReduction READ noiseReduction WRITE setNoiseReduction NOTIFY stateChanged)
+    // While held (B): the original processing, Clear view skipped; the setting itself stays.
+    Q_PROPERTY(bool compareOriginal READ compareOriginal WRITE setCompareOriginal NOTIFY stateChanged)
     // "Invert Color Palette": the live, dual and colour-bar background palettes.
     Q_PROPERTY(bool invertLive READ invertLive WRITE setInvertLive NOTIFY stateChanged)
     Q_PROPERTY(bool invertDual READ invertDual WRITE setInvertDual NOTIFY stateChanged)
@@ -110,6 +112,8 @@ public:
     bool clearView() const { return settings_.clearView; }
     void setClearView(bool on);
     bool noiseReduction() const { return clearView(); }
+    bool compareOriginal() const { return compare_; }
+    void setCompareOriginal(bool on);
     void setNoiseReduction(bool on);
     bool invertLive() const { return settings_.invertLive; }
     bool invertDual() const { return settings_.invertDual; }
@@ -194,6 +198,7 @@ private:
     bool fixedAspect_ = true;
     QRectF dualBox_{10, 10, 32, 24};
     QSize frameSize_;
+    bool compare_ = false;
     int rotation_ = 0;
     bool wheelRotation_ = false, splitView_ = false, zoomBoxMoved_ = false, zoomLinked_ = false;
     QRectF zoomBox_{10, 10, 32, 24};  // InitialRectWidth on the P2's 256 x 192
