@@ -8,11 +8,12 @@ import IrcamUi
 BoxFrame {
     id: zoomBox
     property LiveSession session
+    property bool paneShown: true   // the zoom window is on screen (a narrow window may leave no room for it)
     objectName: "zoomBox"
-    visible: session !== null && session.splitView
+    visible: session !== null && session.splitView && paneShown
     area: session ? session.zoomBox : Qt.rect(0, 0, 0, 0)
     minimumSize: { measurements.revision; return measurements.minimumRoiSize(); }
     colour: measurements.roiPassive
     title: "Zoom"
-    onChangeRequested: (area, fromHeight) => zoomBox.session.setZoomBox(area, fromHeight)
+    onChangeRequested: (area, fromHeight, leftMoved, topMoved) => zoomBox.session.setZoomBox(area, fromHeight, leftMoved, topMoved)
 }

@@ -228,6 +228,22 @@ private slots:
         QCOMPARE(s.zoomBox(), QRectF(0, 0, 256, 192));
     }
 
+    void zoomBoxCornerKeepsTheOppositeCorner() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        s.setZoomBox(QRectF(40, 40, 32, 24));
+        // The top-left corner dragged up and left (mostly vertically): the bottom-right corner stays.
+        s.setZoomBox(QRectF(38, 20, 34, 44), true, true, true);
+        const QRectF z = s.zoomBox();
+        QVERIFY2(std::abs(z.right() - 72) < 1e-9 && std::abs(z.bottom() - 64) < 1e-9,
+                 qPrintable(QStringLiteral("%1,%2 %3x%4").arg(z.x()).arg(z.y()).arg(z.width()).arg(z.height())));
+        QVERIFY(std::abs(z.width() / z.height() - 256.0 / 192.0) < 1e-9);
+        // A single right edge keeps the top left, as the original.
+        s.setZoomBox(QRectF(40, 40, 50, 24));
+        QCOMPARE(s.zoomBox().topLeft(), QPointF(40, 40));
+    }
+
     void zoomBoxFollowsAFrameOfAnotherSize() {
         Rig r;
         QVERIFY(r.start());

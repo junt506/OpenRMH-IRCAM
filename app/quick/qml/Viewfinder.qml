@@ -85,13 +85,28 @@ Item {
                 onClicked: contextMenu.popup()
                 // TexturePanel_MouseWheel: with "Live View Mouse Wheel Rotation" enabled, down turns clockwise, up
                 // counter-clockwise; otherwise the wheel passes on.
+                // One quarter turn per notch (120): high-resolution wheels and touchpads send parts of a notch; an
+                // empty or sideways scroll turns nothing, as WinForms' MouseWheel fires only for a vertical, non-zero
+                // delta.
+                property int wheelRest: 0
                 onWheel: (wheel) => {
                     if (!viewfinder.session || !viewfinder.session.wheelRotation) {
                         wheel.accepted = false;
                         return;
                     }
-                    if (wheel.angleDelta.y < 0) viewfinder.session.rotateCw();
-                    else viewfinder.session.rotateCcw();
+                    const dy = wheel.angleDelta.y;
+                    if (dy === 0) return;
+                    if (wheelRest !== 0 && (dy < 0) !== (wheelRest < 0)) wheelRest = 0;  // a change of direction starts over
+                    wheelRest += dy;
+                    while (Math.abs(wheelRest) >= 120) {
+                        if (wheelRest < 0) {
+                            viewfinder.session.rotateCw();
+                            wheelRest += 120;
+                        } else {
+                            viewfinder.session.rotateCcw();
+                            wheelRest -= 120;
+                        }
+                    }
                 }
             }
             LiveContextMenu { id: contextMenu; session: viewfinder.session; measurements: viewfinder.measurements }
@@ -109,7 +124,14 @@ Item {
                 // The rank of each kind: 0 crosshairs in front, 1 rectangles in front (the default), 2 lines in front.
                 readonly property int zOrder: viewfinder.measurements ? viewfinder.measurements.zOrder : 1
                 DualBoxItem { image: viewfinder.image; session: viewfinder.session; measurements: viewfinder.measurements }
-                ZoomBoxItem { image: viewfinder.image; session: viewfinder.session; measurements: viewfinder.measurements }
+                // Drawn over the other elements, as the original draws "Zoom" last.
+                ZoomBoxItem {
+                    z: 3.5
+                    image: viewfinder.image
+                    session: viewfinder.session
+                    measurements: viewfinder.measurements
+                    paneShown: split.shownZoomWidth > 0
+                }
                 Item {
                     anchors.fill: parent
                     z: elements.zOrder === 1 ? 3 : 2

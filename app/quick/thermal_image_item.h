@@ -48,6 +48,7 @@ public:
     QRectF sourceRect() const { return sourceRect_; }
     void setSourceRect(QRectF r);
     bool forceLinear() const { return forceLinear_; }
+    Q_INVOKABLE int effectiveUpscale() const;  // the render::Upscale this item draws with
     void setForceLinear(bool on);
 
 signals:

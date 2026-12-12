@@ -44,7 +44,7 @@ public:
         rotation_ = s->rotation();
         auto* self = static_cast<ThermalImageItem*>(item);
         source_ = self->sourceRect();
-        if (self->forceLinear()) upscale_ = render::Upscale::Bilinear;
+        upscale_ = static_cast<render::Upscale>(self->effectiveUpscale());
         dualOn_ = s->dualPaletteEnabled();
         dualInvert_ = s->settings().invertDual;
         dualBox_ = s->dualBox();
@@ -202,6 +202,13 @@ void ThermalImageItem::setSourceRect(QRectF r) {
     sourceRect_ = r;
     update();
     emit imageRectChanged();
+}
+
+int ThermalImageItem::effectiveUpscale() const {
+    if (!session_) return int(render::Upscale::Nearest);
+    const render::Upscale u = session_->upscale();
+    // The zoom window interpolates (GL_LINEAR) at least: the chosen upscaler when there is one, never nearest.
+    return int(forceLinear_ && u == render::Upscale::Nearest ? render::Upscale::Bilinear : u);
 }
 
 void ThermalImageItem::setForceLinear(bool on) {

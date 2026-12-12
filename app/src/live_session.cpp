@@ -179,8 +179,8 @@ void LiveSession::setSplitView(bool on) {
     emit stateChanged();
 }
 
-void LiveSession::setZoomBox(QRectF box, bool fromHeight) {
-    zoomBox_ = keepAspectBoxInFrame(box, frameSize(), fromHeight);
+void LiveSession::setZoomBox(QRectF box, bool fromHeight, bool leftMoved, bool topMoved) {
+    zoomBox_ = keepAspectBoxInFrame(box, frameSize(), fromHeight, leftMoved, topMoved);
     zoomBoxMoved_ = true;
     emit stateChanged();
 }

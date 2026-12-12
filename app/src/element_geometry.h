@@ -30,14 +30,17 @@ inline QSizeF initialRectSize(QSize frame) {
 }
 
 // A box locked to the frame's aspect (the zoom box, FixedAspectRatioFlag): its size from the width, or from the height
-// when `fromHeight`; at least the minimum in both directions, at most the frame; then moved inside the frame.
-inline QRectF keepAspectBoxInFrame(QRectF r, QSize frame, bool fromHeight) {
+// when `fromHeight`; at least the minimum in both directions, at most the frame; then moved inside the frame. The box
+// grows from its top-left corner, as the original's edges do, except from the sides that moved: a dragged left
+// (`leftMoved`) or top (`topMoved`) side keeps the right or bottom side where it is.
+inline QRectF keepAspectBoxInFrame(QRectF r, QSize frame, bool fromHeight, bool leftMoved = false, bool topMoved = false) {
     const double aspect = double(frame.width()) / frame.height();
     const QSizeF min = minimumRectSize(frame);
     double w = fromHeight ? r.height() * aspect : r.width();
     w = std::min(std::max({w, min.width(), min.height() * aspect}), double(frame.width()));
     const double h = w / aspect;
-    return {std::clamp(r.x(), 0.0, frame.width() - w), std::clamp(r.y(), 0.0, frame.height() - h), w, h};
+    const double x = leftMoved ? r.right() - w : r.x(), y = topMoved ? r.bottom() - h : r.y();
+    return {std::clamp(x, 0.0, frame.width() - w), std::clamp(y, 0.0, frame.height() - h), w, h};
 }
 
 }  // namespace ircam::app

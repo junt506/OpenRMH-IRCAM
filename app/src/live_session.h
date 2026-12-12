@@ -94,8 +94,8 @@ public:
     void setSplitView(bool on);
     QRectF zoomBox() const { return zoomBox_; }
     // The zoom box keeps the frame's aspect: sized from the width, or from the height (an edge drag at the top or
-    // bottom), at least the minimum, inside the frame.
-    Q_INVOKABLE void setZoomBox(QRectF box, bool fromHeight = false);
+    // bottom), at least the minimum, inside the frame; a moved left or top side keeps the opposite side in place.
+    Q_INVOKABLE void setZoomBox(QRectF box, bool fromHeight = false, bool leftMoved = false, bool topMoved = false);
     void setDualBox(QRectF box);
 
     // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.
