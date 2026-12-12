@@ -183,7 +183,7 @@ Rectangle {
             // Custom's own limits (remembered between runs).
             Row {
                 objectName: "settings.trackingCustom"
-                visible: settings.tracking ? settings.tracking.preset === 5 : false
+                visible: settings.tracking ? settings.tracking.preset === settings.tracking.customPreset : false
                 spacing: 10
                 component Field: Text {
                     anchors.verticalCenter: parent.verticalCenter

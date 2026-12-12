@@ -1837,13 +1837,13 @@ private slots:
         auto* slider = find<QObject>(app, "settings.trackingSensitivity");
         auto* custom = find<QQuickItem>(app, "settings.trackingCustom");
         QVERIFY(preset && slider && custom);
-        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 2)));
-        QCOMPARE(app.tracking().preset(), 2);  // Electronics
+        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 3)));
+        QCOMPARE(app.tracking().preset(), 3);  // Electronics
         QTRY_VERIFY(!custom->isVisible());
         slider->setProperty("value", 4.5);
         QVERIFY(QMetaObject::invokeMethod(slider, "moved"));
         QCOMPARE(app.tracking().sensitivity(), 4.5);
-        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 5)));  // Custom: its limits show
+        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, ircam::kCustomPreset)));  // Custom: its limits show
         QTRY_VERIFY(custom->isVisible());
         auto* minArea = find<QObject>(app, "settings.customMinArea");
         QVERIFY(minArea);
@@ -1873,7 +1873,7 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         app.window()->resize(1000, 560);
-        app.tracking().setPreset(0);  // Human: the synthetic 34 degC disc
+        app.tracking().setPreset(1);  // Human: the synthetic 34 degC disc
         app.tracking().setEnabled(true);
         QVERIFY(openSynthetic(app));
         QQuickItem* tile = nullptr;
@@ -1941,7 +1941,7 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         app.window()->resize(1000, 560);
-        app.tracking().setPreset(0);
+        app.tracking().setPreset(1);  // Human
         app.tracking().setEnabled(true);
         QVERIFY(openSynthetic(app));
         QQuickItem* tile = nullptr;

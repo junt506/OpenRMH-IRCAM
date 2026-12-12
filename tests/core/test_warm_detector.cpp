@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <string>
 #include <vector>
 
 #include "doctest.h"
@@ -145,4 +146,94 @@ TEST_CASE("detector: everything above the preset's range gives nothing") {
     s.disc(180, 120, 8, 47.0f);
     ircam::WarmDetector d;
     CHECK(d.detect(s.t, W, H, preset("Human"), 0.0, false).empty());
+}
+
+namespace {
+
+// A person close to the camera: 26 degC clothes, 31 degC skin, in a 22 degC room (owner's camera check 2026-12-12).
+Scene person() {
+    Scene s(22.0f);
+    auto rect = [&](int x0, int y0, int w, int h, float level) {
+        for (int y = y0; y < y0 + h && y < int(H); y++)
+            for (int x = x0; x < x0 + w && x < int(W); x++) s.t[std::size_t(y) * W + x] = level + s.noise(s.rng);
+    };
+    rect(98, 50, 60, 90, 26.0f);   // torso (clothes)
+    rect(86, 52, 12, 70, 31.0f);   // arms
+    rect(158, 52, 12, 70, 31.0f);
+    rect(104, 140, 14, 52, 31.0f);  // legs
+    rect(138, 140, 14, 52, 31.0f);
+    s.disc(128, 38, 14, 31.0f);     // head
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("detector: a person close to the camera is one object") {
+    for (const char* name : {"Any", "Human"}) {
+        CAPTURE(name);
+        Scene s = person();
+        ircam::WarmDetector d;
+        const auto objects = d.detect(s.t, W, H, preset(name), 0.0, false);
+        REQUIRE(objects.size() == 1);
+        const auto& o = objects[0];
+        CHECK(o.x <= 87);
+        CHECK(o.x + o.w >= 169);
+        CHECK(o.y <= 25);
+        CHECK(o.y + o.h >= 191);
+        CHECK(o.peak == doctest::Approx(31.0).epsilon(0.01));
+    }
+}
+
+TEST_CASE("detector: a person holding something hot is still a person") {
+    Scene s = person();
+    s.disc(80, 120, 5, 60.0f);  // a mug in the hand, touching the arm
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Human"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    CHECK(objects[0].area > 8000);
+}
+
+TEST_CASE("detector: a warm object on a large warm wall") {
+    // The left 40 % of the frame is a 25 degC wall in a 20 degC room, with a 32 degC animal on it.
+    Scene s(20.0f);
+    for (std::uint32_t y = 0; y < H; y++)
+        for (std::uint32_t x = 0; x < 102; x++) s.t[std::size_t(y) * W + x] = 25.0f + s.noise(s.rng);
+    s.disc(51, 96, 15, 32.0f);
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Animal"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    CHECK(objects[0].cx == doctest::Approx(51.0).epsilon(0.03));
+    CHECK(objects[0].cy == doctest::Approx(96.0).epsilon(0.03));
+    CHECK(objects[0].area < 1000);
+}
+
+TEST_CASE("detector: a warm object on a gentle gradient") {
+    Scene s;
+    for (std::uint32_t y = 0; y < H; y++)
+        for (std::uint32_t x = 0; x < W; x++) s.t[std::size_t(y) * W + x] = 20.0f + 4.0f * float(x) / W;
+    s.disc(230, 96, 8, 27.0f);
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Animal"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    CHECK(objects[0].cx == doctest::Approx(230.0).epsilon(0.02));
+}
+
+TEST_CASE("detector: nearly touching warm parts merge, separate ones stay apart") {
+    ircam::WarmDetector d;
+    Scene close;
+    close.disc(100, 96, 6, 34.0f);
+    close.disc(114, 96, 6, 34.0f);  // a one-pixel gap
+    CHECK(d.detect(close.t, W, H, preset("Human"), 0.0, false).size() == 1);
+    Scene apart;
+    apart.disc(100, 96, 6, 34.0f);
+    apart.disc(160, 96, 6, 34.0f);
+    CHECK(d.detect(apart.t, W, H, preset("Human"), 0.0, false).size() == 2);
+}
+
+TEST_CASE("detector: the presets") {
+    const auto& p = ircam::warmPresets();
+    REQUIRE(p.size() == 7);
+    CHECK(std::string(p[0].name) == "Any");
+    CHECK(std::string(p[ircam::kCustomPreset].name) == "Custom");
+    CHECK(ircam::kCustomPreset == 6);
 }

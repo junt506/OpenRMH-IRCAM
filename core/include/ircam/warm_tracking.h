@@ -22,21 +22,26 @@ struct WarmPreset {
     bool movement;             // Movement on by default
 };
 
-// Human, Animal, Electronics, Drone, Vehicle, Custom (index 5; its values come from the user).
-const std::array<WarmPreset, 6>& warmPresets();
-constexpr int kCustomPreset = 5;
+// Any, Human, Animal, Electronics, Drone, Vehicle, Custom (index 6; its values come from the user).
+const std::array<WarmPreset, 7>& warmPresets();
+constexpr int kCustomPreset = 6;
 
 struct WarmObject {
     double cx = 0, cy = 0;            // centroid, image pixels
     int x = 0, y = 0, w = 0, h = 0;   // bounding box
     int area = 0;
     double peak = 0;                  // hottest temperature, deg C
-    double warmth = 0;                // the most it stands out from its surroundings, deg C
+    double warmth = 0;                // how much its hottest point stands out from the room, deg C
     bool moving = false;              // against the still background (computed when movement is asked for)
 };
 
+// Whole objects (design 2026-12-12 tracking lock): a region is everything connected that is at least half the
+// warmth above the room (the frame's median) and holds a pixel a full warmth above it, so a person is one object,
+// clothes included. A region too big for the preset, or without a clear edge (a gradient), is cut again at its own
+// typical temperature, up to kMaxSplits times. Regions whose boxes overlap or nearly touch merge.
 class WarmDetector {
 public:
+    static constexpr int kMaxSplits = 4;
     // The warm objects of one frame. warmthOverride > 0 replaces the preset's warmth (the sensitivity slider).
     std::vector<WarmObject> detect(std::span<const float> celsius, std::uint32_t width, std::uint32_t height, const WarmPreset& preset,
                                    double warmthOverride, bool movement);
@@ -44,13 +49,15 @@ public:
     void reset();
 
 private:
+    // The connected parts (8-neighbours) of `pool` at or above `floor` that hold a pixel at or above `seed`.
+    void regions(std::span<const float> t, const std::vector<int>& pool, double floor, double seed, std::vector<std::vector<int>>& out);
+    double edgeStep(std::span<const float> t, const std::vector<int>& px);  // mean inside - outside across its edge
+
     std::uint32_t w_ = 0, h_ = 0;
     bool paused_ = false;
-    std::vector<double> integral_;
-    std::vector<float> background_, slow_, previous_, sample_;
-    std::vector<int> queue_, start_, members_;
-    std::vector<std::uint8_t> grown_;
-    std::vector<int> labels_, parent_;
+    std::vector<float> slow_, previous_, sample_;
+    std::vector<int> all_, queue_, pool_, seen_, inside_;
+    int poolMark_ = 0, seenMark_ = 0, insideMark_ = 0;
     std::vector<std::uint8_t> moving_;
 };
 

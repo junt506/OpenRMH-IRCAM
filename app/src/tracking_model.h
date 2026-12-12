@@ -24,6 +24,7 @@ class TrackingModel : public QObject {
     Q_PROPERTY(double sensitivity READ sensitivity WRITE setSensitivity NOTIFY settingsChanged)  // deg C; <= 0: the preset's
     Q_PROPERTY(double presetWarmth READ presetWarmth NOTIFY settingsChanged)
     Q_PROPERTY(QStringList presetNames READ presetNames CONSTANT)
+    Q_PROPERTY(int customPreset READ customPreset CONSTANT)
     Q_PROPERTY(bool movementPaused READ movementPaused NOTIFY tracksChanged)
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)  // {id, slot, colour, box, centre, peak, label, pinned, lost}
     Q_PROPERTY(int count READ count NOTIFY tracksChanged)
@@ -46,6 +47,7 @@ public:
     void setSensitivity(double celsius);
     double presetWarmth() const { return currentPreset().warmth; }
     QStringList presetNames() const;
+    int customPreset() const { return kCustomPreset; }
     bool movementPaused() const { return detector_.movementPaused(); }
     QVariantList tracks() const { return tracks_; }
     int count() const { return int(tracks_.size()); }
@@ -78,7 +80,7 @@ private:
     WarmPreset custom_;
     QVariantList tracks_;
     bool enabled_ = false, movement_ = false, testing_ = false;
-    int preset_ = 1;  // Animal: the broadest
+    int preset_ = 0;  // Any: anything warm
     double sensitivity_ = 0.0;
 };
 

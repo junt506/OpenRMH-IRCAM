@@ -47,7 +47,7 @@ private slots:
     void trackingFindsTheSyntheticHand() {
         LiveSession session;
         TrackingModel tracking(&session);
-        tracking.setPreset(0);  // Human: the synthetic 34 degC disc
+        tracking.setPreset(1);  // Human: the synthetic 34 degC disc
         tracking.setEnabled(true);
         QVERIFY(openSynthetic(session));
         QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
@@ -66,7 +66,7 @@ private slots:
     void trackingResetsOnANewCamera() {
         LiveSession session;
         TrackingModel tracking(&session);
-        tracking.setPreset(0);
+        tracking.setPreset(1);  // Human
         tracking.setEnabled(true);
         QVERIFY(openSynthetic(session));
         QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
@@ -80,7 +80,7 @@ private slots:
     void pinAndDismissFromTheModel() {
         LiveSession session;
         TrackingModel tracking(&session);
-        tracking.setPreset(0);
+        tracking.setPreset(1);  // Human
         tracking.setEnabled(true);
         QVERIFY(openSynthetic(session));
         QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
@@ -107,13 +107,13 @@ private slots:
         QCOMPARE(again.customMinTemp(), 15.0);
         QCOMPARE(again.customMaxTemp(), 45.0);
         QVERIFY(again.customMovement());
-        QCOMPARE(again.presetNames().size(), 6);
+        QCOMPARE(again.presetNames().size(), 7);
     }
 
     void cameraLossEndsTheTracks() {
         LiveSession session;
         TrackingModel tracking(&session);
-        tracking.setPreset(0);
+        tracking.setPreset(1);  // Human
         tracking.setEnabled(true);
         QVERIFY(openSynthetic(session));
         QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
@@ -127,19 +127,19 @@ private slots:
         LiveSession session;
         {
             TrackingModel tracking(&session);
-            tracking.setPreset(5);  // Custom
+            tracking.setPreset(ircam::kCustomPreset);
             tracking.setSensitivity(0.9);
         }
         TrackingModel again(&session);
         QCOMPARE(again.customWarmth(), 0.9);
-        again.setPreset(5);
+        again.setPreset(ircam::kCustomPreset);
         QCOMPARE(again.presetWarmth(), 0.9);
     }
 
     void readingsAreUntouched() {
         LiveSession session;
         TrackingModel tracking(&session);
-        tracking.setPreset(0);
+        tracking.setPreset(1);  // Human
         tracking.setEnabled(true);
         QVERIFY(openSynthetic(session));
         QTRY_VERIFY_WITH_TIMEOUT(!tracking.tracks().isEmpty(), 3000);
