@@ -21,13 +21,15 @@ Item {
         anchors.fill: parent
         readonly property bool zoomOn: viewfinder.session !== null && viewfinder.session.splitView
         property real zoomWidth: width * 0.5
-        readonly property real shownZoomWidth: zoomOn ? Math.max(0, Math.min(Math.max(zoomWidth, 200), width - 385 - 3)) : 0
+        // Where the window cannot hold both minimums, the zoom window gives way.
+        readonly property real room: width - 385 - 3
+        readonly property real shownZoomWidth: zoomOn && room >= 200 ? Math.min(Math.max(zoomWidth, 200), room) : 0
         onZoomOnChanged: if (zoomOn) zoomWidth = width * 0.5
 
         Item {
             id: liveArea
             x: 0
-            width: split.zoomOn ? split.width - split.shownZoomWidth - 3 : split.width
+            width: split.shownZoomWidth > 0 ? split.width - split.shownZoomWidth - 3 : split.width
             height: split.height
 
             ThermalImageItem {
@@ -181,7 +183,7 @@ Item {
         Rectangle {
             id: splitHandle
             objectName: "splitHandle"
-            visible: split.zoomOn
+            visible: split.shownZoomWidth > 0
             x: liveArea.width
             width: 3
             height: split.height

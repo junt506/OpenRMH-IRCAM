@@ -1333,6 +1333,66 @@ private slots:
         app.session().close();
     }
 
+    void contextMenuRotatesAndSplits() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto item = [&](const char* name) { return find<QObject>(app, (QByteArray("menu.") + name).constData()); };
+        auto trigger = [&](const char* name) { QVERIFY(QMetaObject::invokeMethod(item(name), "triggered")); };
+        QCOMPARE(item("LiveViewSplitViewToolStripMenuItem")->property("text").toString(), QStringLiteral("Toggle Live View Split View"));
+        QCOMPARE(item("LiveViewMWRotationStripMenuItem")->property("title").toString(), QStringLiteral("Live View Mouse Wheel Rotation"));
+        QCOMPARE(item("toolStripMenuItem2")->property("text").toString(), QStringLiteral("Enable"));
+        QCOMPARE(item("toolStripMenuItem3")->property("text").toString(), QStringLiteral("Disable"));
+        QCOMPARE(item("RotateLiveViewCWStripMenuItem")->property("text").toString(), QStringLiteral("Rotate Live View Image CW"));
+        QCOMPARE(item("RotateLiveViewCCWStripMenuItem")->property("text").toString(), QStringLiteral("Rotate Live View Image CCW"));
+        for (const char* name : {"LiveViewSplitViewToolStripMenuItem", "LiveViewMWRotationStripMenuItem",
+                                 "RotateLiveViewCWStripMenuItem", "RotateLiveViewCCWStripMenuItem"})
+            QVERIFY2(item(name)->property("enabled").toBool(), name);
+        trigger("LiveViewSplitViewToolStripMenuItem");
+        QVERIFY(app.session().splitView());
+        trigger("LiveViewSplitViewToolStripMenuItem");
+        QVERIFY(!app.session().splitView());
+        trigger("toolStripMenuItem2");
+        QVERIFY(app.session().wheelRotation());
+        trigger("toolStripMenuItem3");
+        QVERIFY(!app.session().wheelRotation());
+        trigger("RotateLiveViewCWStripMenuItem");
+        QCOMPARE(app.session().rotation(), 270);
+        trigger("RotateLiveViewCCWStripMenuItem");
+        QCOMPARE(app.session().rotation(), 0);
+        app.session().close();
+    }
+
+    void splitViewEntriesWithNoCameraAreDisabled() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        for (const char* name : {"menu.LiveViewSplitViewToolStripMenuItem", "menu.LiveViewMWRotationStripMenuItem",
+                                 "menu.RotateLiveViewCWStripMenuItem", "menu.RotateLiveViewCCWStripMenuItem"}) {
+            QObject* o = find<QObject>(app, name);
+            QVERIFY2(o, name);
+            QVERIFY2(!o->property("enabled").toBool(), name);
+        }
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.LiveViewSplitViewToolStripMenuItem"), "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.RotateLiveViewCWStripMenuItem"), "triggered"));
+        QTest::qWait(100);  // a split, rotated view with no frame draws nothing and does not crash
+        QVERIFY(app.window()->isVisible());
+    }
+
+    void splitViewSurvivesANarrowWindow() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* zoom = find<QQuickItem>(app, "zoomImage");
+        auto* image = find<QQuickItem>(app, "thermalImage");
+        app.session().setSplitView(true);
+        app.window()->resize(500, 400);  // less than 385 + 3 + 200: the zoom window gives way
+        QTRY_COMPARE(app.window()->width(), 500);
+        QTRY_VERIFY(!zoom->isVisible());
+        QTRY_COMPARE(image->width(), 500.0);
+        app.window()->resize(900, 480);
+        QTRY_VERIFY(zoom->isVisible());
+        QVERIFY(zoom->width() >= 200 && image->width() >= 385);
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

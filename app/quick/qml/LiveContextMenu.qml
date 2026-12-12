@@ -3,7 +3,7 @@
 // The live view's right-click menu (LiveViewStream.h LiveViewContextStrip): the entries for the palettes' inversion,
 // the measurement elements, their colours, the label background and the drawing order, with the original's captions,
 // order and enabling (the groups once a camera is open, each delete entry while its element exists). Each entry's
-// objectName is "menu.<the original's item name>" for the parity map. The view, rotation, sharpening and split-view
+// objectName is "menu.<the original's item name>" for the parity map. The tools-panel, colour-bar and sharpening
 // entries come with their own plans.
 import QtQuick
 import QtQuick.Controls
@@ -64,6 +64,14 @@ Menu {
         colourDialog.open();
     }
 
+    MenuItem {
+        objectName: "menu.LiveViewSplitViewToolStripMenuItem"
+        text: "Toggle Live View Split View"
+        enabled: liveMenu.live
+        onTriggered: liveMenu.session.splitView = !liveMenu.session.splitView
+    }
+    MenuSeparator {}
+
     Menu {
         objectName: "menu.invertColorPaletteToolStripMenuItem"
         title: "Invert Color Palette"
@@ -82,6 +90,35 @@ Menu {
             text: "Invert ColorBar Background Palette"
             onTriggered: liveMenu.session.invertBackground = !liveMenu.session.invertBackground
         }
+    }
+    MenuSeparator {}
+
+    Menu {
+        objectName: "menu.LiveViewMWRotationStripMenuItem"
+        title: "Live View Mouse Wheel Rotation"
+        enabled: liveMenu.live
+        MenuItem {
+            objectName: "menu.toolStripMenuItem2"
+            text: "Enable"
+            onTriggered: liveMenu.session.wheelRotation = true
+        }
+        MenuItem {
+            objectName: "menu.toolStripMenuItem3"
+            text: "Disable"
+            onTriggered: liveMenu.session.wheelRotation = false
+        }
+    }
+    MenuItem {
+        objectName: "menu.RotateLiveViewCWStripMenuItem"
+        text: "Rotate Live View Image CW"
+        enabled: liveMenu.live
+        onTriggered: liveMenu.session.rotateCw()
+    }
+    MenuItem {
+        objectName: "menu.RotateLiveViewCCWStripMenuItem"
+        text: "Rotate Live View Image CCW"
+        enabled: liveMenu.live
+        onTriggered: liveMenu.session.rotateCcw()
     }
     MenuSeparator {}
 
