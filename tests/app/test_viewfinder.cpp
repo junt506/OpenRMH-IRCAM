@@ -498,9 +498,9 @@ private slots:
         auto* noise = find<QQuickItem>(app, "settings.clearView");
         auto* smoothing = find<QQuickItem>(app, "smoothing");
         QVERIFY(noise && smoothing);
-        QVERIFY(noise->property("checked").toBool());
+        QVERIFY(!noise->property("checked").toBool());  // off by default (the owner prefers the original look)
         click(app, noise);
-        QTRY_VERIFY(!app.session().noiseReduction());
+        QTRY_VERIFY(app.session().noiseReduction());
         QVERIFY(QMetaObject::invokeMethod(smoothing, "activated", Q_ARG(int, 2)));  // Lanczos-3
         QCOMPARE(app.session().smoothUpscale(), ircam::render::Upscale::Lanczos3);
         QCOMPARE(smoothing->property("currentIndex").toInt(), 2);
@@ -1724,23 +1724,25 @@ private slots:
         QCOMPARE(app.trackers().zoomStickyThreshold(), 0.7);
     }
 
-    void clearViewIsOnByDefaultAndSwitchable() {
+    void clearViewIsOffByDefaultAndSwitchable() {  // the owner prefers the original look (2026-12-12)
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
-        QVERIFY(app.session().clearView());
-        QVERIFY(app.session().settings().clearView);
+        QVERIFY(!app.session().clearView());
+        QVERIFY(!app.session().settings().clearView);
         app.window()->setProperty("currentScreen", QStringLiteral("settings"));
         auto* sw = find<QQuickItem>(app, "settings.clearView");
         QVERIFY(sw);
         QTRY_VERIFY(sw->isVisible());
         click(app, sw);
-        QTRY_VERIFY(!app.session().clearView());
-        QVERIFY(!app.session().settings().clearView);
+        QTRY_VERIFY(app.session().clearView());
+        QVERIFY(app.session().settings().clearView);
+        QVERIFY(!find<QQuickItem>(app, "settings.contrast"));  // Balanced contrast is gone: Linear only
     }
 
     void holdingBShowsTheOriginal() {
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.session().setClearView(true);
         app.session().setRunning(true);
         auto* badge = find<QQuickItem>(app, "compareBadge");
         QVERIFY(badge);
@@ -1757,6 +1759,7 @@ private slots:
 
     void compareWhileStoppedChangesNoReading() {
         ViewfinderApp app;
+        app.session().setClearView(true);
         if (!showStoppedFrame(app)) QSKIP("no window system here");
         const ircam::LiveFrame before = *app.session().lastFrame();
         QTest::keyPress(app.window(), Qt::Key_B);
@@ -1766,26 +1769,6 @@ private slots:
         QCOMPARE(after.maximum, before.maximum);
         QCOMPARE(after.minimum, before.minimum);
         QVERIFY(after.thermal == before.thermal);
-        app.session().close();
-    }
-
-    void balancedRelabelsTheTape() {
-        ViewfinderApp app;
-        if (!showStoppedFrame(app)) QSKIP("no window system here");
-        app.session().setRunning(true);
-        auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
-        QVERIFY(app.session().balancedAvailable());
-        QVERIFY(tape->tagsShown());
-        app.session().setContrast(1);
-        QTRY_VERIFY(!app.session().lastFrame()->balancedLevels.empty());
-        QTRY_VERIFY(!tape->tagsShown());
-        const QStringList labels = tape->tickLabels();  // top (hot) to bottom (cold)
-        QVERIFY(labels.size() >= 2);
-        for (int i = 1; i < labels.size(); i++)
-            QVERIFY2(labels[i].split(' ').first().toDouble() <= labels[i - 1].split(' ').first().toDouble() + 1e-9,
-                     qPrintable(labels.join(", ")));
-        app.session().setContrast(0);
-        QTRY_VERIFY(tape->tagsShown());
         app.session().close();
     }
 
@@ -1808,13 +1791,12 @@ private slots:
 
     void compareWhileStoppedShowsTheOriginal() {
         ViewfinderApp app;
+        app.session().setClearView(true);  // B shows the original processing: no Clear view
         if (!showStoppedFrame(app)) QSKIP("no window system here");
-        app.session().setContrast(1);  // B shows the original processing: Linear, no Clear view
         QTest::qWait(50);
         const ircam::LiveFrame before = *app.session().lastFrame();
         QTest::keyPress(app.window(), Qt::Key_B);
         QTRY_VERIFY(app.session().lastFrame()->agc != before.agc);  // the frozen frame, processed the original way
-        QVERIFY(app.session().lastFrame()->balancedLevels.empty());
         QCOMPARE(app.session().lastFrame()->maximum, before.maximum);
         QVERIFY(app.session().lastFrame()->thermal == before.thermal);
         QTest::keyRelease(app.window(), Qt::Key_B);

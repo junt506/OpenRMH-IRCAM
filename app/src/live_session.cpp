@@ -241,17 +241,9 @@ void LiveSession::setClearView(bool on) {
 
 void LiveSession::setNoiseReduction(bool on) { setClearView(on); }
 
-void LiveSession::setContrast(int mode) {
-    settings_.contrast = mode == 1 ? 1 : 0;
-    emit stateChanged();
-}
-
 LiveViewSettings LiveSession::effectiveSettings() const {
     LiveViewSettings s = settings_;
-    if (compare_) {  // the original processing: no Clear view, Linear contrast
-        s.clearView = false;
-        s.contrast = 0;
-    }
+    if (compare_) s.clearView = false;  // the original processing: no Clear view
     return s;
 }
 

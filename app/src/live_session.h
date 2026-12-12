@@ -41,9 +41,6 @@ class LiveSession : public QObject {
     Q_PROPERTY(bool noiseReduction READ noiseReduction WRITE setNoiseReduction NOTIFY stateChanged)
     // While held (B): the original processing, Clear view skipped; the setting itself stays.
     Q_PROPERTY(bool compareOriginal READ compareOriginal WRITE setCompareOriginal NOTIFY stateChanged)
-    // Contrast: 0 Linear, 1 Balanced (plateau equalisation), only in the automatic range mode.
-    Q_PROPERTY(int contrast READ contrast WRITE setContrast NOTIFY stateChanged)
-    Q_PROPERTY(bool balancedAvailable READ balancedAvailable NOTIFY stateChanged)
     // "Invert Color Palette": the live, dual and colour-bar background palettes.
     Q_PROPERTY(bool invertLive READ invertLive WRITE setInvertLive NOTIFY stateChanged)
     Q_PROPERTY(bool invertDual READ invertDual WRITE setInvertDual NOTIFY stateChanged)
@@ -111,14 +108,11 @@ public:
     void setZoomLinked(bool on);  // on: fit now  // undo: both boxes back, clamped to the frame
     void setDualBox(QRectF box);
 
-    // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.
+    // Clear view: display-only grain reduction of the drawn image (new; off by default). Never touches measurements.
     bool clearView() const { return settings_.clearView; }
     void setClearView(bool on);
     bool noiseReduction() const { return clearView(); }
     bool compareOriginal() const { return compare_; }
-    int contrast() const { return settings_.contrast; }
-    void setContrast(int mode);
-    bool balancedAvailable() const { return !settings_.range.manual && !settings_.range.manualHigh && !settings_.range.manualLow; }
     void setCompareOriginal(bool on);
     LiveViewSettings effectiveSettings() const;  // what the pipeline runs with (the original's while comparing)
     void setNoiseReduction(bool on);

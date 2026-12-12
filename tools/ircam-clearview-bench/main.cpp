@@ -2,7 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 //
 // ircam-clearview-bench: measures Clear view (design 2026-12-12 Part C) on a real RAW recording, for tuning.
-// For each contrast mode and sharpening setting it runs the live pipeline with Clear view off and on over a window
+// For each sharpening setting it runs the live pipeline with Clear view off and on over a window
 // of frames and prints the display field's fine grain (RMS of a 5x5 high-pass) and flicker (median over pixels of the
 // frame-to-frame standard deviation), and the time per frame. Best on a still, low-contrast scene, camera on a stand.
 //
@@ -30,7 +30,7 @@ struct Metrics {
     double grain = 0.0, flicker = 0.0, msPerFrame = 0.0;
 };
 
-Metrics measure(const Frames& frames, const ircam::cam::FrameFormat& format, bool clearView, bool sharpening, int contrast,
+Metrics measure(const Frames& frames, const ircam::cam::FrameFormat& format, bool clearView, bool sharpening,
                 std::size_t first, std::size_t last) {
     std::string error;
     auto camera = ircam::setupLiveCamera(ircam::kThermalMasterP2, format.width, format.height, &error);
@@ -44,7 +44,6 @@ Metrics measure(const Frames& frames, const ircam::cam::FrameFormat& format, boo
     ircam::LiveViewSettings settings;
     settings.clearView = clearView;
     settings.sharpening = sharpening;
-    settings.contrast = contrast;
     std::vector<std::vector<std::uint16_t>> fields;
     std::uint32_t w = 0, h = 0;
     double ms = 0.0;
@@ -115,13 +114,11 @@ int main(int argc, char** argv) {
     const std::size_t last = std::min(frames.size() - 1, argc > 3 ? std::size_t(std::strtoul(argv[3], nullptr, 10)) : frames.size() - 1);
     const std::size_t first = std::min(last - 1, argc > 2 ? std::size_t(std::strtoul(argv[2], nullptr, 10)) : last / 2);
     std::printf("%zu frames; measuring %zu..%zu\n", frames.size(), first, last);
-    for (int contrast : {0, 1})
-        for (bool sharpening : {true, false}) {
-            const Metrics off = measure(frames, replay.format(), false, sharpening, contrast, first, last);
-            const Metrics on = measure(frames, replay.format(), true, sharpening, contrast, first, last);
-            std::printf("%-8s Y %-3s  grain %6.0f -> %6.0f (%.2fx less)   flicker %6.0f -> %6.0f (%.2fx less)   %.2f ms/frame\n",
-                        contrast ? "Balanced" : "Linear", sharpening ? "on" : "off", off.grain, on.grain, off.grain / on.grain, off.flicker,
-                        on.flicker, off.flicker / on.flicker, on.msPerFrame);
-        }
+    for (bool sharpening : {true, false}) {
+        const Metrics off = measure(frames, replay.format(), false, sharpening, first, last);
+        const Metrics on = measure(frames, replay.format(), true, sharpening, first, last);
+        std::printf("Y %-3s  grain %6.0f -> %6.0f (%.2fx less)   flicker %6.0f -> %6.0f (%.2fx less)   %.2f ms/frame\n", sharpening ? "on" : "off",
+                    off.grain, on.grain, off.grain / on.grain, off.flicker, on.flicker, off.flicker / on.flicker, on.msPerFrame);
+    }
     return 0;
 }

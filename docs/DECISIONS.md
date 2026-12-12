@@ -263,6 +263,12 @@ wants (design `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` Par
 **Consequences.** A clean picture by default, about 1.7 ms per frame. Balanced trades a straight scale for detail
 in flat scenes.
 
+**Superseded in part (2026-12-12, after the owner's camera check).**
+- The owner prefers the original picture: it has more grain but keeps more detail. Clear view is now **off** by
+  default, and its Settings switch stays.
+- Balanced "completely messed it up", so it is **removed**: the pipeline path, `plateau_equalization`, the tape
+  relabelling and the Settings combo. Linear is the only contrast.
+
 ## ADR-021 — Smart tracking (2026-12-12)
 
 **Context.** The owner asked for zoomed tiles that follow warm things automatically, for hunting with a fixed camera

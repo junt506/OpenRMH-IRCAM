@@ -3,7 +3,6 @@
 #include "ircam/live_pipeline.h"
 
 #include "ircam/clear_view.h"
-#include "ircam/plateau_equalization.h"
 
 #include <algorithm>
 #include <cmath>
@@ -150,7 +149,6 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
     frame_.minY = camera_.Tmin_Y;
 
     // Colour bar range and AGC, per range mode.
-    frame_.balancedLevels.clear();
     frame_.agc.assign(std::size_t(w) * h, 0);
     d.agcSharp.assign(std::size_t(w) * h, 0);
     std::uint16_t* agcTarget = s.sharpening ? d.agcSharp.data() : frame_.agc.data();
@@ -202,14 +200,6 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
         const double minAgc = manual || low ? static_cast<double>(colorBar_.minRange()) : barMin;
         RMH_IRThermalCamera_LinearAutomaticGainControlTemp(&camera_, agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0,
                                                            maxAgc, minAgc, s.unitScale, s.unitOffset);
-    } else if (s.contrast == 1) {
-        // Balanced (automatic range only): the palette spread by how common each temperature is.
-        colorBar_.setRange(static_cast<float>(barMax), static_cast<float>(barMin));
-        std::array<std::uint16_t, kPlateauLevels> rawLevels{};
-        plateauEqualize(agcSource, w * h, rawMin, rawMax, 4.0, agcTarget, &rawLevels);
-        for (std::uint16_t r : rawLevels)
-            frame_.balancedLevels.push_back(
-                (RMH_IRThermalCamera_ReadPixelTemperature(&camera_, r, camera_.ThermalCameraSupportPool) * s.unitScale) + s.unitOffset);
     } else {
         colorBar_.setRange(static_cast<float>(barMax), static_cast<float>(barMin));
         RMH_ImageProcessing_LinearAutomaticGainControlRaw(agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0, rawMax, rawMin);
