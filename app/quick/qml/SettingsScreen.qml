@@ -108,27 +108,10 @@ Rectangle {
             Switch {
                 objectName: "settings.clearView"
                 text: "Clear view: less grain, crisp edges (display only: readings never change)"
-                checked: settings.session ? settings.session.clearView : true
+                checked: settings.session ? settings.session.clearView : false
                 onToggled: settings.session.clearView = checked
                 font.family: Theme.numberFont
                 font.pixelSize: 12
-            }
-            Row {
-                spacing: 10
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Contrast (Balanced: spread by how common each temperature is; automatic range only)"
-                    color: Theme.text
-                    font.family: Theme.numberFont
-                    font.pixelSize: 12
-                }
-                ComboBox {
-                    objectName: "settings.contrast"
-                    model: ["Linear", "Balanced"]
-                    enabled: settings.session ? settings.session.balancedAvailable : false
-                    currentIndex: settings.session && settings.session.balancedAvailable ? settings.session.contrast : 0
-                    onActivated: (index) => settings.session.contrast = index
-                }
             }
             Row {
                 spacing: 10
@@ -166,6 +149,22 @@ Rectangle {
                 spacing: 10
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    text: "Mode (Hottest: one target, locked until it leaves; All: up to ten; Moving: only moving things)"
+                    color: Theme.text
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                ComboBox {
+                    objectName: "settings.trackingMode"
+                    model: ["Hottest", "All", "Moving"]
+                    currentIndex: settings.tracking ? settings.tracking.mode : 0
+                    onActivated: (index) => settings.tracking.mode = index
+                }
+            }
+            Row {
+                spacing: 10
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
                     text: "Preset (what counts as a target; no AI: it tunes, it does not recognise)"
                     color: Theme.text
                     font.family: Theme.numberFont
@@ -182,7 +181,7 @@ Rectangle {
                 spacing: 10
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Sensitivity: warmer than the surroundings by " +
+                    text: "Sensitivity: warmer than the room by " +
                           (settings.tracking ? (settings.tracking.sensitivity > 0 ? settings.tracking.sensitivity : settings.tracking.presetWarmth).toFixed(1) : "-") + " °C"
                     color: Theme.text
                     font.family: Theme.numberFont
@@ -200,7 +199,7 @@ Rectangle {
             // Custom's own limits (remembered between runs).
             Row {
                 objectName: "settings.trackingCustom"
-                visible: settings.tracking ? settings.tracking.preset === 5 : false
+                visible: settings.tracking ? settings.tracking.preset === settings.tracking.customPreset : false
                 spacing: 10
                 component Field: Text {
                     anchors.verticalCenter: parent.verticalCenter
@@ -210,7 +209,7 @@ Rectangle {
                 }
                 function store() {
                     const t = settings.tracking;
-                    t.setCustom(t.customWarmth, minArea.value, maxArea.value, minTemp.value, maxTemp.value, customMove.checked);
+                    t.setCustom(t.customWarmth, minArea.value, maxArea.value, minTemp.value, maxTemp.value);
                 }
                 Field { text: "Size (px)" }
                 SpinBox {
@@ -251,13 +250,6 @@ Rectangle {
                     value: settings.tracking ? Math.min(600, settings.tracking.customMaxTemp) : 600
                     editable: true
                     onValueModified: parent.store()
-                }
-                Switch {
-                    id: customMove
-                    objectName: "settings.customMovement"
-                    text: "Movement"
-                    checked: settings.tracking ? settings.tracking.customMovement : false
-                    onToggled: parent.store()
                 }
             }
 

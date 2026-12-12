@@ -13,7 +13,6 @@ add_executable(ircam_core_tests
     test_subpixel.cpp
     test_measurements.cpp
     test_clear_view.cpp
-    test_plateau_equalization.cpp
     test_warm_detector.cpp
     test_warm_tracker.cpp
     test_camera_profile.cpp

@@ -123,7 +123,7 @@ Item {
                 session: rail.session
             }
             Item { width: 1; height: 12 }
-            // Smart tracking (design 2026-12-12 Part B): on / off (G) and Movement.
+            // Smart tracking: on / off (G); the mode (Hottest, All, Moving) is chosen in the tracking panel.
             Row {
                 spacing: 8
                 component Toggle: Button {
@@ -143,15 +143,6 @@ Item {
                     onClicked: {
                         rail.tracking.enabled = !rail.tracking.enabled;
                         checked = Qt.binding(() => rail.tracking.enabled);
-                    }
-                }
-                Toggle {
-                    objectName: "rail.move"
-                    text: "MOVE"
-                    checked: rail.tracking ? rail.tracking.movement : false
-                    onClicked: {
-                        rail.tracking.movement = !rail.tracking.movement;
-                        checked = Qt.binding(() => rail.tracking.movement);
                     }
                 }
             }

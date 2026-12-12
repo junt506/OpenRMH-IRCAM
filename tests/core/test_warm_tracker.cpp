@@ -96,7 +96,7 @@ TEST_CASE("tracker: a dismissed target stays hidden until it leaves") {
     for (int k = 0; k < 30; k++) tr.update({at(80 + k % 2, 80)}, false, false);
     CHECK(tr.shown().empty());
     for (int k = 0; k < 40; k++) tr.update({}, false, false);  // it leaves
-    tr.update({at(80, 80)}, false, false);                     // and comes back: a new target
+    for (int k = 0; k < ircam::WarmTracker::kConfirmFrames; k++) tr.update({at(80, 80)}, false, false);  // back: a new target
     REQUIRE(tr.shown().size() == 1);
     CHECK(tr.shown()[0].id != id);
 }
@@ -182,8 +182,219 @@ TEST_CASE("tracker: a large lost track does not jump to a far object") {
 TEST_CASE("tracker: ids keep increasing after a reset") {
     ircam::WarmTracker tr;
     tr.update({at(50, 50)}, false, false);
-    const int first = tr.shown().front().id;
+    const int first = tr.tracks().front().id;
     tr.reset();
     tr.update({at(50, 50)}, false, false);
-    CHECK(tr.shown().front().id > first);
+    CHECK(tr.tracks().front().id > first);
+}
+
+namespace {
+
+ircam::WarmObject box(int x, int y, int w, int h) {
+    ircam::WarmObject o;
+    o.x = x;
+    o.y = y;
+    o.w = w;
+    o.h = h;
+    o.cx = x + (w - 1) / 2.0;
+    o.cy = y + (h - 1) / 2.0;
+    o.area = w * h;
+    o.peak = 31.0;
+    o.warmth = 9.0;
+    return o;
+}
+
+}  // namespace
+
+TEST_CASE("tracker: a flicker never gets a tile") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < ircam::WarmTracker::kConfirmFrames - 1; k++) {
+        tr.update({at(100, 100)}, false, false);
+        CHECK(tr.shown().empty());
+    }
+    tr.update({}, false, false);
+    CHECK(tr.shown().empty());
+    CHECK(tr.tracks().empty());  // a tentative track missing a frame ends at once
+    for (int k = 0; k < ircam::WarmTracker::kConfirmFrames; k++) tr.update({at(100, 100)}, false, false);
+    CHECK(tr.shown().size() == 1);  // seen three frames in a row: shown
+}
+
+TEST_CASE("tracker: a piece inside a tracked box starts no track") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({box(80, 40, 80, 120)}, false, false);
+    REQUIRE(tr.tracks().size() == 1);
+    for (int k = 0; k < 10; k++) tr.update({box(84, 40, 76, 120), box(100, 60, 12, 12)}, false, false);  // a hand, split off
+    CHECK(tr.tracks().size() == 1);
+    CHECK(tr.shown().size() == 1);
+    for (int k = 0; k < ircam::WarmTracker::kConfirmFrames - 1; k++)  // a piece apart for a moment: no tile either
+        tr.update({box(90, 40, 70, 120), box(60, 100, 8, 20)}, false, false);
+    tr.update({box(90, 40, 70, 120)}, false, false);
+    CHECK(tr.shown().size() == 1);
+}
+
+TEST_CASE("tracker: a blob that grows keeps its track") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({box(100, 60, 40, 40)}, false, false);
+    const int id = tr.shown().front().id;
+    for (int k = 0; k < 5; k++) tr.update({box(100, 60, 100, 100)}, false, false);  // the rest of the body warms into view
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown().front().id == id);
+}
+
+TEST_CASE("tracker: boxes move smoothly") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({box(100, 60, 20, 20)}, false, false);
+    REQUIRE(tr.shown().front().x == 100);
+    tr.update({box(110, 60, 20, 20)}, false, false);
+    CHECK(tr.shown().front().x == 105);  // half way this frame
+    for (int k = 0; k < 10; k++) tr.update({box(110, 60, 20, 20)}, false, false);
+    CHECK(tr.shown().front().x == 110);  // and there soon after
+}
+
+// Hottest lock (design 2026-12-12 tracking lock): one target, the hottest, until it leaves.
+namespace {
+
+ircam::WarmObject hot(double cx, double cy, double peak) {
+    ircam::WarmObject o = at(cx, cy, 100);
+    o.peak = peak;
+    return o;
+}
+
+int idNear(const ircam::WarmTracker& tr, double x, double y) {
+    const ircam::WarmTrack* t = nearest(tr.tracks(), x, y);
+    return t ? t->id : 0;
+}
+
+}  // namespace
+
+TEST_CASE("lock: picks the hottest and stays when a hotter one appears") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    const int b = idNear(tr, 180, 100);
+    REQUIRE(tr.lockedId() == b);
+    for (int k = 0; k < 20; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36), hot(120, 150, 45)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == b);
+    const auto shown = tr.shown();
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0].id == b);
+    CHECK(shown[0].slot == 0);
+}
+
+TEST_CASE("lock: leaving the frame releases, then the hottest after the wait") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 5; k++) tr.update({hot(60, 60, 33), hot(230 + 4 * k, 100, 36)}, false, false, 256, 192);
+    const int a = idNear(tr, 60, 60);
+    REQUIRE(tr.lockedId() != a);
+    int frames = 0;
+    while (tr.lockedId() != 0 && frames < 10) {  // it runs out of the right edge
+        tr.update({hot(60, 60, 33)}, false, false, 256, 192);
+        frames++;
+    }
+    CHECK(frames <= 3);  // released at once, not after the grace
+    for (int k = 1; k < ircam::WarmTracker::kRelockFrames; k++) {
+        tr.update({hot(60, 60, 33)}, false, false, 256, 192);
+        CHECK(tr.lockedId() == 0);  // a short wait before the next target
+    }
+    tr.update({hot(60, 60, 33)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == a);
+}
+
+TEST_CASE("lock: lockAt moves the lock; a point on nothing changes nothing") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    const int a = idNear(tr, 60, 60), b = idNear(tr, 180, 100);
+    REQUIRE(tr.lockedId() == b);
+    CHECK(tr.lockAt(61, 59));
+    CHECK(tr.lockedId() == a);
+    CHECK_FALSE(tr.lockAt(5, 185));
+    CHECK(tr.lockedId() == a);
+    for (int k = 0; k < 10; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == a);  // the chosen target stays, though the other is hotter
+}
+
+TEST_CASE("lock: dismiss moves to the next hottest at once") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    const int a = idNear(tr, 60, 60), b = idNear(tr, 180, 100);
+    REQUIRE(tr.lockedId() == b);
+    tr.dismiss(b);
+    CHECK(tr.lockedId() == a);
+    for (int k = 0; k < 5; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == a);
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown()[0].id == a);
+}
+
+TEST_CASE("lock: only the locked track has a slot; candidates are the others") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36), hot(120, 150, 30)}, false, false, 256, 192);
+    CHECK(tr.shown().size() == 1);
+    const auto c = tr.candidates();
+    CHECK(c.size() == 2);
+    for (const auto& t : c) CHECK(t.id != tr.lockedId());
+    tr.setSingle(false);  // ALL: everyone shown again
+    CHECK(tr.shown().size() == 3);
+}
+
+TEST_CASE("lock: lock(id) chooses that target; an unknown id changes nothing") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    const int a = idNear(tr, 60, 60), b = idNear(tr, 180, 100);
+    REQUIRE(tr.lockedId() == b);
+    CHECK(tr.lock(a));
+    CHECK(tr.lockedId() == a);
+    CHECK_FALSE(tr.lock(999));
+    CHECK(tr.lockedId() == a);
+}
+
+// Final review fixes (2026-12-12).
+TEST_CASE("tracker: a small object left inside a vanished target's box does not take its track") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 5; k++) tr.update({box(80, 20, 100, 160)}, false, false, 256, 192);  // a person, locked
+    const int person = tr.lockedId();
+    REQUIRE(person != 0);
+    for (int k = 0; k < 40; k++) tr.update({box(122, 92, 20, 15)}, false, false, 256, 192);  // only a warm seat is left
+    for (const auto& t : tr.tracks())
+        if (t.id == person) CHECK(t.misses > 0);  // never matched to the seat
+    CHECK(tr.lockedId() != person);
+}
+
+TEST_CASE("tracker: a target fading out at the frame's edge ends at once") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 5; k++) tr.update({box(200, 60, 56, 80)}, false, false, 256, 192);  // standing at the right edge
+    REQUIRE(tr.lockedId() != 0);
+    int frames = 0;
+    while (tr.lockedId() != 0 && frames < 30) {  // no longer detected (it left), no velocity
+        tr.update({}, false, false, 256, 192);
+        frames++;
+    }
+    CHECK(frames <= 3);
+}
+
+TEST_CASE("lock: candidates are only targets seen this frame") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    REQUIRE(tr.candidates().size() == 1);
+    tr.update({hot(180, 100, 36)}, false, false, 256, 192);  // the other one has gone (its track coasts)
+    CHECK(tr.candidates().empty());
+}
+
+TEST_CASE("tracker: a close target spanning the frame survives a short miss") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 5; k++) tr.update({box(40, 0, 180, 192)}, false, false, 256, 192);  // top to bottom, still
+    const int id = tr.lockedId();
+    REQUIRE(id != 0);
+    for (int k = 0; k < 3; k++) tr.update({}, false, false, 256, 192);  // the detector misses it for three frames
+    tr.update({box(40, 0, 180, 192)}, false, false, 256, 192);
+    CHECK(tr.lockedId() == id);
 }

@@ -3,7 +3,7 @@
 //
 // Smart tracking (design 2026-12-12 Part B): things warmer than their surroundings, found in a frame's temperature
 // field (WarmDetector) and followed over time (WarmTracker). No AI: presets tune what counts as a target (warmth over
-// the surroundings, size, plausible surface temperature, movement), not what it is. Reads temperatures only.
+// the room, size, plausible surface temperature), not what it is. Reads temperatures only.
 #pragma once
 
 #include <array>
@@ -19,24 +19,30 @@ struct WarmPreset {
     int minArea, maxArea;      // pixels at 256 x 192 (scaled by the frame's pixel count)
     double minTemp, maxTemp;   // plausible surface temperature, deg C
     bool aboveAmbient;         // minTemp is "ambient + 3" instead (Electronics)
-    bool movement;             // Movement on by default
 };
 
-// Human, Animal, Electronics, Drone, Vehicle, Custom (index 5; its values come from the user).
-const std::array<WarmPreset, 6>& warmPresets();
-constexpr int kCustomPreset = 5;
+// Any, Human, Animal, Electronics, Drone, Vehicle, Custom (index 6; its values come from the user).
+const std::array<WarmPreset, 7>& warmPresets();
+constexpr int kCustomPreset = 6;
 
 struct WarmObject {
     double cx = 0, cy = 0;            // centroid, image pixels
     int x = 0, y = 0, w = 0, h = 0;   // bounding box
     int area = 0;
     double peak = 0;                  // hottest temperature, deg C
-    double warmth = 0;                // the most it stands out from its surroundings, deg C
+    double warmth = 0;                // how much its hottest point stands out from the room, deg C
     bool moving = false;              // against the still background (computed when movement is asked for)
 };
 
+// Whole objects (design 2026-12-12 tracking lock): a region is everything connected that is at least half the
+// warmth above the room (the 30th percentile of the frame) and holds a pixel a full warmth above it, so a person is
+// one object, clothes included. A region too big for the preset, or along two of the frame's edges, is cut at its own
+// median: a gradient (not clearly warmer than the ring around it) always splits; otherwise it stays whole when its
+// hotter parts reach its outer edge (a close person's face and arms) and splits when they lie deep inside it (a person
+// on a warm wall), up to kMaxSplits times. Regions whose boxes overlap or nearly touch merge.
 class WarmDetector {
 public:
+    static constexpr int kMaxSplits = 4;
     // The warm objects of one frame. warmthOverride > 0 replaces the preset's warmth (the sensitivity slider).
     std::vector<WarmObject> detect(std::span<const float> celsius, std::uint32_t width, std::uint32_t height, const WarmPreset& preset,
                                    double warmthOverride, bool movement);
@@ -44,13 +50,18 @@ public:
     void reset();
 
 private:
+    // The connected parts (8-neighbours) of `pool` at or above `floor` that hold a pixel at or above `seed`.
+    void regions(std::span<const float> t, const std::vector<int>& pool, double floor, double seed, std::vector<std::vector<int>>& out);
+    double ringContrast(std::span<const float> t, const std::vector<int>& px);  // its mean minus a ring's outside it
+    bool wide(const std::vector<int>& px) const;  // touching two frame edges (maybe a gradient or a warm wall)
+    // Whether any of the parts lies within kOutline pixels of the region's outer edge (not the frame's edge).
+    bool nearOutline(const std::vector<int>& region, const std::vector<std::vector<int>>& parts);
+
     std::uint32_t w_ = 0, h_ = 0;
     bool paused_ = false;
-    std::vector<double> integral_;
-    std::vector<float> background_, slow_, previous_, sample_;
-    std::vector<int> queue_, start_, members_;
-    std::vector<std::uint8_t> grown_;
-    std::vector<int> labels_, parent_;
+    std::vector<float> slow_, previous_, sample_;
+    std::vector<int> all_, queue_, pool_, seen_, inside_;
+    int poolMark_ = 0, seenMark_ = 0, insideMark_ = 0;
     std::vector<std::uint8_t> moving_;
 };
 
@@ -61,7 +72,10 @@ struct WarmTrack {
     int x = 0, y = 0, w = 0, h = 0, area = 0;
     double peak = 0, warmth = 0;
     bool pinned = false, lost = false, dismissed = false;
+    bool confirmed = false;              // seen kConfirmFrames frames in a row: only confirmed tracks are shown
+    bool atEdge = false;                 // its object last touched the frame's edge: unseen, it has left
     int age = 0, misses = 0;
+    double sx = 0, sy = 0, sw = 0, sh = 0;  // the steady box (x, y, w, h are it, rounded)
 };
 
 // Follows warm objects over time. A track never switches to another object; it keeps its object through a short
@@ -70,21 +84,35 @@ struct WarmTrack {
 // With movementRequired only moving objects start tracks (not while the camera moves); a track keeps a still object.
 class WarmTracker {
 public:
-    static constexpr int kMaxShown = 10, kGraceFrames = 25;
+    static constexpr int kMaxShown = 10, kGraceFrames = 25, kConfirmFrames = 3, kEdgeMisses = 2;
 
     // width x height: the frame (0: unknown). Known, it keeps tracks on it: an unpinned track coasting out of it ends.
     const std::vector<WarmTrack>& update(const std::vector<WarmObject>& objects, bool movementRequired, bool movementPaused,
                                          std::uint32_t width = 0, std::uint32_t height = 0);
     void pin(int id, bool on);
-    void dismiss(int id);
+    void dismiss(int id);  // while single and locked on it: the lock moves to the next hottest at once
     void reset();
     std::vector<WarmTrack> shown() const;  // in slot order
     const std::vector<WarmTrack>& tracks() const { return tracks_; }
 
+    // Hottest lock (design 2026-12-12 tracking lock): only the locked track is shown (slot 0). It locks the hottest
+    // confirmed track, keeps it while it lasts (whatever turns up hotter), and kRelockFrames after it ends locks the
+    // hottest again. lockAt moves the lock to the track at (or within 20 px of) a point; false if there is none.
+    static constexpr int kRelockFrames = 12;
+    void setSingle(bool on);
+    bool single() const { return single_; }
+    bool lockAt(double x, double y);
+    bool lock(int id);  // the confirmed, not dismissed track with this id; false if there is none
+    int lockedId() const { return lockedId_; }
+    std::vector<WarmTrack> candidates() const;  // single: the other confirmed, shown-able tracks seen this frame
+
 private:
     void assignSlots();
+    void lockHottest();
     std::vector<WarmTrack> tracks_;
     int nextId_ = 1;
+    bool single_ = false;
+    int lockedId_ = 0, relockWait_ = 0;
 };
 
 }  // namespace ircam

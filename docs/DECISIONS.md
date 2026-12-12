@@ -263,6 +263,12 @@ wants (design `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` Par
 **Consequences.** A clean picture by default, about 1.7 ms per frame. Balanced trades a straight scale for detail
 in flat scenes.
 
+**Superseded in part (2026-12-12, after the owner's camera check).**
+- The owner prefers the original picture: it has more grain but keeps more detail. Clear view is now **off** by
+  default, and its Settings switch stays.
+- Balanced "completely messed it up", so it is **removed**: the pipeline path, `plateau_equalization`, the tape
+  relabelling and the Settings combo. Linear is the only contrast.
+
 ## ADR-021 — Smart tracking (2026-12-12)
 
 **Context.** The owner asked for zoomed tiles that follow warm things automatically, for hunting with a fixed camera
@@ -282,4 +288,60 @@ and for components on a desk (design `docs/superpowers/specs/2026-12-12-tracking
 - The presets tune what counts as a target, not what it is. Readings are never touched.
 **Consequences.** Hands-free watching of several warm things at once. Preset values are starting points, to be tuned
 with the owner's recordings.
+
+## ADR-022 — Whole objects and a Hottest lock (2026-12-12)
+
+**Context.** On the owner's first camera check, tracking cut a person standing close into pieces: arm, shoulder,
+legs and scraps of shirt. Each piece got its own tile, the pieces changed every frame, and the tiles piled up. The
+owner asked for one simple mode that tracks only the hottest thing until it leaves. The owner also couldn't tell
+TRACK from MOVE. They chose "smarter grouping, no AI" over an AI detector. Design:
+`docs/superpowers/specs/2026-12-12-tracking-lock-design.md`.
+
+**Decision.** This supersedes ADR-021's detection, Movement button and presets.
+- **Room-referenced regions.**
+  - The room is the 30th percentile of the frame, so a person may fill more than half of it.
+  - An object is an 8-connected region at least ½·warmth above the room that holds a pixel a full warmth above it,
+    so clothes and skin are one person.
+- **Splitting.** A region that is too big for the preset, or that lies along two frame edges, is cut at its own
+  median temperature, up to 4 times. What happens next depends on the region:
+  - **A gradient** (not a full warmth above a ring 2–5 px outside it) always splits.
+  - **Hotter parts within 8 px of its outer edge** (a close person's face, arms and legs) mean it stays whole, up to
+    1.5× the preset's largest size (90 % of the frame at most).
+  - **Hotter parts deep inside it** (a person in front of a warm wall) mean it splits into those parts.
+  - **No hotter parts at all:** it stays whole only if it fits the preset.
+  - **Known limit:** a person filling more than about 70 % of the frame can still split, because the 30th-percentile
+    "room" then falls on their clothes. A lower percentile pulled an uneven room into the body on the HC-1
+    recording.
+- **Merging.** Regions whose boxes overlap or nearly touch merge into one object.
+- **Preset temperature checks.** The minimum applies to the hottest point (a person shows some skin). The maximum
+  applies to the 90th-percentile temperature, so a person holding a hot mug still counts.
+- **Presets.** A new first preset, **Any**, is the default.
+- **Rejected: a per-pixel edge-step test.** Real P2 edges spread over about a dozen pixels, at 0.15–0.4 °C per pixel
+  (measured with `ircam-tracking-bench` on the HC-1 recording). The test threw real bodies away.
+- **Tracker.**
+  - A track is shown only after 3 frames in a row.
+  - A piece inside a tracked box starts no track of its own.
+  - A box that grows or shrinks keeps its track: the smaller box is at least half inside the other.
+  - Boxes move half way to the object each frame.
+  - An object smaller than a fifth of a track never takes that track, so a seat left where a person stood does not
+    steal the lock.
+  - A track whose object last touched one frame edge, or an edge it was moving towards, ends after 2 missed frames:
+    it left.
+- **Hottest lock** (`WarmTracker::setSingle`):
+  - It locks the hottest confirmed track and keeps it, whatever turns up hotter, until its track ends: the target
+    leaves the frame or is unseen for 25 frames.
+  - 12 frames later it locks the hottest again.
+  - A LOCK chip on any other target seen in this frame moves the lock there (`lock(id)`). Chips are kept by id
+    across frames, so a click survives the 25-a-second updates.
+  - Right-clicking the tile skips to the next hottest.
+- **One mode choice:** HOTTEST (the default), ALL or MOVING, in the tracking panel and in Settings. The rail keeps
+  TRACK only. Presets no longer change the mode, and the per-preset Movement setting is gone.
+
+**Consequences.**
+- One box per person, and a lock that stays put.
+- The trade-offs:
+  - two people touching become one object;
+  - a large warm region in the middle of the frame, within the preset's size, is one object;
+  - nothing here knows what a thing is: presets tune size and temperature.
+- **Cost:** about 0.3–0.45 ms per frame on the bench.
 

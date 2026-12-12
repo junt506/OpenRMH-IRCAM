@@ -498,9 +498,9 @@ private slots:
         auto* noise = find<QQuickItem>(app, "settings.clearView");
         auto* smoothing = find<QQuickItem>(app, "smoothing");
         QVERIFY(noise && smoothing);
-        QVERIFY(noise->property("checked").toBool());
+        QVERIFY(!noise->property("checked").toBool());  // off by default (the owner prefers the original look)
         click(app, noise);
-        QTRY_VERIFY(!app.session().noiseReduction());
+        QTRY_VERIFY(app.session().noiseReduction());
         QVERIFY(QMetaObject::invokeMethod(smoothing, "activated", Q_ARG(int, 2)));  // Lanczos-3
         QCOMPARE(app.session().smoothUpscale(), ircam::render::Upscale::Lanczos3);
         QCOMPARE(smoothing->property("currentIndex").toInt(), 2);
@@ -1724,23 +1724,25 @@ private slots:
         QCOMPARE(app.trackers().zoomStickyThreshold(), 0.7);
     }
 
-    void clearViewIsOnByDefaultAndSwitchable() {
+    void clearViewIsOffByDefaultAndSwitchable() {  // the owner prefers the original look (2026-12-12)
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
-        QVERIFY(app.session().clearView());
-        QVERIFY(app.session().settings().clearView);
+        QVERIFY(!app.session().clearView());
+        QVERIFY(!app.session().settings().clearView);
         app.window()->setProperty("currentScreen", QStringLiteral("settings"));
         auto* sw = find<QQuickItem>(app, "settings.clearView");
         QVERIFY(sw);
         QTRY_VERIFY(sw->isVisible());
         click(app, sw);
-        QTRY_VERIFY(!app.session().clearView());
-        QVERIFY(!app.session().settings().clearView);
+        QTRY_VERIFY(app.session().clearView());
+        QVERIFY(app.session().settings().clearView);
+        QVERIFY(!find<QQuickItem>(app, "settings.contrast"));  // Balanced contrast is gone: Linear only
     }
 
     void holdingBShowsTheOriginal() {
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.session().setClearView(true);
         app.session().setRunning(true);
         auto* badge = find<QQuickItem>(app, "compareBadge");
         QVERIFY(badge);
@@ -1757,6 +1759,7 @@ private slots:
 
     void compareWhileStoppedChangesNoReading() {
         ViewfinderApp app;
+        app.session().setClearView(true);
         if (!showStoppedFrame(app)) QSKIP("no window system here");
         const ircam::LiveFrame before = *app.session().lastFrame();
         QTest::keyPress(app.window(), Qt::Key_B);
@@ -1766,26 +1769,6 @@ private slots:
         QCOMPARE(after.maximum, before.maximum);
         QCOMPARE(after.minimum, before.minimum);
         QVERIFY(after.thermal == before.thermal);
-        app.session().close();
-    }
-
-    void balancedRelabelsTheTape() {
-        ViewfinderApp app;
-        if (!showStoppedFrame(app)) QSKIP("no window system here");
-        app.session().setRunning(true);
-        auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
-        QVERIFY(app.session().balancedAvailable());
-        QVERIFY(tape->tagsShown());
-        app.session().setContrast(1);
-        QTRY_VERIFY(!app.session().lastFrame()->balancedLevels.empty());
-        QTRY_VERIFY(!tape->tagsShown());
-        const QStringList labels = tape->tickLabels();  // top (hot) to bottom (cold)
-        QVERIFY(labels.size() >= 2);
-        for (int i = 1; i < labels.size(); i++)
-            QVERIFY2(labels[i].split(' ').first().toDouble() <= labels[i - 1].split(' ').first().toDouble() + 1e-9,
-                     qPrintable(labels.join(", ")));
-        app.session().setContrast(0);
-        QTRY_VERIFY(tape->tagsShown());
         app.session().close();
     }
 
@@ -1808,13 +1791,12 @@ private slots:
 
     void compareWhileStoppedShowsTheOriginal() {
         ViewfinderApp app;
+        app.session().setClearView(true);  // B shows the original processing: no Clear view
         if (!showStoppedFrame(app)) QSKIP("no window system here");
-        app.session().setContrast(1);  // B shows the original processing: Linear, no Clear view
         QTest::qWait(50);
         const ircam::LiveFrame before = *app.session().lastFrame();
         QTest::keyPress(app.window(), Qt::Key_B);
         QTRY_VERIFY(app.session().lastFrame()->agc != before.agc);  // the frozen frame, processed the original way
-        QVERIFY(app.session().lastFrame()->balancedLevels.empty());
         QCOMPARE(app.session().lastFrame()->maximum, before.maximum);
         QVERIFY(app.session().lastFrame()->thermal == before.thermal);
         QTest::keyRelease(app.window(), Qt::Key_B);
@@ -1832,19 +1814,94 @@ private slots:
         app.session().close();
     }
 
-    void railTrackAndMoveToggles() {
+    void railHasOnlyTrack() {  // one tracking button: the mode is chosen in the panel
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         auto* track = find<QObject>(app, "rail.track");
-        auto* move = find<QObject>(app, "rail.move");
-        QVERIFY(track && move);
+        QVERIFY(track);
+        QVERIFY(!find<QObject>(app, "rail.move"));
         QVERIFY(QMetaObject::invokeMethod(track, "clicked"));
         QVERIFY(app.tracking().enabled());
         QTRY_VERIFY(track->property("checked").toBool());
-        QVERIFY(QMetaObject::invokeMethod(move, "clicked"));
-        QVERIFY(app.tracking().movement());
         QVERIFY(QMetaObject::invokeMethod(track, "clicked"));
         QVERIFY(!app.tracking().enabled());
+    }
+
+    void panelModeButtons() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        auto* hottest = find<QQuickItem>(app, "trackingPanel.mode.hottest");
+        auto* all = find<QQuickItem>(app, "trackingPanel.mode.all");
+        auto* moving = find<QQuickItem>(app, "trackingPanel.mode.moving");
+        QVERIFY(hottest && all && moving);
+        QTRY_VERIFY(all->isVisible());
+        QCOMPARE(app.tracking().mode(), 0);
+        QVERIFY(hottest->property("checked").toBool());
+        click(app, all);
+        QTRY_COMPARE(app.tracking().mode(), 1);
+        QTRY_VERIFY(all->property("checked").toBool() && !hottest->property("checked").toBool());
+        click(app, moving);
+        QTRY_COMPARE(app.tracking().mode(), 2);
+        click(app, hottest);
+        QTRY_COMPARE(app.tracking().mode(), 0);
+        app.session().close();
+    }
+
+    void candidateChipLocks() {  // Hottest: the other targets show faintly, with a LOCK chip
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        QVariantMap locked = testTracks(1).first().toMap();
+        locked.insert(QStringLiteral("locked"), true);
+        const QVariantMap other{{QStringLiteral("id"), 7}, {QStringLiteral("box"), QRectF(150, 100, 20, 20)}};
+        app.tracking().setTestTracks({locked}, {other});
+        QQuickItem* badge = nullptr;
+        QTRY_VERIFY((badge = find<QQuickItem>(app, "tracking.tile.1.locked")) && badge->isVisible());
+        QQuickItem* chip = nullptr;
+        QTRY_VERIFY((chip = find<QQuickItem>(app, "tracking.candidate.7.lock")) && chip->isVisible());
+        QVERIFY(find<QQuickItem>(app, "tracking.candidate.7"));
+        click(app, chip);
+        QTRY_COMPARE(app.tracking().tracks().first().toMap().value(QStringLiteral("id")).toInt(), 7);
+        QCOMPARE(app.tracking().candidates().size(), 1);
+        QCOMPARE(app.tracking().candidates().first().toMap().value(QStringLiteral("id")).toInt(), 1);
+        app.session().close();
+    }
+
+    void candidateChipClicksSurviveNewFrames() {  // every camera frame republishes the candidates (25 a second)
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        QVariantMap locked = testTracks(1).first().toMap();
+        locked.insert(QStringLiteral("locked"), true);
+        auto other = [](double x) { return QVariantMap{{QStringLiteral("id"), 7}, {QStringLiteral("box"), QRectF(x, 100, 20, 20)}}; };
+        app.tracking().setTestTracks({locked}, {other(150)});
+        QQuickItem* chip = nullptr;
+        QTRY_VERIFY((chip = find<QQuickItem>(app, "tracking.candidate.7.lock")) && chip->isVisible());
+        const QPoint at = chip->mapToScene(QPointF(chip->width() / 2, chip->height() / 2)).toPoint();
+        QTest::mousePress(app.window(), Qt::LeftButton, {}, at);
+        app.tracking().setTestTracks({locked}, {other(150.4)});  // the next frame: the box moved a little
+        QTest::qWait(30);
+        QTest::mouseRelease(app.window(), Qt::LeftButton, {}, at);
+        QTRY_COMPARE(app.tracking().tracks().first().toMap().value(QStringLiteral("id")).toInt(), 7);
+        app.session().close();
+    }
+
+    void movingHintNamesTheMode() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* hint = find<QQuickItem>(app, "trackingPanel.hint");
+        QVERIFY(hint);
+        QVERIFY(hint->property("text").toString().contains(QStringLiteral("MOVING")));
     }
 
     void settingsTrackingControls() {
@@ -1855,19 +1912,24 @@ private slots:
         auto* slider = find<QObject>(app, "settings.trackingSensitivity");
         auto* custom = find<QQuickItem>(app, "settings.trackingCustom");
         QVERIFY(preset && slider && custom);
-        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 2)));
-        QCOMPARE(app.tracking().preset(), 2);  // Electronics
+        auto* mode = find<QObject>(app, "settings.trackingMode");
+        QVERIFY(mode);
+        QVERIFY(QMetaObject::invokeMethod(mode, "activated", Q_ARG(int, 1)));
+        QCOMPARE(app.tracking().mode(), 1);  // All
+        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 3)));
+        QCOMPARE(app.tracking().preset(), 3);  // Electronics
         QTRY_VERIFY(!custom->isVisible());
         slider->setProperty("value", 4.5);
         QVERIFY(QMetaObject::invokeMethod(slider, "moved"));
         QCOMPARE(app.tracking().sensitivity(), 4.5);
-        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 5)));  // Custom: its limits show
+        QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, ircam::kCustomPreset)));  // Custom: its limits show
         QTRY_VERIFY(custom->isVisible());
         auto* minArea = find<QObject>(app, "settings.customMinArea");
         QVERIFY(minArea);
         minArea->setProperty("value", 25);
         QVERIFY(QMetaObject::invokeMethod(minArea, "valueModified"));
         QCOMPARE(app.tracking().customMinArea(), 25);
+        QVERIFY(!find<QObject>(app, "settings.customMovement"));  // the mode replaces it
     }
 
     static QVariantList testTracks(int n) {
@@ -1891,7 +1953,7 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         app.window()->resize(1000, 560);
-        app.tracking().setPreset(0);  // Human: the synthetic 34 degC disc
+        app.tracking().setPreset(1);  // Human: the synthetic 34 degC disc
         app.tracking().setEnabled(true);
         QVERIFY(openSynthetic(app));
         QQuickItem* tile = nullptr;
@@ -1959,7 +2021,7 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         app.window()->resize(1000, 560);
-        app.tracking().setPreset(0);
+        app.tracking().setPreset(1);  // Human
         app.tracking().setEnabled(true);
         QVERIFY(openSynthetic(app));
         QQuickItem* tile = nullptr;

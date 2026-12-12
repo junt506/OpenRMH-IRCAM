@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
-// The smart-tracking panel (design 2026-12-12 Part B): the preset and sensitivity, and up to ten tiles in one column
+// The smart-tracking panel (design 2026-12-12 Part B, tracking lock): the mode, the preset and sensitivity, and up to
+// ten tiles (one in Hottest) in one column
 // (1-4 targets) or two (from the fifth, back to one after three seconds at four or fewer). Tiles keep their place by
 // track; new ones slide in, the others make room, an ended one fades out over a second.
 import QtQuick
@@ -19,7 +20,7 @@ Item {
     // The tiles fill the panel without running off it: for the tiles shown, the column count (at least `columns`,
     // at most 3 for a wide, short panel) that gives the largest tiles, each sized by width and by height.
     readonly property int shown: Math.max(1, rowModel.count)
-    readonly property real gridHeight: Math.max(0, height - header.height - 4 - (hint.visible ? hint.height + 4 : 0))
+    readonly property real gridHeight: Math.max(0, height - header.y - header.height - 4 - (hint.visible ? hint.height + 4 : 0))
     function tileSizeFor(c) {
         const rowsNeeded = Math.ceil(shown / c);
         const byWidth = (width - (c - 1) * spacing) / c;
@@ -61,7 +62,7 @@ Item {
             seen[t.id] = true;
             const fields = {trackId: t.id, slot: t.slot, colour: String(t.colour), bx: t.box.x, by: t.box.y, bw: t.box.width,
                             bh: t.box.height, cx: t.centre.x, cy: t.centre.y, label: t.label, pinned: t.pinned, lost: t.lost,
-                            ending: false, endedAt: 0};
+                            locked: t.locked === true, ending: false, endedAt: 0};
             let found = -1;
             for (let i = 0; i < rowModel.count; i++)
                 if (rowModel.get(i).trackId === t.id) { found = i; break; }
@@ -104,8 +105,38 @@ Item {
     }
 
     Rectangle { anchors.fill: parent; color: Theme.charcoal }
+    // The mode: HOTTEST (one target, locked until it leaves), ALL (up to ten), MOVING (only moving things start).
+    Item {
+        id: modes
+        width: parent.width
+        height: 28
+        Repeater {
+            model: [["HOTTEST", "hottest"], ["ALL", "all"], ["MOVING", "moving"]]
+            Button {
+                required property int index
+                required property var modelData
+                objectName: "trackingPanel.mode." + modelData[1]
+                text: modelData[0]
+                x: index * (width + 2)
+                width: Math.max(0, (modes.width - 4) / 3)
+                height: 26
+                checkable: true
+                checked: panel.tracking ? panel.tracking.mode === index : index === 0
+                onClicked: {
+                    panel.tracking.mode = index;
+                    checked = Qt.binding(() => panel.tracking.mode === index);
+                }
+                font.family: Theme.labelFont
+                font.pixelSize: 12
+                font.letterSpacing: 1
+                palette.button: checked ? Theme.lime : Theme.panel
+                palette.buttonText: checked ? Theme.charcoal : Theme.text
+            }
+        }
+    }
     Row {
         id: header
+        y: modes.height + 2
         width: parent.width
         height: 30
         spacing: 4
@@ -128,15 +159,16 @@ Item {
             value: panel.tracking ? (panel.tracking.sensitivity > 0 ? panel.tracking.sensitivity : panel.tracking.presetWarmth) : 1.5
             onMoved: panel.tracking.sensitivity = value
             ToolTip.visible: hovered
-            ToolTip.text: "Warmer than the surroundings by " + value.toFixed(1) + " °C"
+            ToolTip.text: "Warmer than the room by " + value.toFixed(1) + " °C"
         }
     }
     // Movement waits while the camera itself moves.
     Rectangle {
         id: hint
         objectName: "trackingPanel.hint"
-        visible: panel.tracking !== null && panel.tracking.movement && panel.tracking.movementPaused
-        y: header.height + 4
+        readonly property alias text: hintText.text
+        visible: panel.tracking !== null && panel.tracking.mode === 2 && panel.tracking.movementPaused
+        y: header.y + header.height + 4
         width: parent.width
         height: hintText.implicitHeight + 8
         radius: 4
@@ -148,7 +180,7 @@ Item {
             width: parent.width - 12
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
-            text: "Hold the camera still for MOVE"
+            text: "Hold the camera still for MOVING"
             color: Theme.lime
             font.family: Theme.numberFont
             font.pixelSize: 11
@@ -156,7 +188,7 @@ Item {
     }
     Flickable {
         id: flick
-        y: header.height + 4 + (hint.visible ? hint.height + 4 : 0)
+        y: header.y + header.height + 4 + (hint.visible ? hint.height + 4 : 0)
         width: parent.width
         height: parent.height - y
         clip: true

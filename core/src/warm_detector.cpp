@@ -13,8 +13,14 @@ constexpr double kSlowBackground = 0.2;   // the still background's update weigh
 constexpr double kMovingFloor = 1.0;      // deg C: a pixel moves if it differs from the still background by this much
 constexpr double kPausedFraction = 0.30;  // more of the frame moving than this: the camera moves
 constexpr double kObjectMoving = 0.10;    // an object moves if this share of its pixels moves
+constexpr double kRoomShare = 0.30;       // the room: this share of the frame is at or below it (a person may fill 70 %)
+constexpr double kStretch = 1.5;          // a whole object (hotter parts at its edge) may exceed the largest size this much
+constexpr double kHardShare = 0.90;       // ... but never fill more of the frame than this
+constexpr int kOutline = 8;               // pixels: a hotter part this close to a region's outer edge is part of it
+constexpr int kRingFrom = 2, kRingTo = 5; // the ring outside a region (pixels away), past the optics' blur
+constexpr double kTypical = 0.90;         // the share of an object's pixels at or under its "typical" temperature
 
-int find(std::vector<int>& parent, int a) {
+int findRoot(std::vector<int>& parent, int a) {
     while (parent[std::size_t(a)] != a) {
         parent[std::size_t(a)] = parent[std::size_t(parent[std::size_t(a)])];
         a = parent[std::size_t(a)];
@@ -24,14 +30,18 @@ int find(std::vector<int>& parent, int a) {
 
 }  // namespace
 
-const std::array<WarmPreset, 6>& warmPresets() {
-    static const std::array<WarmPreset, 6> presets{{
-        {"Human", 2.0, 40, 6000, 26.0, 38.0, false, false},
-        {"Animal", 1.5, 12, 8000, 20.0, 40.0, false, false},
-        {"Electronics", 3.0, 2, 2000, -1000.0, 1000.0, true, false},
-        {"Drone", 1.0, 2, 400, -1000.0, 1000.0, false, true},
-        {"Vehicle", 3.0, 200, 20000, 30.0, 120.0, false, false},
-        {"Custom", 1.5, 4, 8000, -1000.0, 1000.0, false, false},
+const std::array<WarmPreset, 7>& warmPresets() {
+    // Sizes are pixels at 256 x 192 (49152). A person close to the camera can fill more than half the frame. The temperature
+    // range applies to the hottest point (minTemp: a person shows some skin) and to the typical temperature
+    // (maxTemp: a person holding a hot mug is still a person; a 50 degC kettle is not).
+    static const std::array<WarmPreset, 7> presets{{
+        {"Any", 1.5, 2, 29491, -1000.0, 1000.0, false},
+        {"Human", 2.0, 40, 29491, 26.0, 38.0, false},
+        {"Animal", 1.5, 12, 24576, 20.0, 40.0, false},
+        {"Electronics", 3.0, 2, 4000, -1000.0, 1000.0, true},
+        {"Drone", 1.0, 2, 400, -1000.0, 1000.0, false},
+        {"Vehicle", 3.0, 200, 29491, 30.0, 120.0, false},
+        {"Custom", 1.5, 4, 24576, -1000.0, 1000.0, false},
     }};
     return presets;
 }
@@ -41,6 +51,123 @@ void WarmDetector::reset() {
     paused_ = false;
     slow_.clear();
     previous_.clear();
+}
+
+void WarmDetector::regions(std::span<const float> t, const std::vector<int>& pool, double floor, double seed,
+                           std::vector<std::vector<int>>& out) {
+    const int W = int(w_), H = int(h_);
+    poolMark_++;
+    seenMark_++;
+    for (int i : pool) pool_[std::size_t(i)] = poolMark_;
+    for (int start : pool) {
+        if (seen_[std::size_t(start)] == seenMark_ || double(t[std::size_t(start)]) < floor) continue;
+        seen_[std::size_t(start)] = seenMark_;
+        queue_.clear();
+        queue_.push_back(start);
+        bool seeded = false;
+        for (std::size_t q = 0; q < queue_.size(); q++) {
+            const int i = queue_[q], x = i % W, y = i / W;
+            seeded = seeded || double(t[std::size_t(i)]) >= seed;
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++) {
+                    const int nx = x + dx, ny = y + dy;
+                    if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                    const std::size_t j = std::size_t(ny) * std::size_t(W) + std::size_t(nx);
+                    if (pool_[j] != poolMark_ || seen_[j] == seenMark_ || double(t[j]) < floor) continue;
+                    seen_[j] = seenMark_;
+                    queue_.push_back(int(j));
+                }
+        }
+        if (seeded) out.push_back(queue_);
+    }
+}
+
+double WarmDetector::ringContrast(std::span<const float> t, const std::vector<int>& px) {
+    // The region's mean against the mean of a ring kRingFrom..kRingTo pixels outside it (grown layer by layer).
+    const int W = int(w_), H = int(h_);
+    insideMark_++;
+    seenMark_++;
+    double inside = 0.0;
+    for (int i : px) {
+        inside_[std::size_t(i)] = insideMark_;
+        seen_[std::size_t(i)] = seenMark_;
+        inside += t[std::size_t(i)];
+    }
+    inside /= double(px.size());
+    std::vector<int>& layer = queue_;
+    layer.assign(px.begin(), px.end());
+    std::vector<int> next;
+    double ring = 0.0;
+    std::size_t count = 0;
+    for (int d = 1; d <= kRingTo && !layer.empty(); d++) {
+        next.clear();
+        for (int i : layer) {
+            const int x = i % W, y = i / W;
+            const int around[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
+            for (int j : around) {
+                if (j < 0 || seen_[std::size_t(j)] == seenMark_) continue;
+                seen_[std::size_t(j)] = seenMark_;
+                next.push_back(j);
+                if (d >= kRingFrom) {
+                    ring += t[std::size_t(j)];
+                    count++;
+                }
+            }
+        }
+        layer.swap(next);
+    }
+    return count ? inside - ring / double(count) : 0.0;
+}
+
+bool WarmDetector::nearOutline(const std::vector<int>& region, const std::vector<std::vector<int>>& parts) {
+    // Layers kOutline deep into the region from its outer edge (where it meets cooler pixels, not the frame's edge).
+    const int W = int(w_), H = int(h_);
+    insideMark_++;
+    seenMark_++;
+    for (int i : region) inside_[std::size_t(i)] = insideMark_;
+    std::vector<int>& layer = queue_;
+    layer.clear();
+    for (int i : region) {
+        const int x = i % W, y = i / W;
+        const int around[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
+        for (int j : around)
+            if (j >= 0 && inside_[std::size_t(j)] != insideMark_) {
+                seen_[std::size_t(i)] = seenMark_;
+                layer.push_back(i);
+                break;
+            }
+    }
+    std::vector<int> next;
+    for (int d = 1; d < kOutline && !layer.empty(); d++) {
+        next.clear();
+        for (int i : layer) {
+            const int x = i % W, y = i / W;
+            const int around[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
+            for (int j : around) {
+                if (j < 0 || inside_[std::size_t(j)] != insideMark_ || seen_[std::size_t(j)] == seenMark_) continue;
+                seen_[std::size_t(j)] = seenMark_;
+                next.push_back(j);
+            }
+        }
+        layer.swap(next);
+    }
+    for (const auto& part : parts)
+        for (int i : part)
+            if (seen_[std::size_t(i)] == seenMark_) return true;
+    return false;
+}
+
+bool WarmDetector::wide(const std::vector<int>& px) const {
+    const int W = int(w_), H = int(h_);
+    bool left = false, right = false, top = false, bottom = false;
+    for (int i : px) {
+        const int x = i % W, y = i / W;
+        left = left || x == 0;
+        right = right || x == W - 1;
+        top = top || y == 0;
+        bottom = bottom || y == H - 1;
+    }
+    return int(left) + int(right) + int(top) + int(bottom) >= 2;
 }
 
 std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint32_t width, std::uint32_t height, const WarmPreset& p,
@@ -54,38 +181,24 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
         slow_.clear();
         previous_.clear();
         paused_ = false;
+        all_.resize(n);
+        for (std::size_t i = 0; i < n; i++) all_[i] = int(i);
+        pool_.assign(n, 0);
+        seen_.assign(n, 0);
+        inside_.assign(n, 0);
+        poolMark_ = seenMark_ = insideMark_ = 0;
     }
-    const int W = int(width), H = int(height);
+    const int W = int(width);
     const double warmth = warmthOverride > 0.0 ? warmthOverride : p.warmth;
     const double scale = double(n) / (256.0 * 192.0);
 
-    // Ambient: the frame's median (every 4th pixel).
+    // The room: the temperature kRoomShare of the frame is at or below (every 4th pixel), so a person filling more
+    // than half of it close up is still warmer than the room.
     sample_.clear();
     for (std::size_t i = 0; i < n; i += 4) sample_.push_back(t[i]);
-    std::nth_element(sample_.begin(), sample_.begin() + std::ptrdiff_t(sample_.size() / 2), sample_.end());
-    const double ambient = sample_[sample_.size() / 2];
-
-    // Surroundings: a box mean of the temperatures, clipped so warm targets do not raise their own surroundings.
-    const double clip = ambient + 2.0 * warmth;
-    const int r = std::max(8, std::min(W, H) / 8);
-    integral_.assign(std::size_t(W + 1) * (H + 1), 0.0);
-    for (int y = 0; y < H; y++) {
-        double row = 0.0;
-        for (int x = 0; x < W; x++) {
-            row += std::min(double(t[std::size_t(y) * width + x]), clip);
-            integral_[std::size_t(y + 1) * (W + 1) + x + 1] = integral_[std::size_t(y) * (W + 1) + x + 1] + row;
-        }
-    }
-    background_.resize(n);
-    for (int y = 0; y < H; y++) {
-        const int y0 = std::max(0, y - r), y1 = std::min(H, y + r + 1);
-        for (int x = 0; x < W; x++) {
-            const int x0 = std::max(0, x - r), x1 = std::min(W, x + r + 1);
-            const double sum = integral_[std::size_t(y1) * (W + 1) + x1] - integral_[std::size_t(y0) * (W + 1) + x1] -
-                               integral_[std::size_t(y1) * (W + 1) + x0] + integral_[std::size_t(y0) * (W + 1) + x0];
-            background_[std::size_t(y) * width + x] = float(sum / double((x1 - x0) * (y1 - y0)));
-        }
-    }
+    const std::size_t at = std::size_t(kRoomShare * double(sample_.size()));
+    std::nth_element(sample_.begin(), sample_.begin() + std::ptrdiff_t(at), sample_.end());
+    const double room = sample_[at];
 
     // Movement against a slowly updated still background; the camera itself moving shows as much of the frame
     // changing from one frame to the next.
@@ -102,114 +215,113 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
     }
     paused_ = double(changed) > kPausedFraction * double(n);
 
-    // Warm pixels, then 4-connected regions (union-find).
-    labels_.assign(n, -1);
-    parent_.clear();
-    for (int y = 0; y < H; y++)
-        for (int x = 0; x < W; x++) {
-            const std::size_t i = std::size_t(y) * width + x;
-            const double v = t[i];
-            if (v - background_[i] < warmth) continue;
-            const int left = x > 0 ? labels_[i - 1] : -1, up = y > 0 ? labels_[i - width] : -1;
-            if (left < 0 && up < 0) {
-                labels_[i] = int(parent_.size());
-                parent_.push_back(int(parent_.size()));
-            } else if (left >= 0 && up >= 0) {
-                const int a = find(parent_, left), b = find(parent_, up);
-                labels_[i] = std::min(a, b);
-                parent_[std::size_t(std::max(a, b))] = std::min(a, b);
-            } else {
-                labels_[i] = left >= 0 ? left : up;
-            }
-        }
-    struct Acc {
-        double sx = 0, sy = 0, peak = -std::numeric_limits<double>::infinity(), warmth = 0;
-        int area = 0, moving = 0, x0 = std::numeric_limits<int>::max(), y0 = std::numeric_limits<int>::max(), x1 = -1, y1 = -1;
+    // Regions half a warmth above the room holding a pixel a full warmth above it. One too big, or a wide one touching
+    // two frame edges that is not a full warmth above the ring around it (a gradient, a warm wall), is cut again at its
+    // own typical (median) temperature.
+    const double maxArea = p.maxArea * scale, minArea = std::max(1.0, p.minArea * scale);
+    const double wholeMax = std::min(kHardShare * double(n), kStretch * maxArea);  // a whole object kept past maxArea
+    struct Work {
+        std::vector<int> px;
+        double floor;
+        int depth;
     };
-    std::vector<Acc> acc(parent_.size());
-    for (int y = 0; y < H; y++)
-        for (int x = 0; x < W; x++) {
-            const std::size_t i = std::size_t(y) * width + x;
-            if (labels_[i] < 0) continue;
-            Acc& a = acc[std::size_t(find(parent_, labels_[i]))];
-            a.sx += x;
-            a.sy += y;
-            a.area++;
-            a.moving += moving_[i];
-            a.peak = std::max(a.peak, double(t[i]));
-            a.warmth = std::max(a.warmth, double(t[i]) - background_[i]);
-            a.x0 = std::min(a.x0, x);
-            a.y0 = std::min(a.y0, y);
-            a.x1 = std::max(a.x1, x);
-            a.y1 = std::max(a.y1, y);
+    std::vector<Work> work;
+    std::vector<std::vector<int>> parts, found;
+    regions(t, all_, room + 0.5 * warmth, room + warmth, parts);
+    for (auto& part : parts) work.push_back({std::move(part), room + 0.5 * warmth, 0});
+    while (!work.empty()) {
+        Work w = std::move(work.back());
+        work.pop_back();
+        const double area = double(w.px.size());
+        const bool tooBig = area > maxArea, along = wide(w.px);
+        if (!tooBig && !along) {
+            found.push_back(std::move(w.px));
+            continue;
         }
-    const double minArea = std::max(1.0, p.minArea * scale), maxArea = p.maxArea * scale;
-    // Each region grows into its connected pixels down to a little below its coolest starting pixel: a target's
-    // whole outline (a blurred edge started it, its core belongs to it), and the whole of a large warm area whose rim
-    // alone stood out (then dropped as too big). Its size, peak and warmth are those of the grown region, and the
-    // preset's temperature range applies to its peak (a 50 degC kettle is no person, whatever its edge reads).
-    grown_.assign(n, 0);
-    std::vector<double> coolest(acc.size(), std::numeric_limits<double>::infinity());
-    start_.assign(acc.size() + 1, 0);
-    for (std::size_t i = 0; i < n; i++)
-        if (labels_[i] >= 0) {
-            const std::size_t root = std::size_t(find(parent_, labels_[i]));
-            labels_[i] = int(root);
-            coolest[root] = std::min(coolest[root], double(t[i]));
-            start_[root + 1]++;
+        // Big, or along two frame edges: a close object, a warm wall with something on it, or a gradient. Cut it at
+        // its own median and look at the hotter parts: a gradient (not clearly above the ring around it) or a region
+        // past wholeMax always splits; otherwise hotter parts at its outer edge (a close person's face, hands and arms)
+        // mean the region is one object, and hotter parts deep inside it (a person on a warm wall) mean it is a
+        // background with objects on it.
+        const bool gradient = along && ringContrast(t, w.px) < warmth;
+        sample_.clear();
+        for (int i : w.px) sample_.push_back(t[std::size_t(i)]);
+        std::nth_element(sample_.begin(), sample_.begin() + std::ptrdiff_t(sample_.size() / 2), sample_.end());
+        const double floor = std::max(w.floor + 0.5 * warmth, double(sample_[sample_.size() / 2]) + 0.5 * warmth);
+        parts.clear();
+        regions(t, w.px, floor, floor + 0.5 * warmth, parts);
+        // No hotter parts at all: a uniform warm thing, whole if it fits the preset (too big: a warm wall or floor).
+        const bool whole = !gradient && area <= wholeMax && (parts.empty() ? !tooBig : nearOutline(w.px, parts));
+        if (whole) {
+            found.push_back(std::move(w.px));
+            continue;
         }
-    for (std::size_t k = 1; k < start_.size(); k++) start_[k] += start_[k - 1];
-    members_.assign(std::size_t(start_.back()), 0);
-    {
-        std::vector<int> fill(start_.begin(), start_.end() - 1);
-        for (std::size_t i = 0; i < n; i++)
-            if (labels_[i] >= 0) members_[std::size_t(fill[std::size_t(labels_[i])]++)] = int(i);
+        if (w.depth >= kMaxSplits) continue;
+        for (auto& part : parts) work.push_back({std::move(part), floor, w.depth + 1});
     }
-    const double peakMin = p.aboveAmbient ? ambient + 3.0 : p.minTemp;
-    for (std::size_t root = 0; root < acc.size(); root++) {
-        if (start_[root + 1] == start_[root]) continue;
-        const double floor = coolest[root] - 0.5 * warmth;
-        queue_.clear();
-        for (int k = start_[root]; k < start_[root + 1]; k++) {
-            const int i = members_[std::size_t(k)];
-            if (grown_[std::size_t(i)]) continue;  // already part of a neighbour's region
-            grown_[std::size_t(i)] = 1;
-            queue_.push_back(i);
+
+    // Regions whose boxes overlap or nearly touch are one object.
+    struct Box {
+        int x0, y0, x1, y1;
+    };
+    std::vector<Box> boxes;
+    for (const auto& px : found) {
+        Box b{std::numeric_limits<int>::max(), std::numeric_limits<int>::max(), -1, -1};
+        for (int i : px) {
+            const int x = i % W, y = i / W;
+            b = {std::min(b.x0, x), std::min(b.y0, y), std::max(b.x1, x), std::max(b.y1, y)};
         }
-        if (queue_.empty()) continue;
-        Acc g;
-        for (std::size_t q = 0; q < queue_.size() && double(queue_.size()) <= maxArea + 1.0; q++) {
-            const int i = queue_[q], x = i % W, y = i / W;
-            g.sx += x;
-            g.sy += y;
-            g.area++;
-            g.moving += moving_[std::size_t(i)];
-            g.peak = std::max(g.peak, double(t[std::size_t(i)]));
-            g.warmth = std::max(g.warmth, double(t[std::size_t(i)]) - background_[std::size_t(i)]);
-            g.x0 = std::min(g.x0, x);
-            g.y0 = std::min(g.y0, y);
-            g.x1 = std::max(g.x1, x);
-            g.y1 = std::max(g.y1, y);
-            const int next[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
-            for (int j : next) {
-                if (j < 0 || grown_[std::size_t(j)] || double(t[std::size_t(j)]) < floor) continue;
-                grown_[std::size_t(j)] = 1;
-                queue_.push_back(j);
+        boxes.push_back(b);
+    }
+    const int gap = std::max(2, int(std::lround(2.0 * std::sqrt(scale))));
+    std::vector<int> parent(found.size());
+    for (std::size_t k = 0; k < parent.size(); k++) parent[k] = int(k);
+    for (std::size_t a = 0; a < boxes.size(); a++)
+        for (std::size_t b = a + 1; b < boxes.size(); b++) {
+            const Box &A = boxes[a], &B = boxes[b];
+            if (A.x0 - gap <= B.x1 + 1 && B.x0 - gap <= A.x1 + 1 && A.y0 - gap <= B.y1 + 1 && B.y0 - gap <= A.y1 + 1) {
+                const int ra = findRoot(parent, int(a)), rb = findRoot(parent, int(b));
+                parent[std::size_t(std::max(ra, rb))] = std::min(ra, rb);
             }
         }
-        if (double(queue_.size()) > maxArea || g.area < minArea) continue;
-        if (g.peak < peakMin || g.peak > p.maxTemp) continue;
+    const double peakMin = p.aboveAmbient ? room + 3.0 : p.minTemp;
+    for (std::size_t root = 0; root < found.size(); root++) {
+        if (findRoot(parent, int(root)) != int(root)) continue;
+        double sx = 0, sy = 0, peak = -std::numeric_limits<double>::infinity();
+        int area = 0, moving = 0, x0 = std::numeric_limits<int>::max(), y0 = x0, x1 = -1, y1 = -1;
+        sample_.clear();
+        for (std::size_t k = 0; k < found.size(); k++) {
+            if (findRoot(parent, int(k)) != int(root)) continue;
+            for (int i : found[k]) {
+                const int x = i % W, y = i / W;
+                const double v = t[std::size_t(i)];
+                sx += x;
+                sy += y;
+                area++;
+                moving += moving_[std::size_t(i)];
+                peak = std::max(peak, v);
+                x0 = std::min(x0, x);
+                y0 = std::min(y0, y);
+                x1 = std::max(x1, x);
+                y1 = std::max(y1, y);
+                sample_.push_back(float(v));
+            }
+        }
+        if (area < minArea || area > wholeMax || peak < peakMin) continue;
+        const std::size_t k90 = std::min(sample_.size() - 1, std::size_t(kTypical * double(sample_.size())));
+        std::nth_element(sample_.begin(), sample_.begin() + std::ptrdiff_t(k90), sample_.end());
+        if (double(sample_[k90]) > p.maxTemp) continue;
         WarmObject o;
-        o.cx = g.sx / g.area;
-        o.cy = g.sy / g.area;
-        o.x = g.x0;
-        o.y = g.y0;
-        o.w = g.x1 - g.x0 + 1;
-        o.h = g.y1 - g.y0 + 1;
-        o.area = g.area;
-        o.peak = g.peak;
-        o.warmth = g.warmth;
-        o.moving = movement && double(g.moving) >= kObjectMoving * g.area;
+        o.cx = sx / area;
+        o.cy = sy / area;
+        o.x = x0;
+        o.y = y0;
+        o.w = x1 - x0 + 1;
+        o.h = y1 - y0 + 1;
+        o.area = area;
+        o.peak = peak;
+        o.warmth = peak - room;
+        o.moving = movement && double(moving) >= kObjectMoving * area;
         out.push_back(o);
     }
     return out;
