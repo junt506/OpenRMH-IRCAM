@@ -355,6 +355,46 @@ private slots:
         QCOMPARE(s.zoomBox().topLeft(), QPointF(40, 40));
     }
 
+    void fitWrapsTheDualBoxInTheFrameAspect() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        auto close = [](QRectF a, QRectF b) {
+            return std::abs(a.x() - b.x()) < 1e-6 && std::abs(a.y() - b.y()) < 1e-6 && std::abs(a.width() - b.width()) < 1e-6 &&
+                   std::abs(a.height() - b.height()) < 1e-6;
+        };
+        s.setDualBox(QRectF(100, 80, 40, 40));
+        s.fitZoomToDualBox();
+        QVERIFY2(close(s.zoomBox(), QRectF(120 - 80.0 / 3, 80, 160.0 / 3, 40)),
+                 qPrintable(QStringLiteral("%1,%2 %3x%4").arg(s.zoomBox().x()).arg(s.zoomBox().y()).arg(s.zoomBox().width()).arg(s.zoomBox().height())));
+        QVERIFY(s.zoomLinked());
+        s.setDualBox(QRectF(230, 150, 26, 40));  // at the edge: inside the frame, aspect kept
+        QVERIFY(s.zoomBox().right() <= 256 + 1e-9 && s.zoomBox().bottom() <= 192 + 1e-9);
+        QVERIFY(std::abs(s.zoomBox().width() / s.zoomBox().height() - 256.0 / 192.0) < 1e-9);
+        QVERIFY(s.zoomBox().contains(QRectF(230, 150, 26, 40)) || s.zoomBox().right() >= 255.999);
+        s.setDualBox(QRectF(10, 0, 100, 192));  // taller than the frame's aspect allows: the whole frame
+        QVERIFY(close(s.zoomBox(), QRectF(0, 0, 256, 192)));
+    }
+
+    void linkedZoomFollowsTheDualBox() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        s.setDualBox(QRectF(100, 80, 40, 40));
+        s.fitZoomToDualBox();
+        s.setDualBox(QRectF(40, 40, 60, 30));
+        QVERIFY(std::abs(s.zoomBox().center().x() - 70) < 1e-6 && std::abs(s.zoomBox().width() - 60) < 1e-6);
+        s.restoreBoxes(s.dualBox(), QRectF(20, 20, 32, 24));  // undo of the fit: no longer fitted, so unlinked
+        QVERIFY(!s.zoomLinked());
+        s.fitZoomToDualBox();
+        s.restoreBoxes(s.dualBox(), s.zoomBox());  // undo of something else: the fit holds, still linked
+        QVERIFY(s.zoomLinked());
+        s.setZoomBox(QRectF(10, 10, 32, 24));  // the user moves the zoom box: unlinked
+        QVERIFY(!s.zoomLinked());
+        s.setDualBox(QRectF(150, 100, 40, 40));
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 32, 24));
+    }
+
     void zoomBoxFollowsAFrameOfAnotherSize() {
         Rig r;
         QVERIFY(r.start());

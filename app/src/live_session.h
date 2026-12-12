@@ -49,6 +49,8 @@ class LiveSession : public QObject {
     Q_PROPERTY(bool wheelRotation READ wheelRotation WRITE setWheelRotation NOTIFY stateChanged)
     Q_PROPERTY(bool splitView READ splitView WRITE setSplitView NOTIFY stateChanged)
     Q_PROPERTY(QRectF zoomBox READ zoomBox NOTIFY stateChanged)
+    // "Fit"/"Linked": the zoom box fitted around the dual-palette box, following it while linked.
+    Q_PROPERTY(bool zoomLinked READ zoomLinked WRITE setZoomLinked NOTIFY stateChanged)
     Q_PROPERTY(int smoothUpscaleMode READ smoothUpscaleMode WRITE setSmoothUpscaleMode NOTIFY stateChanged)
 public:
     explicit LiveSession(QObject* parent = nullptr);
@@ -96,7 +98,10 @@ public:
     // The zoom box keeps the frame's aspect: sized from the width, or from the height (an edge drag at the top or
     // bottom), at least the minimum, inside the frame; a moved left or top side keeps the opposite side in place.
     Q_INVOKABLE void setZoomBox(QRectF box, bool fromHeight = false, bool leftMoved = false, bool topMoved = false);
-    void restoreBoxes(QRectF dualBox, QRectF zoomBox);  // undo: both boxes back, clamped to the frame
+    void restoreBoxes(QRectF dualBox, QRectF zoomBox);
+    Q_INVOKABLE void fitZoomToDualBox();  // fit and link
+    bool zoomLinked() const { return zoomLinked_; }
+    void setZoomLinked(bool on);  // on: fit now  // undo: both boxes back, clamped to the frame
     void setDualBox(QRectF box);
 
     // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.
@@ -187,7 +192,7 @@ private:
     QRectF dualBox_{10, 10, 32, 24};
     QSize frameSize_;
     int rotation_ = 0;
-    bool wheelRotation_ = false, splitView_ = false, zoomBoxMoved_ = false;
+    bool wheelRotation_ = false, splitView_ = false, zoomBoxMoved_ = false, zoomLinked_ = false;
     QRectF zoomBox_{10, 10, 32, 24};  // InitialRectWidth on the P2's 256 x 192
     QString unit_ = QStringLiteral("°C");
     std::uint64_t processed_ = 0;

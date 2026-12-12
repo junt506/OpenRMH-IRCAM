@@ -1621,6 +1621,31 @@ private slots:
         app.session().close();
     }
 
+    void fitChipAppearsWhenTheBoxesOverlap() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.tools().press(ircam::app::ToolController::DualPalette);
+        app.session().setDualBox(QRectF(100, 80, 40, 40));
+        app.session().setZoomBox(QRectF(10, 10, 32, 24));
+        app.session().setSplitView(true);
+        QQuickItem* chip = nullptr;
+        QTRY_VERIFY((chip = find<QQuickItem>(app, "zoomBox.fit")) != nullptr);
+        QTest::qWait(100);
+        QVERIFY(!chip->isVisible());  // apart
+        app.session().setZoomBox(QRectF(90, 70, 40, 30));
+        QTRY_VERIFY(chip->isVisible());
+        QCOMPARE(chip->property("text").toString(), QStringLiteral("Fit"));
+        QTest::qWait(100);
+        click(app, chip);
+        QTRY_VERIFY(app.session().zoomLinked());
+        QTRY_COMPARE(chip->property("text").toString(), QStringLiteral("Linked"));
+        QVERIFY(app.session().zoomBox().contains(QRectF(100, 80, 40, 40)));
+        click(app, chip);  // "Linked" again: unlink
+        QTRY_VERIFY(!app.session().zoomLinked());
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

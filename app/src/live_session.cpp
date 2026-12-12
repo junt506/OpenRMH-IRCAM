@@ -156,6 +156,23 @@ void LiveSession::setDualPaletteEnabled(bool on) {
 
 void LiveSession::setDualBox(QRectF box) {
     dualBox_ = keepRectInFrame(box, frameSize());
+    if (zoomLinked_) zoomBox_ = fitAspectBoxAround(dualBox_, frameSize());
+    emit stateChanged();
+}
+
+void LiveSession::fitZoomToDualBox() {
+    zoomBox_ = fitAspectBoxAround(dualBox_, frameSize());
+    zoomBoxMoved_ = true;
+    zoomLinked_ = true;
+    emit stateChanged();
+}
+
+void LiveSession::setZoomLinked(bool on) {
+    if (on) {
+        fitZoomToDualBox();
+        return;
+    }
+    zoomLinked_ = false;
     emit stateChanged();
 }
 
@@ -182,12 +199,14 @@ void LiveSession::setSplitView(bool on) {
 void LiveSession::setZoomBox(QRectF box, bool fromHeight, bool leftMoved, bool topMoved) {
     zoomBox_ = keepAspectBoxInFrame(box, frameSize(), fromHeight, leftMoved, topMoved);
     zoomBoxMoved_ = true;
+    zoomLinked_ = false;  // moved by the user: no longer following the palette box
     emit stateChanged();
 }
 
 void LiveSession::restoreBoxes(QRectF dualBox, QRectF zoomBox) {
     dualBox_ = keepRectInFrame(dualBox, frameSize());
     zoomBox_ = keepAspectBoxInFrame(zoomBox, frameSize(), false);
+    zoomLinked_ = zoomLinked_ && zoomBox_ == fitAspectBoxAround(dualBox_, frameSize());  // an undone fit unlinks
     emit stateChanged();
 }
 
