@@ -372,25 +372,21 @@ private slots:
         QCOMPARE(s.zoomBox().topLeft(), QPointF(40, 40));
     }
 
-    void fitWrapsTheDualBoxInTheFrameAspect() {
+    void fitTakesTheDualBoxExactly() {  // owner 2026-12-12: a 4:3 box around the palette box was far too large
         Rig r;
         QVERIFY(r.start());
         LiveSession& s = r.session;
-        auto close = [](QRectF a, QRectF b) {
-            return std::abs(a.x() - b.x()) < 1e-6 && std::abs(a.y() - b.y()) < 1e-6 && std::abs(a.width() - b.width()) < 1e-6 &&
-                   std::abs(a.height() - b.height()) < 1e-6;
-        };
         s.setDualBox(QRectF(100, 80, 40, 40));
         s.fitZoomToDualBox();
-        QVERIFY2(close(s.zoomBox(), QRectF(120 - 80.0 / 3, 80, 160.0 / 3, 40)),
-                 qPrintable(QStringLiteral("%1,%2 %3x%4").arg(s.zoomBox().x()).arg(s.zoomBox().y()).arg(s.zoomBox().width()).arg(s.zoomBox().height())));
+        QCOMPARE(s.zoomBox(), QRectF(100, 80, 40, 40));
         QVERIFY(s.zoomLinked());
-        s.setDualBox(QRectF(230, 150, 26, 40));  // at the edge: inside the frame, aspect kept
-        QVERIFY(s.zoomBox().right() <= 256 + 1e-9 && s.zoomBox().bottom() <= 192 + 1e-9);
+        s.setDualBox(QRectF(230, 150, 26, 40));  // at the edge
+        QCOMPARE(s.zoomBox(), QRectF(230, 150, 26, 40));
+        s.setDualBox(QRectF(10, 0, 100, 192));  // full height
+        QCOMPARE(s.zoomBox(), QRectF(10, 0, 100, 192));
+        s.setZoomBox(QRectF(10, 0, 100, 192));  // dragged by the user: the frame's aspect again, unlinked
+        QVERIFY(!s.zoomLinked());
         QVERIFY(std::abs(s.zoomBox().width() / s.zoomBox().height() - 256.0 / 192.0) < 1e-9);
-        QVERIFY(s.zoomBox().contains(QRectF(230, 150, 26, 40)) || s.zoomBox().right() >= 255.999);
-        s.setDualBox(QRectF(10, 0, 100, 192));  // taller than the frame's aspect allows: the whole frame
-        QVERIFY(close(s.zoomBox(), QRectF(0, 0, 256, 192)));
     }
 
     void linkedZoomFollowsTheDualBox() {
