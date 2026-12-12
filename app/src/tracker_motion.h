@@ -25,6 +25,7 @@ public:
     QPoint update(QPoint framePixel, double frameValue, const std::function<double(int, int)>& valueAt, double unitScale);
     void reset() { has_ = false; }
     void setThreshold(double celsius) { threshold_ = celsius; }
+    double threshold() const { return threshold_; }
 
 private:
     bool better(double a, double b) const { return kind_ == Maximum ? a > b : a < b; }

@@ -3,6 +3,7 @@
 #include "measurement_model.h"
 
 #include "element_geometry.h"
+#include "undo_history.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +20,14 @@ namespace {
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 bool validKind(int kind) { return kind >= 0 && kind <= 2; }  // Spot, Line, Roi; QML may pass anything
+
+QString elementName(int kind, int index) {
+    switch (kind) {
+        case 0: return QStringLiteral("TM%1").arg(index + 1);
+        case 1: return QStringLiteral("Line %1").arg(index + 1);
+        default: return QStringLiteral("ROI %1").arg(index + 1);
+    }
+}
 
 QString valueText(double v) { return std::isnan(v) ? QStringLiteral("--") : QString::fromStdString(formatDotNetFixed(v, 3)); }
 
@@ -67,6 +76,8 @@ int MeasurementModel::add(int kindValue) {
             if (!elements[std::size_t(i)].active) return i;
         return -1;
     };
+    const int free = kind == ElementKind::Spot ? firstFree(spots_) : kind == ElementKind::Line ? firstFree(lines_) : firstFree(rois_);
+    if (free >= 0) checkpoint(QStringLiteral("add ") + elementName(kindValue, free));
     switch (kind) {
         case ElementKind::Spot:
             index = firstFree(spots_);
@@ -106,6 +117,7 @@ void MeasurementModel::remove(int kindValue, int index) {
     if (!validKind(kindValue)) return;
     const auto kind = static_cast<ElementKind>(kindValue);
     auto& order = orderOf(kind);
+    if (std::find(order.begin(), order.end(), index) != order.end()) checkpoint(QStringLiteral("delete ") + elementName(kindValue, index));
     order.erase(std::remove(order.begin(), order.end(), index), order.end());
     switch (kind) {
         case ElementKind::Spot: if (index >= 0 && index < kMaxSpots) spots_[std::size_t(index)].active = false; break;
@@ -120,11 +132,78 @@ void MeasurementModel::remove(int kindValue, int index) {
 void MeasurementModel::removeAll(int kind) {
     if (!validKind(kind)) return;
     const std::vector<int> all = orderOf(static_cast<ElementKind>(kind));
+    if (all.empty()) return;
+    static const char* const names[] = {"spots", "lines", "ROIs"};
+    checkpoint(QStringLiteral("delete all ") + QLatin1String(names[kind]));
+    undoDepth_++;
     for (int i : all) remove(kind, i);
+    undoDepth_--;
 }
 
 void MeasurementModel::removeAllElements() {
+    if (order_[0].empty() && order_[1].empty() && order_[2].empty()) return;
+    checkpoint(QStringLiteral("delete all"));
+    undoDepth_++;
     for (int k = 0; k < 3; k++) removeAll(k);
+    undoDepth_--;
+}
+
+void MeasurementModel::checkpoint(const QString& what) {
+    if (undo_ && undoDepth_ == 0) undo_->checkpoint(what);
+}
+
+MeasurementModel::State MeasurementModel::state() const {
+    State st;
+    for (int i = 0; i < kMaxSpots; i++) {
+        st.spotOn[std::size_t(i)] = spots_[std::size_t(i)].active;
+        st.spotPos[std::size_t(i)] = spots_[std::size_t(i)].pos;
+    }
+    for (int i = 0; i < kMaxLines; i++) {
+        st.lineOn[std::size_t(i)] = lines_[std::size_t(i)].active;
+        st.lineP0[std::size_t(i)] = lines_[std::size_t(i)].p0;
+        st.lineP1[std::size_t(i)] = lines_[std::size_t(i)].p1;
+    }
+    for (int i = 0; i < kMaxRois; i++) {
+        st.roiOn[std::size_t(i)] = rois_[std::size_t(i)].active;
+        st.roiRect[std::size_t(i)] = rois_[std::size_t(i)].rect;
+    }
+    st.colours = {spotSelected_, spotPassive_, lineSelected_, linePassive_, roiSelected_, roiPassive_,
+                  maxColour_, minColour_, centreColour_, labelColour_, labelBackgroundColour_};
+    st.labelBackground = labelBackground_;
+    st.classicColours = classicColours_;
+    st.zOrder = zOrder_;
+    st.order = order_;
+    st.selected = selected_;
+    return st;
+}
+
+void MeasurementModel::restore(const State& st) {
+    for (int i = 0; i < kMaxSpots; i++) {
+        spots_[std::size_t(i)].active = st.spotOn[std::size_t(i)];
+        spots_[std::size_t(i)].pos = st.spotPos[std::size_t(i)];
+    }
+    for (int i = 0; i < kMaxLines; i++) {
+        lines_[std::size_t(i)].active = st.lineOn[std::size_t(i)];
+        lines_[std::size_t(i)].p0 = st.lineP0[std::size_t(i)];
+        lines_[std::size_t(i)].p1 = st.lineP1[std::size_t(i)];
+    }
+    for (int i = 0; i < kMaxRois; i++) {
+        rois_[std::size_t(i)].active = st.roiOn[std::size_t(i)];
+        rois_[std::size_t(i)].rect = st.roiRect[std::size_t(i)];
+    }
+    if (st.colours.size() == 11) {
+        QColor* targets[] = {&spotSelected_, &spotPassive_, &lineSelected_, &linePassive_, &roiSelected_, &roiPassive_,
+                             &maxColour_, &minColour_, &centreColour_, &labelColour_, &labelBackgroundColour_};
+        for (std::size_t i = 0; i < 11; i++) *targets[i] = st.colours[i];
+    }
+    labelBackground_ = st.labelBackground;
+    classicColours_ = st.classicColours;
+    zOrder_ = st.zOrder;
+    order_ = st.order;
+    selected_ = st.selected;
+    refused_ = {};
+    clampTo(frameSize());  // a frame of another size since: back inside it
+    refresh();
 }
 
 void MeasurementModel::bringToFront(int kindValue, int index) {
@@ -255,6 +334,14 @@ void MeasurementModel::touched() {
     emit changed();
 }
 
+QColor MeasurementModel::distinctColour(int index) {
+    static const QColor colours[kMaxSpots] = {QColor(0xd4, 0xff, 0x3a), QColor(0xff, 0x3a, 0xd4), QColor(0x3a, 0xe8, 0xff),
+                                              QColor(0xff, 0xe8, 0x3a), QColor(0xff, 0x9a, 0x3a), QColor(0xff, 0xff, 0xff),
+                                              QColor(0xff, 0x7a, 0xa8), QColor(0x6a, 0xb8, 0xff), QColor(0x6a, 0xff, 0xb8),
+                                              QColor(0xb4, 0x8c, 0xff)};
+    return colours[((index % kMaxSpots) + kMaxSpots) % kMaxSpots];
+}
+
 QVariantMap MeasurementModel::spot(int index) const {
     if (index < 0 || index >= kMaxSpots) return {};
     const Spot& s = spots_[std::size_t(index)];
@@ -262,7 +349,8 @@ QVariantMap MeasurementModel::spot(int index) const {
             {QStringLiteral("pos"), s.pos},
             {QStringLiteral("value"), s.value},
             {QStringLiteral("label"), s.label},
-            {QStringLiteral("colour"), selected_[0] == index ? spotSelected_ : spotPassive_}};
+            {QStringLiteral("selected"), selected_[0] == index},
+            {QStringLiteral("colour"), classicColours_ ? (selected_[0] == index ? spotSelected_ : spotPassive_) : distinctColour(index)}};
 }
 
 QVariantMap MeasurementModel::line(int index) const {

@@ -218,3 +218,20 @@ original's.
 **Consequences.** Rotating never moves a measurement off its target. A user who relied on the original's screen-fixed
 elements would see them follow the image instead.
 
+## ADR-019 — Distinct spot colours and undo (2026-12-12)
+
+**Context.** The original draws every spot in one passive colour, with the selected spot in the selected colour, and
+has no undo. The owner asked for each new spot to have its own colour, always visible, and for Ctrl+Z (design
+`docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` Part A, approved 2026-12-12).
+**Decision.**
+- **Colours:**
+  - TM1..TM10 take a fixed set of ten high-visibility colours (lime, magenta, cyan, yellow, orange, white, pink,
+    sky blue, mint, violet), dark-outlined, with a colour stripe on the label.
+  - The grabbed spot shows a highlight ring.
+  - "Classic Spot Colors" in the context menu restores the original's selected/passive colours. The original's
+    colour entries keep working and apply in classic mode.
+- **Undo** covers what the user places on the live view: spots, lines, ROIs, the dual box, the zoom box, the
+  element colours, the label background and the drawing order. Camera, palette, unit and view settings are not part
+  of it.
+**Consequences.** Spots are told apart at a glance. A user who wants the original's look has a single switch.
+

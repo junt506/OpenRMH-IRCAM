@@ -43,4 +43,13 @@ inline QRectF keepAspectBoxInFrame(QRectF r, QSize frame, bool fromHeight, bool 
     return {std::clamp(x, 0.0, frame.width() - w), std::clamp(y, 0.0, frame.height() - h), w, h};
 }
 
+// The smallest box of the frame's aspect that contains `r`, centred on it, kept in the frame (the whole frame when
+// `r` needs more than the frame allows): "Fit" for the zoom box over the dual-palette box.
+inline QRectF fitAspectBoxAround(QRectF r, QSize frame) {
+    const double aspect = double(frame.width()) / frame.height();
+    const double w = std::min(std::max(r.width(), r.height() * aspect), double(frame.width()));
+    const double h = w / aspect;
+    return keepAspectBoxInFrame(QRectF(r.center().x() - w / 2.0, r.center().y() - h / 2.0, w, h), frame, false);
+}
+
 }  // namespace ircam::app

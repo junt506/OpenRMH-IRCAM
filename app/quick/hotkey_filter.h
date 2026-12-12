@@ -20,6 +20,8 @@ public:
 
 signals:
     void railToggleRequested();
+    void undoRequested();  // Ctrl+Z on the live screen
+    void redoRequested();  // Ctrl+Shift+Z or Ctrl+Y
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

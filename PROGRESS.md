@@ -359,6 +359,17 @@ Plan: `docs/superpowers/plans/2026-12-11-viewfinder-zoom-rotation.md`. Decision:
   with the view, the region's Max/Min marked), a draggable border, 385 / 200 px minimums.
 - Parity map: 75 of 370 wirings ported.
 
+### Viewfinder polish (2026-12-12, branch `port/viewfinder-touchups`)
+Design: `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` (approved by the owner; Part A). Plan:
+`docs/superpowers/plans/2026-12-12-viewfinder-polish.md`. Decision: ADR-019.
+- The zoom window's Max/Min glide like the main trackers (sticky, sub-pixel, spring); right-click "Show Max/Min".
+- Roomy MAX/MIN tags on the temperature tape; tracker labels stay clear of the tape.
+- A distinct colour per spot (TM1 lime, TM2 magenta, …) with a highlight ring; "Classic Spot Colors" restores the
+  original's.
+- Undo / redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) for spots, lines, ROIs, the palette and zoom boxes and colours.
+- "Fit" / "Linked": the zoom box wraps the palette box and follows it.
+- Next: Part C (a clearer image), then Part B (smart tracking).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

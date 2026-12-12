@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "temperature_tape_item.h"
 
+#include <QFontMetricsF>
+
 #include <algorithm>
 #include <cmath>
 
@@ -168,25 +170,51 @@ void TemperatureTapeItem::paint(QPainter* p) {
     // The movable MAX/MIN tags: lime arrows pointing at the strip, with their labels in charcoal.
     const ColorBarModel::Labels tagLabels = m.labels(unsigned(std::clamp(minorTicks_, 0, 18)), unit().toStdString());
     QFont small(QStringLiteral("Martian Mono"));
-    small.setPixelSize(9);
+    small.setPixelSize(tagFontPixels());
     auto tag = [&](int id, const QString& text) {
-        const double x0 = ColorBarModel::kTagX0 - ColorBarModel::kTagX0Offset, y0 = m.tagY(id);
-        const double x1 = x0 - ColorBarModel::kTagArrowLength, x2 = x1 - ColorBarModel::kTagLength;
-        const double y1 = y0 - ColorBarModel::kTagHeight * 0.5, y2 = y0 + ColorBarModel::kTagHeight * 0.5;
+        // The body comes from tagRect (room for the text, inside the tape); the arrow points at the strip as the
+        // original's tag does (ColorBarModel::kTagX0).
+        const QRectF body = tagRect(id);
+        const double tip = X(ColorBarModel::kTagX0 - ColorBarModel::kTagX0Offset);
         QPainterPath path;
-        path.moveTo(X(x0), Y(y0));
-        path.lineTo(X(x1), Y(y1));
-        path.lineTo(X(x2), Y(y1));
-        path.lineTo(X(x2), Y(y2));
-        path.lineTo(X(x1), Y(y2));
+        path.moveTo(tip, body.center().y());
+        path.lineTo(body.right(), body.top());
+        path.lineTo(body.left(), body.top());
+        path.lineTo(body.left(), body.bottom());
+        path.lineTo(body.right(), body.bottom());
         path.closeSubpath();
         p->fillPath(path, kLime);
         p->setFont(small);
         p->setPen(kCharcoal);
-        p->drawText(QRectF(X(x2) + 1, Y(y1), X(x1) - X(x2) + 2, Y(y2) - Y(y1)), Qt::AlignVCenter | Qt::AlignLeft, text);
+        p->drawText(body, Qt::AlignCenter, text);
     };
     tag(ColorBarModel::kMaxTag, QString::fromStdString(tagLabels.maxTag));
     tag(ColorBarModel::kMinTag, QString::fromStdString(tagLabels.minTag));
+}
+
+QString TemperatureTapeItem::tagText(int tag) const {
+    const ColorBarModel::Labels labels = model().labels(unsigned(std::clamp(minorTicks_, 0, 18)), unit().toStdString());
+    return QString::fromStdString(tag == ColorBarModel::kMaxTag ? labels.maxTag : labels.minTag);
+}
+
+QRectF TemperatureTapeItem::tagRect(int tag) const {
+    const double W = width(), H = height();
+    if (W <= 0 || H <= 0) return {};
+    auto X = [&](double u) { return u * W / kUnitsWide; };
+    auto Y = [&](double u) { return u * H / kUnitsHigh; };
+    QFont small(QStringLiteral("Martian Mono"));
+    small.setPixelSize(tagFontPixels());
+    const QFontMetricsF fm(small);
+    // The body starts 2 px inside the tape and holds its text ("MAX", or a temperature once moved) with 3 px on each
+    // side (6 for "MAX"), leaving at least 6 px of arrow before the tip that points at the strip; at least the
+    // original's height and the text's with 2 px to spare, centred on the tag's position.
+    const double left = 2.0;
+    const double tip = X(ColorBarModel::kTagX0 - ColorBarModel::kTagX0Offset);
+    const double wanted = std::max(std::ceil(fm.horizontalAdvance(tagText(tag))) + 6.0, std::ceil(fm.horizontalAdvance(QStringLiteral("MAX"))) + 12.0);
+    const double width = std::min(wanted, tip - 6.0 - left);
+    const double height = std::max(Y(ColorBarModel::kTagHeight), fm.height() + 4.0);
+    const double y = Y(model().tagY(tag));
+    return {left, y - height / 2.0, width, height};
 }
 
 void TemperatureTapeItem::mousePressEvent(QMouseEvent* e) {

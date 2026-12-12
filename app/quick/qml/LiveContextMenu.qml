@@ -34,14 +34,16 @@ Menu {
     // What each colour entry sets once its dialog is accepted (the original's colour globals).
     function applyColour(target, colour) {
         const m = measurements;
+        m.checkpoint("change colours");
         switch (target) {
         case "changeAllLabelsToolStripMenuItem":
             m.maxColour = colour; m.minColour = colour; m.centreColour = colour; m.spotPassive = colour; break;
         case "maxLabelToolStripMenuItem": m.maxColour = colour; break;
         case "minLabelColorToolStripMenuItem": m.minColour = colour; break;
         case "centerLabelColorToolStripMenuItem": m.centreColour = colour; break;
-        case "labelSeletedColorToolStripMenuItem": m.spotSelected = colour; break;
-        case "labelPassiveColorToolStripMenuItem": m.spotPassive = colour; break;
+        // The spots' selected and passive colours show in classic mode only: picking one switches to it.
+        case "labelSeletedColorToolStripMenuItem": m.spotSelected = colour; m.classicColours = true; break;
+        case "labelPassiveColorToolStripMenuItem": m.spotPassive = colour; m.classicColours = true; break;
         case "selectedColorToolStripMenuItem": m.roiSelected = colour; break;
         case "passiveColorToolStripMenuItem": m.roiPassive = colour; break;
         case "selectedColorToolStripMenuItem1": m.lineSelected = colour; break;
@@ -205,12 +207,18 @@ Menu {
         MenuItem {
             objectName: "menu.enableBackgroundToolStripMenuItem"
             text: "Enable Background"
-            onTriggered: liveMenu.measurements.labelBackground = true
+            onTriggered: {
+                liveMenu.measurements.checkpoint("label background");
+                liveMenu.measurements.labelBackground = true;
+            }
         }
         MenuItem {
             objectName: "menu.disableBackgroundToolStripMenuItem"
             text: "Disable Background"
-            onTriggered: liveMenu.measurements.labelBackground = false
+            onTriggered: {
+                liveMenu.measurements.checkpoint("label background");
+                liveMenu.measurements.labelBackground = false;
+            }
         }
     }
     MenuSeparator {}
@@ -280,6 +288,17 @@ Menu {
         }
     }
     MenuItem {
+        objectName: "menu.classicSpotColors"
+        text: "Classic Spot Colors"
+        checkable: true
+        checked: liveMenu.measurements ? liveMenu.measurements.classicColours : false
+        onTriggered: {
+            liveMenu.measurements.checkpoint("spot colours");
+            liveMenu.measurements.classicColours = !liveMenu.measurements.classicColours;
+            checked = Qt.binding(() => liveMenu.measurements.classicColours);
+        }
+    }
+    MenuItem {
         objectName: "menu.changeLabelColorsToolStripMenuItem"
         text: "Change Label Colors"
         onTriggered: liveMenu.chooseColour("changeLabelColorsToolStripMenuItem", liveMenu.measurements.labelColour)
@@ -298,19 +317,19 @@ Menu {
         MenuItem {
             objectName: "menu.rOIBringToFrontToolStripMenuItem"
             text: "Bring To Front"
-            onTriggered: liveMenu.measurements.zOrder = 1   // _ZOrden_RectanglesInFront
+            onTriggered: { liveMenu.measurements.checkpoint("drawing order"); liveMenu.measurements.zOrder = 1; }   // _ZOrden_RectanglesInFront
         }
         MenuItem { objectName: "menu.tempMeasurementsToolStripMenuItem"; text: "Temp Measurements:"; enabled: false }
         MenuItem {
             objectName: "menu.bringToFrontToolStripMenuItem"
             text: "Bring To Front"
-            onTriggered: liveMenu.measurements.zOrder = 0   // _ZOrden_CrosshairsInFront
+            onTriggered: { liveMenu.measurements.checkpoint("drawing order"); liveMenu.measurements.zOrder = 0; }   // _ZOrden_CrosshairsInFront
         }
         MenuItem { objectName: "menu.spectrumLinesToolStripMenuItem"; text: "Spectrum Lines:"; enabled: false }
         MenuItem {
             objectName: "menu.bringToFrontToolStripMenuItem1"
             text: "Bring To Front"
-            onTriggered: liveMenu.measurements.zOrder = 2   // _ZOrden_LinesInFront
+            onTriggered: { liveMenu.measurements.checkpoint("drawing order"); liveMenu.measurements.zOrder = 2; }   // _ZOrden_LinesInFront
         }
     }
 }

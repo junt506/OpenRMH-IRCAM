@@ -14,6 +14,8 @@ Item {
     objectName: "spot." + (index + 1)
     readonly property var info: { measurements.revision; return measurements.spot(index); }
     readonly property color colour: info.colour !== undefined ? info.colour : "white"
+    readonly property bool selected: info.selected === true
+    readonly property bool distinct: !measurements.classicColours
     readonly property point at: { image.imageRect; return image.imageToItem(info.pos.x + 0.5, info.pos.y + 0.5); }
     visible: info.active === true
     z: { measurements.revision; return measurements.order(0).indexOf(index); }
@@ -22,11 +24,25 @@ Item {
     x: at.x - width / 2
     y: at.y - height / 2
 
+    // The grabbed spot's highlight ring (with distinct colours, colour no longer marks the selection).
+    Rectangle {
+        objectName: "spot." + (spot.index + 1) + ".ring"
+        anchors.centerIn: parent
+        width: 28
+        height: 28
+        radius: 14
+        color: "transparent"
+        border.width: 2
+        border.color: spot.colour
+        visible: spot.selected && spot.distinct
+        Rectangle { anchors.fill: parent; anchors.margins: -2; radius: width / 2; color: "transparent"; border.width: 1.5; border.color: Qt.rgba(0, 0, 0, 0.6) }
+    }
     CrossMark { anchors.centerIn: parent; colour: spot.colour }
     ElementLabel {
         x: spot.x + spot.width - 4 + width > spot.image.overlayRight ? 4 - width : spot.width - 4
         y: spot.y + spot.height - 6 + height > spot.image.imageRect.y + spot.image.imageRect.height ? 6 - height : spot.height - 6
         text: spot.info.label !== undefined ? spot.info.label : ""
+        accent: spot.distinct ? spot.colour : "transparent"
         measurements: spot.measurements
     }
 
@@ -38,6 +54,7 @@ Item {
         property point start
         function toImage(mouse) { const q = mapToItem(spot.image, mouse.x, mouse.y); return spot.image.itemToImage(q.x, q.y); }
         onPressed: (mouse) => {
+            spot.measurements.checkpoint("move TM" + (spot.index + 1));
             spot.measurements.bringToFront(0, spot.index);
             grab = toImage(mouse);
             start = spot.info.pos;

@@ -17,6 +17,7 @@
 #include "measurement_model.h"
 #include "status_log.h"
 #include "tool_controller.h"
+#include "undo_history.h"
 
 using ircam::app::ElementKind;
 using ircam::app::LiveSession;
@@ -63,6 +64,118 @@ private slots:
             QCOMPARE(r.model.countOf(kind), 0);
         }
         QCOMPARE(r.model.add(kSpot), 0);  // the real kinds still work
+    }
+
+    void spotsTakeDistinctColours() {
+        Rig r;
+        QVERIFY(r.start());
+        const QList<QColor> expected{QColor(0xd4, 0xff, 0x3a), QColor(0xff, 0x3a, 0xd4), QColor(0x3a, 0xe8, 0xff)};
+        for (int i = 0; i < 3; i++) {
+            QCOMPARE(r.model.add(kSpot), i);
+            QCOMPARE(MeasurementModel::distinctColour(i), expected[i]);
+        }
+        QCOMPARE(MeasurementModel::distinctColour(9), QColor(0xb4, 0x8c, 0xff));
+        for (int i = 0; i < 3; i++) QCOMPARE(r.model.spot(i).value(QStringLiteral("colour")).value<QColor>(), expected[i]);
+        r.model.bringToFront(kSpot, 1);
+        QVERIFY(r.model.spot(1).value(QStringLiteral("selected")).toBool());
+        QVERIFY(!r.model.spot(0).value(QStringLiteral("selected")).toBool());
+        QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), expected[1]);  // selection keeps the colour
+    }
+
+    void classicColoursRestoreSelectedAndPassive() {
+        Rig r;
+        QVERIFY(r.start());
+        r.model.add(kSpot);
+        r.model.add(kSpot);
+        r.model.bringToFront(kSpot, 0);
+        r.model.setProperty("classicColours", true);
+        QCOMPARE(r.model.spot(0).value(QStringLiteral("colour")).value<QColor>(), r.model.property("spotSelected").value<QColor>());
+        QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), r.model.property("spotPassive").value<QColor>());
+        r.model.setProperty("spotPassive", QColor(1, 2, 3));
+        QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), QColor(1, 2, 3));
+        r.model.setProperty("classicColours", false);  // the distinct colours again, the passive colour kept for later
+        QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), MeasurementModel::distinctColour(1));
+    }
+
+    void undoAndRedoElementChanges() {
+        Rig r;
+        QVERIFY(r.start());
+        ircam::app::UndoHistory undo(&r.model, &r.session, &r.log);
+        r.model.setUndo(&undo);
+        QVERIFY(!undo.canUndo());
+        QCOMPARE(r.model.add(kSpot), 0);
+        r.model.checkpoint(QStringLiteral("move TM1"));
+        r.model.moveSpot(0, QPointF(50, 60));
+        QCOMPARE(r.model.add(kRoi), 0);
+        r.model.removeAllElements();
+        QCOMPARE(r.model.countOf(kSpot) + r.model.countOf(kRoi), 0);
+        auto spotPos = [&] { return r.model.spot(0).value(QStringLiteral("pos")).toPointF(); };
+        QVERIFY(undo.undo());  // the delete
+        QCOMPARE(r.model.countOf(kSpot), 1);
+        QCOMPARE(r.model.countOf(kRoi), 1);
+        QCOMPARE(spotPos(), QPointF(50, 60));
+        QVERIFY(undo.undo());  // the ROI
+        QCOMPARE(r.model.countOf(kRoi), 0);
+        QVERIFY(undo.undo());  // the move
+        QCOMPARE(spotPos(), QPointF(128, 96));
+        QVERIFY(undo.undo());  // the add
+        QCOMPARE(r.model.countOf(kSpot), 0);
+        QVERIFY(!undo.undo());
+        for (int i = 0; i < 4; i++) QVERIFY(undo.redo());
+        QCOMPARE(r.model.countOf(kSpot) + r.model.countOf(kRoi), 0);
+        QVERIFY(!undo.redo());
+        QVERIFY(undo.undo());
+        QVERIFY(undo.canRedo());
+        r.model.add(kLine);  // a new action clears the redo history
+        QVERIFY(!undo.canRedo());
+        QVERIFY(r.log.lines().last().text.contains(QStringLiteral("Undo: delete all")));
+    }
+
+    void undoSkipsUnchangedCheckpoints() {
+        Rig r;
+        QVERIFY(r.start());
+        ircam::app::UndoHistory undo(&r.model, &r.session, &r.log);
+        r.model.setUndo(&undo);
+        r.model.add(kSpot);
+        r.model.checkpoint(QStringLiteral("move TM1"));  // a click without a move
+        r.model.bringToFront(kSpot, 0);                   // selection alone is not a change
+        r.model.checkpoint(QStringLiteral("move TM1"));
+        r.model.moveSpot(0, QPointF(30, 30));
+        QVERIFY(undo.undo());
+        QCOMPARE(r.model.spot(0).value(QStringLiteral("pos")).toPointF(), QPointF(128, 96));
+        QVERIFY(undo.undo());  // straight to before the add
+        QCOMPARE(r.model.countOf(kSpot), 0);
+    }
+
+    void undoReclampsAfterAFrameSizeChange() {
+        Rig r;
+        QVERIFY(r.start());
+        ircam::app::UndoHistory undo(&r.model, &r.session, &r.log);
+        r.model.setUndo(&undo);
+        r.model.add(kSpot);
+        r.model.moveSpot(0, QPointF(200, 150));
+        r.model.checkpoint(QStringLiteral("move TM1"));
+        r.model.moveSpot(0, QPointF(10, 10));
+        r.session.noteFrameSize(QSize(160, 120));
+        QVERIFY(undo.undo());
+        QCOMPARE(r.model.spot(0).value(QStringLiteral("pos")).toPointF(), QPointF(159, 119));
+    }
+
+    void noOpCheckpointsKeepRedoAndDepth() {
+        Rig r;
+        QVERIFY(r.start());
+        ircam::app::UndoHistory undo(&r.model, &r.session, &r.log);
+        r.model.setUndo(&undo);
+        r.model.add(kSpot);
+        QVERIFY(undo.undo());
+        QVERIFY(undo.canRedo());
+        r.model.checkpoint(QStringLiteral("move TM1"));  // a click that changes nothing
+        QVERIFY(undo.canRedo());
+        QVERIFY(undo.redo());
+        QCOMPARE(r.model.countOf(kSpot), 1);
+        for (int i = 0; i < 300; i++) r.model.checkpoint(QStringLiteral("move TM1"));  // select-clicks
+        QVERIFY(undo.undo());  // the add is still in the history
+        QCOMPARE(r.model.countOf(kSpot), 0);
     }
 
     void addsTakeTheFirstFreeIndexUpToTheLimit() {
@@ -177,6 +290,7 @@ private slots:
         QCOMPARE(r.model.order(kSpot), QVariantList({0, 1, 2}));
         r.model.bringToFront(kSpot, 0);
         QCOMPARE(r.model.order(kSpot), QVariantList({1, 2, 0}));
+        r.model.setProperty("classicColours", true);  // the original's selected / passive colours
         QCOMPARE(r.model.spot(0).value(QStringLiteral("colour")).value<QColor>(), QColor(0, 255, 0));    // selected
         QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), QColor(255, 255, 255));  // passive
         r.model.remove(kSpot, 2);
@@ -256,6 +370,46 @@ private slots:
         // A single right edge keeps the top left, as the original.
         s.setZoomBox(QRectF(40, 40, 50, 24));
         QCOMPARE(s.zoomBox().topLeft(), QPointF(40, 40));
+    }
+
+    void fitWrapsTheDualBoxInTheFrameAspect() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        auto close = [](QRectF a, QRectF b) {
+            return std::abs(a.x() - b.x()) < 1e-6 && std::abs(a.y() - b.y()) < 1e-6 && std::abs(a.width() - b.width()) < 1e-6 &&
+                   std::abs(a.height() - b.height()) < 1e-6;
+        };
+        s.setDualBox(QRectF(100, 80, 40, 40));
+        s.fitZoomToDualBox();
+        QVERIFY2(close(s.zoomBox(), QRectF(120 - 80.0 / 3, 80, 160.0 / 3, 40)),
+                 qPrintable(QStringLiteral("%1,%2 %3x%4").arg(s.zoomBox().x()).arg(s.zoomBox().y()).arg(s.zoomBox().width()).arg(s.zoomBox().height())));
+        QVERIFY(s.zoomLinked());
+        s.setDualBox(QRectF(230, 150, 26, 40));  // at the edge: inside the frame, aspect kept
+        QVERIFY(s.zoomBox().right() <= 256 + 1e-9 && s.zoomBox().bottom() <= 192 + 1e-9);
+        QVERIFY(std::abs(s.zoomBox().width() / s.zoomBox().height() - 256.0 / 192.0) < 1e-9);
+        QVERIFY(s.zoomBox().contains(QRectF(230, 150, 26, 40)) || s.zoomBox().right() >= 255.999);
+        s.setDualBox(QRectF(10, 0, 100, 192));  // taller than the frame's aspect allows: the whole frame
+        QVERIFY(close(s.zoomBox(), QRectF(0, 0, 256, 192)));
+    }
+
+    void linkedZoomFollowsTheDualBox() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        s.setDualBox(QRectF(100, 80, 40, 40));
+        s.fitZoomToDualBox();
+        s.setDualBox(QRectF(40, 40, 60, 30));
+        QVERIFY(std::abs(s.zoomBox().center().x() - 70) < 1e-6 && std::abs(s.zoomBox().width() - 60) < 1e-6);
+        s.restoreBoxes(s.dualBox(), QRectF(20, 20, 32, 24));  // undo of the fit: no longer fitted, so unlinked
+        QVERIFY(!s.zoomLinked());
+        s.fitZoomToDualBox();
+        s.restoreBoxes(s.dualBox(), s.zoomBox());  // undo of something else: the fit holds, still linked
+        QVERIFY(s.zoomLinked());
+        s.setZoomBox(QRectF(10, 10, 32, 24));  // the user moves the zoom box: unlinked
+        QVERIFY(!s.zoomLinked());
+        s.setDualBox(QRectF(150, 100, 40, 40));
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 32, 24));
     }
 
     void zoomBoxFollowsAFrameOfAnotherSize() {
