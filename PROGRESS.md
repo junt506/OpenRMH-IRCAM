@@ -377,6 +377,15 @@ Design: the same document, Part C. Plan: `docs/superpowers/plans/2026-12-12-clea
 - Contrast "Balanced" (plateau equalisation) in the automatic range mode, with a relabelled tape.
 - Owner check pending: `HARDWARE_TEST_REQUEST.md` (visual, ≈ 10 min).
 
+### Smart tracking (2026-12-12, branch `port/smart-tracking`)
+Design: the same document, Part B. Plan: `docs/superpowers/plans/2026-12-12-smart-tracking.md`. Decision: ADR-021.
+- `ircam::WarmDetector` / `WarmTracker` (core) and `TrackingModel` (app).
+- TRACK / MOVE in the rail, G, presets and sensitivity (panel header and Settings → SMART TRACKING), Custom
+  remembered.
+- Up to ten zoomed tiles in a right-hand panel (one or two columns), outlines and links in each tile's colour;
+  left-click pins, right-click dismisses.
+- Owner check: the tracking section of `HARDWARE_TEST_REQUEST.md`.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
