@@ -321,6 +321,7 @@ bool Writer::open(const std::filesystem::path& path, const VideoFormat& format, 
     ok_ = true;
     riffCount_ = 0;
     totalFrames_ = 0;
+    largestFrame_ = 0;
     firstRiffFrames_ = 0;
     riffIndex_.clear();
     firstRiffIndex_.clear();
@@ -366,6 +367,7 @@ bool Writer::open(const std::filesystem::path& path, const VideoFormat& format, 
         put32(b, 0);  // dwStart
         strhLengthPos_ = tell() + b.size();
         put32(b, 0);  // dwLength (patched)
+        strhBufferPos_ = tell() + b.size();
         put32(b, format.frameBytes);  // dwSuggestedBufferSize
         put32(b, 0xFFFFFFFFu);        // dwQuality
         put32(b, 0);                  // dwSampleSize
@@ -382,6 +384,7 @@ bool Writer::open(const std::filesystem::path& path, const VideoFormat& format, 
         put16(b, 1);
         put16(b, format.bitCount);
         put32(b, format.compression);
+        strfSizePos_ = tell() + b.size();
         put32(b, format.frameBytes);
         for (int i = 0; i < 4; i++) put32(b, 0);
         file_.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size()));
@@ -477,7 +480,10 @@ void Writer::closeRiff(bool openDml) {
 
 bool Writer::writeFrame(std::span<const std::uint8_t> frame) {
     if (!file_.is_open() || !ok_) return false;
-    if (frame.size() != format_.frameBytes) return false;
+    // Uncompressed: every frame is exactly frameBytes. Compressed (MJPG): any size; frameBytes is the largest expected
+    // and the headers get the largest written at close.
+    if (format_.compression == 0 ? frame.size() != format_.frameBytes : frame.empty()) return false;
+    largestFrame_ = std::max<std::uint64_t>(largestFrame_, frame.size());
     if (superIndex_.size() >= kMasterIndexEntries) return false;  // 256 RIFFs: the super index is full
     if (tell() - riffStart_ > options_.riffLimit) {
         closeRiff(true);  // a second RIFF follows, so this is an OpenDML file
@@ -509,6 +515,10 @@ bool Writer::close() {
     // As FFmpeg: avih counts the first RIFF's frames, strh and dmlh all of them.
     patch32(avihFramesPos_, std::uint32_t(firstRiffFrames_));
     patch32(strhLengthPos_, std::uint32_t(totalFrames_));
+    if (format_.compression != 0 && largestFrame_ > 0) {  // compressed: the real largest frame
+        patch32(strhBufferPos_, std::uint32_t(largestFrame_));
+        patch32(strfSizePos_, std::uint32_t(largestFrame_));
+    }
     if (riffCount_ > 1) {
         std::vector<std::uint8_t> b;
         put32(b, kIndx);
