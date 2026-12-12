@@ -35,7 +35,9 @@ public:
 
     Q_INVOKABLE QStringList tickLabels() const;               // the model's tick labels in the session unit
     Q_INVOKABLE QPointF unitsToItem(double ux, double uy) const;
-    Q_INVOKABLE QRectF tagRect(int tag) const;  // the drawn MAX/MIN tag body (without its arrow), item coordinates
+    Q_INVOKABLE QRectF tagRect(int tag) const;
+    Q_INVOKABLE QString tagText(int tag) const;  // what the tag shows: "MAX"/"MIN", or a temperature once moved
+    static int tagFontPixels() { return 8; }  // room for a moved tag's temperature ("-123.4°F") left of the strip  // the drawn MAX/MIN tag body (without its arrow), item coordinates
     QPointF itemToUnits(QPointF p) const;                    // the legacy mouse translation (clamped, rounded)
 
     void paint(QPainter* painter) override;

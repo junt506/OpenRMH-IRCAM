@@ -39,7 +39,10 @@ TrackerModel::TrackerModel(LiveSession* session, QObject* parent) : QObject(pare
     connect(session_, &LiveSession::pipelineChanged, this, [this] {
         stickyMax_.reset();
         stickyMin_.reset();
+        stickyZoomMax_.reset();
+        stickyZoomMin_.reset();
         max_.placed_ = min_.placed_ = centre_.placed_ = false;
+        zoomMax_.placed_ = zoomMin_.placed_ = false;  // a new camera: no marks until its first frame
     });
 }
 
@@ -48,6 +51,8 @@ void TrackerModel::setExactTracking(bool exact) {
     exact_ = exact;
     stickyMax_.reset();
     stickyMin_.reset();
+    stickyZoomMax_.reset();
+    stickyZoomMin_.reset();
     emit settingsChanged();
 }
 
@@ -55,6 +60,8 @@ void TrackerModel::setStickyThreshold(double celsius) {
     threshold_ = celsius;
     stickyMax_.setThreshold(celsius);
     stickyMin_.setThreshold(celsius);
+    stickyZoomMax_.setThreshold(celsius);
+    stickyZoomMin_.setThreshold(celsius);
     emit settingsChanged();
 }
 
@@ -112,7 +119,10 @@ void TrackerModel::updateZoomMarks() {
     const int x0 = std::max(0, int(std::lround(z.x()))), y0 = std::max(0, int(std::lround(z.y())));
     const int x1 = std::min(int(f->width), int(std::lround(z.x())) + int(std::lround(z.width())));
     const int y1 = std::min(int(f->height), int(std::lround(z.y())) + int(std::lround(z.height())));
-    if (x1 <= x0 || y1 <= y0) return;
+    if (x1 <= x0 || y1 <= y0) {  // a region with no pixels: no marks
+        zoomMax_.placed_ = zoomMin_.placed_ = false;
+        return;
+    }
     const LiveViewSettings& s = session_->settings();
     const RoiStatistics st = roiStatistics(pipe->camera(), f->thermal.data(), f->width, f->height, z.x(), z.y(), z.width(),
                                            z.height(), s.unitScale, s.unitOffset);

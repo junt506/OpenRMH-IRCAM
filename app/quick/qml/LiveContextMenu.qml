@@ -41,8 +41,9 @@ Menu {
         case "maxLabelToolStripMenuItem": m.maxColour = colour; break;
         case "minLabelColorToolStripMenuItem": m.minColour = colour; break;
         case "centerLabelColorToolStripMenuItem": m.centreColour = colour; break;
-        case "labelSeletedColorToolStripMenuItem": m.spotSelected = colour; break;
-        case "labelPassiveColorToolStripMenuItem": m.spotPassive = colour; break;
+        // The spots' selected and passive colours show in classic mode only: picking one switches to it.
+        case "labelSeletedColorToolStripMenuItem": m.spotSelected = colour; m.classicColours = true; break;
+        case "labelPassiveColorToolStripMenuItem": m.spotPassive = colour; m.classicColours = true; break;
         case "selectedColorToolStripMenuItem": m.roiSelected = colour; break;
         case "passiveColorToolStripMenuItem": m.roiPassive = colour; break;
         case "selectedColorToolStripMenuItem1": m.lineSelected = colour; break;

@@ -170,7 +170,7 @@ void TemperatureTapeItem::paint(QPainter* p) {
     // The movable MAX/MIN tags: lime arrows pointing at the strip, with their labels in charcoal.
     const ColorBarModel::Labels tagLabels = m.labels(unsigned(std::clamp(minorTicks_, 0, 18)), unit().toStdString());
     QFont small(QStringLiteral("Martian Mono"));
-    small.setPixelSize(9);
+    small.setPixelSize(tagFontPixels());
     auto tag = [&](int id, const QString& text) {
         // The body comes from tagRect (room for the text, inside the tape); the arrow points at the strip as the
         // original's tag does (ColorBarModel::kTagX0).
@@ -192,19 +192,26 @@ void TemperatureTapeItem::paint(QPainter* p) {
     tag(ColorBarModel::kMinTag, QString::fromStdString(tagLabels.minTag));
 }
 
+QString TemperatureTapeItem::tagText(int tag) const {
+    const ColorBarModel::Labels labels = model().labels(unsigned(std::clamp(minorTicks_, 0, 18)), unit().toStdString());
+    return QString::fromStdString(tag == ColorBarModel::kMaxTag ? labels.maxTag : labels.minTag);
+}
+
 QRectF TemperatureTapeItem::tagRect(int tag) const {
     const double W = width(), H = height();
     if (W <= 0 || H <= 0) return {};
     auto X = [&](double u) { return u * W / kUnitsWide; };
     auto Y = [&](double u) { return u * H / kUnitsHigh; };
     QFont small(QStringLiteral("Martian Mono"));
-    small.setPixelSize(9);
+    small.setPixelSize(tagFontPixels());
     const QFontMetricsF fm(small);
-    const double arrowStart = X(ColorBarModel::kTagX0 - ColorBarModel::kTagX0Offset - ColorBarModel::kTagArrowLength);
-    // At least the text and 6 px on each side, starting 4 px inside the tape; at least the original's height and the
-    // text's with 2 px to spare, centred on the tag's position.
-    const double left = 4.0;
-    const double width = std::max(arrowStart - left, fm.horizontalAdvance(QStringLiteral("MAX")) + 12.0);
+    // The body starts 2 px inside the tape and holds its text ("MAX", or a temperature once moved) with 3 px on each
+    // side (6 for "MAX"), leaving at least 6 px of arrow before the tip that points at the strip; at least the
+    // original's height and the text's with 2 px to spare, centred on the tag's position.
+    const double left = 2.0;
+    const double tip = X(ColorBarModel::kTagX0 - ColorBarModel::kTagX0Offset);
+    const double wanted = std::max(std::ceil(fm.horizontalAdvance(tagText(tag))) + 6.0, std::ceil(fm.horizontalAdvance(QStringLiteral("MAX"))) + 12.0);
+    const double width = std::min(wanted, tip - 6.0 - left);
     const double height = std::max(Y(ColorBarModel::kTagHeight), fm.height() + 4.0);
     const double y = Y(model().tagY(tag));
     return {left, y - height / 2.0, width, height};

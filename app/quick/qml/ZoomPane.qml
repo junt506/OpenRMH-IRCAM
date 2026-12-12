@@ -31,6 +31,7 @@ Item {
         colour: pane.measurements ? pane.measurements.maxColour : tracker.colour
         labelBackground: pane.measurements ? pane.measurements.labelBackground : true
         labelColour: pane.measurements ? pane.measurements.labelColour : "white"
+        labelBackgroundColour: pane.measurements ? pane.measurements.labelBackgroundColour : Qt.rgba(35 / 255, 35 / 255, 35 / 255, 1)
     }
     TrackerCrosshair {
         objectName: "zoom.min"
@@ -39,6 +40,7 @@ Item {
         colour: pane.measurements ? pane.measurements.minColour : tracker.colour
         labelBackground: pane.measurements ? pane.measurements.labelBackground : true
         labelColour: pane.measurements ? pane.measurements.labelColour : "white"
+        labelBackgroundColour: pane.measurements ? pane.measurements.labelBackgroundColour : Qt.rgba(35 / 255, 35 / 255, 35 / 255, 1)
     }
 
     MouseArea {

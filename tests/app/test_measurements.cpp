@@ -161,6 +161,23 @@ private slots:
         QCOMPARE(r.model.spot(0).value(QStringLiteral("pos")).toPointF(), QPointF(159, 119));
     }
 
+    void noOpCheckpointsKeepRedoAndDepth() {
+        Rig r;
+        QVERIFY(r.start());
+        ircam::app::UndoHistory undo(&r.model, &r.session, &r.log);
+        r.model.setUndo(&undo);
+        r.model.add(kSpot);
+        QVERIFY(undo.undo());
+        QVERIFY(undo.canRedo());
+        r.model.checkpoint(QStringLiteral("move TM1"));  // a click that changes nothing
+        QVERIFY(undo.canRedo());
+        QVERIFY(undo.redo());
+        QCOMPARE(r.model.countOf(kSpot), 1);
+        for (int i = 0; i < 300; i++) r.model.checkpoint(QStringLiteral("move TM1"));  // select-clicks
+        QVERIFY(undo.undo());  // the add is still in the history
+        QCOMPARE(r.model.countOf(kSpot), 0);
+    }
+
     void addsTakeTheFirstFreeIndexUpToTheLimit() {
         Rig r;
         QVERIFY(r.start());

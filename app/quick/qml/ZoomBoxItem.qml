@@ -31,8 +31,12 @@ BoxFrame {
         property string text: linked ? "Linked" : "Fit"
         visible: zoomBox.overlapsDual || linked
         z: 10
-        x: zoomBox.width - width
-        y: -height - 3
+        // Above the box's top-right corner (clear of its resize handle), or below it, or inside, whichever is on the image.
+        readonly property real imageTop: zoomBox.image.imageRect.y
+        readonly property real imageBottom: zoomBox.image.imageRect.y + zoomBox.image.imageRect.height
+        x: zoomBox.width - width - 12
+        y: zoomBox.y - height - 3 >= imageTop ? -height - 3
+                                              : zoomBox.y + zoomBox.height + 3 + height <= imageBottom ? zoomBox.height + 3 : 4
         width: chipText.implicitWidth + 14
         height: chipText.implicitHeight + 6
         radius: height / 2

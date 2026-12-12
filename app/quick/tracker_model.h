@@ -87,6 +87,7 @@ public:
     void setExactTracking(bool exact);
     double stickyThreshold() const { return threshold_; }  // °C
     void setStickyThreshold(double celsius);
+    double zoomStickyThreshold() const { return stickyZoomMax_.threshold(); }
 
     Q_INVOKABLE void advance(double dtSeconds);  // once per displayed frame (FrameAnimation)
 

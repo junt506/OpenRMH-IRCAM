@@ -7,6 +7,7 @@
 // changed nothing costs no step. Camera, palette, unit and view settings are not part of it.
 #pragma once
 
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -33,8 +34,8 @@ public:
     Q_INVOKABLE void checkpoint(const QString& what);  // the state before a change named `what` ("move TM2")
     Q_INVOKABLE bool undo();
     Q_INVOKABLE bool redo();
-    bool canUndo() const { return !undo_.empty(); }
-    bool canRedo() const { return !redo_.empty(); }
+    bool canUndo() const { return !undo_.empty() || (pending_ && !(pending_->second == capture())); }
+    bool canRedo() const { return !redo_.empty() && !(pending_ && !(pending_->second == capture())); }  // a change since ends redo
 
 signals:
     void changed();
@@ -47,11 +48,15 @@ private:
     };
     Snapshot capture() const;
     void apply(const Snapshot& s);
+    // The last checkpoint becomes a step only once something changed after it (a click that changed nothing neither
+    // takes a place in the history nor clears the redo steps).
+    void commitPending();
 
     MeasurementModel* measurements_;
     LiveSession* session_;
     StatusLog* log_;
     std::vector<std::pair<QString, Snapshot>> undo_, redo_;
+    std::optional<std::pair<QString, Snapshot>> pending_;
     bool applying_ = false;
 };
 

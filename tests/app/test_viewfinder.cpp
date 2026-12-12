@@ -966,6 +966,10 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(menu, "applyColour", Q_ARG(QVariant, QStringLiteral("changeLabelColorsToolStripMenuItem")),
                                           Q_ARG(QVariant, QColor(7, 8, 9))));
         QCOMPARE(m.property("labelColour").value<QColor>(), QColor(7, 8, 9));
+        QVERIFY(!m.property("classicColours").toBool());
+        QVERIFY(QMetaObject::invokeMethod(menu, "applyColour", Q_ARG(QVariant, QStringLiteral("labelPassiveColorToolStripMenuItem")),
+                                          Q_ARG(QVariant, QColor(3, 3, 3))));
+        QVERIFY(m.property("classicColours").toBool());  // a spot colour shows only in classic mode: switched to it
         QTest::keyClick(app.window(), Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("opened").toBool());
         app.session().close();
@@ -1543,7 +1547,7 @@ private slots:
         auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
         QVERIFY(tape);
         QFont font(QStringLiteral("Martian Mono"));
-        font.setPixelSize(9);
+        font.setPixelSize(ircam::app::TemperatureTapeItem::tagFontPixels());
         const int text = QFontMetrics(font).horizontalAdvance(QStringLiteral("MAX"));
         for (QSize size : {QSize(640, 480), QSize(1280, 800)}) {
             app.window()->resize(size);
@@ -1598,7 +1602,7 @@ private slots:
         app.session().close();
     }
 
-    void ctrlZDuringADragIsSafe() {
+    void ctrlZDuringADragWaitsForTheRelease() {
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");
         auto& m = app.measurements();
@@ -1609,15 +1613,32 @@ private slots:
         const QPoint from = spot->mapToScene(QPointF(spot->width() / 2, spot->height() / 2)).toPoint();
         QTest::mousePress(app.window(), Qt::LeftButton, {}, from);
         QTest::mouseMove(app.window(), from + QPoint(20, 0));
-        QTest::keyClick(app.window(), Qt::Key_Z, Qt::ControlModifier);  // undoes the add mid-drag
+        QTest::keyClick(app.window(), Qt::Key_Z, Qt::ControlModifier);  // ignored while the button is held
         QTest::mouseMove(app.window(), from + QPoint(40, 0));
         QTest::mouseRelease(app.window(), Qt::LeftButton, {}, from + QPoint(40, 0));
-        // Consistent: either the spot is gone (the add undone) or it is inside the frame; nothing crashed.
-        if (m.countOf(0) == 1) {
-            const QPointF p = m.spot(0).value(QStringLiteral("pos")).toPointF();
-            QVERIFY(p.x() >= 0 && p.x() <= 255 && p.y() >= 0 && p.y() <= 191);
-        }
-        QVERIFY(app.window()->isVisible());
+        QCOMPARE(m.countOf(0), 1);
+        const QPointF dragged = m.spot(0).value(QStringLiteral("pos")).toPointF();
+        QVERIFY(dragged.x() > 135);
+        QTest::keyClick(app.window(), Qt::Key_Z, Qt::ControlModifier);  // one undo: back where it was before the drag
+        QCOMPARE(m.spot(0).value(QStringLiteral("pos")).toPointF(), QPointF(128, 96));
+        app.session().close();
+    }
+
+    void ctrlZWithTheMenuOpenIsSafe() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QCOMPARE(m.add(0), 0);
+        auto* menu = find<QObject>(app, "liveContextMenu");
+        QTest::mouseClick(app.window(), Qt::RightButton, {}, image->mapToScene(image->imageToItem(60, 150)).toPoint());
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(app.window(), Qt::Key_Z, Qt::ControlModifier);  // undoes the add while the menu is open
+        QTRY_COMPARE(m.countOf(0), 0);
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.tempMeas1ToolStripMenuItem"), "triggered"));  // stale
+        QCOMPARE(m.countOf(0), 0);
+        QVERIFY(app.undo().redo());  // the history still holds the add
+        QCOMPARE(m.countOf(0), 1);
         app.session().close();
     }
 
@@ -1644,6 +1665,63 @@ private slots:
         click(app, chip);  // "Linked" again: unlink
         QTRY_VERIFY(!app.session().zoomLinked());
         app.session().close();
+    }
+
+    void movedTapeTagsFitTheirTemperature() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.session().setRunning(true);
+        app.tools().press(ircam::app::ToolController::UnitF);
+        auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
+        // Drag the MAX tag down the strip: it then shows a temperature.
+        const QRectF body = tape->tagRect(ircam::ColorBarModel::kMaxTag);
+        const QPoint at = tape->mapToScene(body.center()).toPoint();
+        QTest::mousePress(app.window(), Qt::LeftButton, {}, at);
+        for (int i = 1; i <= 6; i++) QTest::mouseMove(app.window(), at + QPoint(0, 12 * i));
+        QTest::mouseRelease(app.window(), Qt::LeftButton, {}, at + QPoint(0, 72));
+        QTest::qWait(150);
+        const QString text = tape->tagText(ircam::ColorBarModel::kMaxTag);
+        QVERIFY2(text != QStringLiteral("MAX"), qPrintable(text));
+        QFont font(QStringLiteral("Martian Mono"));
+        font.setPixelSize(tape->tagFontPixels());
+        const QRectF r = tape->tagRect(ircam::ColorBarModel::kMaxTag);
+        const double tip = tape->unitsToItem(ircam::ColorBarModel::kTagX0 - ircam::ColorBarModel::kTagX0Offset, 0).x();
+        QVERIFY2(r.left() >= 2 && r.width() >= QFontMetricsF(font).horizontalAdvance(text) + 6 && r.right() <= tip - 4,
+                 qPrintable(QStringLiteral("%1: %2..%3, tip %4").arg(text).arg(r.left()).arg(r.right()).arg(tip)));
+        app.session().close();
+    }
+
+    void fitChipStaysOnScreenAtTheTop() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.tools().press(ircam::app::ToolController::DualPalette);
+        app.session().setDualBox(QRectF(60, 0, 40, 40));
+        app.session().setZoomBox(QRectF(50, 0, 40, 30));
+        app.session().setSplitView(true);
+        QQuickItem* chip = nullptr;
+        QTRY_VERIFY((chip = find<QQuickItem>(app, "zoomBox.fit")) && chip->isVisible());
+        QTest::qWait(100);
+        QVERIFY2(chip->mapToScene(QPointF(0, 0)).y() >= image->mapToScene(image->imageRect().topLeft()).y(),
+                 qPrintable(QString::number(chip->mapToScene(QPointF(0, 0)).y())));
+        click(app, chip);
+        QTRY_VERIFY(app.session().zoomLinked());
+        app.session().close();
+    }
+
+    void zoomLabelsUseTheLabelBackgroundColour() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.measurements().setProperty("labelBackgroundColour", QColor(10, 60, 90));
+        QTRY_COMPARE(find<QQuickItem>(app, "zoom.max")->property("labelBackgroundColour").value<QColor>(), QColor(10, 60, 90));
+        app.session().close();
+    }
+
+    void zoomTrackersShareTheStickyThreshold() {
+        ViewfinderApp app;
+        app.trackers().setStickyThreshold(0.7);
+        QCOMPARE(app.trackers().zoomStickyThreshold(), 0.7);
     }
 
     void imageToItemFollowsFixedAspect() {

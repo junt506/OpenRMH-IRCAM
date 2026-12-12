@@ -21,15 +21,25 @@ void UndoHistory::apply(const Snapshot& s) {
     applying_ = false;
 }
 
+void UndoHistory::commitPending() {
+    if (!pending_) return;
+    if (!(pending_->second == capture())) {
+        undo_.push_back(std::move(*pending_));
+        if (int(undo_.size()) > kDepth) undo_.erase(undo_.begin());
+        redo_.clear();
+    }
+    pending_.reset();
+}
+
 void UndoHistory::checkpoint(const QString& what) {
     if (applying_) return;
-    undo_.emplace_back(what, capture());
-    if (int(undo_.size()) > kDepth) undo_.erase(undo_.begin());
-    redo_.clear();
+    commitPending();
+    pending_.emplace(what, capture());
     emit changed();
 }
 
 bool UndoHistory::undo() {
+    commitPending();
     const Snapshot now = capture();
     while (!undo_.empty()) {
         auto [what, before] = undo_.back();
@@ -46,6 +56,7 @@ bool UndoHistory::undo() {
 }
 
 bool UndoHistory::redo() {
+    commitPending();  // a change since the undo clears the redo steps
     if (redo_.empty()) return false;
     auto [what, after] = redo_.back();
     redo_.pop_back();
