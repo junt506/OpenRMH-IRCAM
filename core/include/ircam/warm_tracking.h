@@ -3,7 +3,7 @@
 //
 // Smart tracking (design 2026-12-12 Part B): things warmer than their surroundings, found in a frame's temperature
 // field (WarmDetector) and followed over time (WarmTracker). No AI: presets tune what counts as a target (warmth over
-// the surroundings, size, plausible surface temperature, movement), not what it is. Reads temperatures only.
+// the room, size, plausible surface temperature), not what it is. Reads temperatures only.
 #pragma once
 
 #include <array>
@@ -19,7 +19,6 @@ struct WarmPreset {
     int minArea, maxArea;      // pixels at 256 x 192 (scaled by the frame's pixel count)
     double minTemp, maxTemp;   // plausible surface temperature, deg C
     bool aboveAmbient;         // minTemp is "ambient + 3" instead (Electronics)
-    bool movement;             // Movement on by default
 };
 
 // Any, Human, Animal, Electronics, Drone, Vehicle, Custom (index 6; its values come from the user).

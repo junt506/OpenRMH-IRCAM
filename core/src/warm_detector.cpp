@@ -31,13 +31,13 @@ const std::array<WarmPreset, 7>& warmPresets() {
     // range applies to the hottest point (minTemp: a person shows some skin) and to the typical temperature
     // (maxTemp: a person holding a hot mug is still a person; a 50 degC kettle is not).
     static const std::array<WarmPreset, 7> presets{{
-        {"Any", 1.5, 2, 19661, -1000.0, 1000.0, false, false},
-        {"Human", 2.0, 40, 25000, 26.0, 38.0, false, false},
-        {"Animal", 1.5, 12, 15000, 20.0, 40.0, false, false},
-        {"Electronics", 3.0, 2, 4000, -1000.0, 1000.0, true, false},
-        {"Drone", 1.0, 2, 400, -1000.0, 1000.0, false, true},
-        {"Vehicle", 3.0, 200, 25000, 30.0, 120.0, false, false},
-        {"Custom", 1.5, 4, 20000, -1000.0, 1000.0, false, false},
+        {"Any", 1.5, 2, 19661, -1000.0, 1000.0, false},
+        {"Human", 2.0, 40, 25000, 26.0, 38.0, false},
+        {"Animal", 1.5, 12, 15000, 20.0, 40.0, false},
+        {"Electronics", 3.0, 2, 4000, -1000.0, 1000.0, true},
+        {"Drone", 1.0, 2, 400, -1000.0, 1000.0, false},
+        {"Vehicle", 3.0, 200, 25000, 30.0, 120.0, false},
+        {"Custom", 1.5, 4, 20000, -1000.0, 1000.0, false},
     }};
     return presets;
 }

@@ -20,7 +20,7 @@ TrackingModel::TrackingModel(LiveSession* session, QObject* parent) : QObject(pa
     custom_.maxArea = settings.value(QStringLiteral("tracking/custom/maxArea"), custom_.maxArea).toInt();
     custom_.minTemp = settings.value(QStringLiteral("tracking/custom/minTemp"), custom_.minTemp).toDouble();
     custom_.maxTemp = settings.value(QStringLiteral("tracking/custom/maxTemp"), custom_.maxTemp).toDouble();
-    custom_.movement = settings.value(QStringLiteral("tracking/custom/movement"), custom_.movement).toBool();
+    tracker_.setSingle(mode_ == Hottest);
     connect(session_, &LiveSession::frameProcessed, this, [this] {
         if (enabled_) update();
     });
@@ -48,14 +48,15 @@ void TrackingModel::setEnabled(bool on) {
     emit settingsChanged();
 }
 
-void TrackingModel::setMovement(bool on) {
-    movement_ = on;
+void TrackingModel::setMode(int mode) {
+    mode_ = std::clamp(mode, int(Hottest), int(Moving));
+    tracker_.setSingle(mode_ == Hottest);
+    publish();
     emit settingsChanged();
 }
 
 void TrackingModel::setPreset(int index) {
     preset_ = std::clamp(index, 0, kCustomPreset);
-    movement_ = currentPreset().movement;
     sensitivity_ = 0.0;  // the preset's own warmth until the slider moves
     tracker_.reset();
     detector_.reset();
@@ -65,7 +66,7 @@ void TrackingModel::setPreset(int index) {
 
 void TrackingModel::setSensitivity(double celsius) {
     if (preset_ == kCustomPreset && celsius > 0.0) {  // Custom's warmth is the slider, remembered
-        setCustom(celsius, custom_.minArea, custom_.maxArea, custom_.minTemp, custom_.maxTemp, custom_.movement);
+        setCustom(celsius, custom_.minArea, custom_.maxArea, custom_.minTemp, custom_.maxTemp);
         sensitivity_ = 0.0;
         emit settingsChanged();
         return;
@@ -74,20 +75,18 @@ void TrackingModel::setSensitivity(double celsius) {
     emit settingsChanged();
 }
 
-void TrackingModel::setCustom(double warmth, int minArea, int maxArea, double minTemp, double maxTemp, bool movement) {
+void TrackingModel::setCustom(double warmth, int minArea, int maxArea, double minTemp, double maxTemp) {
     custom_.warmth = warmth;
     custom_.minArea = minArea;
     custom_.maxArea = std::max(minArea, maxArea);
     custom_.minTemp = minTemp;
     custom_.maxTemp = std::max(minTemp, maxTemp);
-    custom_.movement = movement;
     QSettings settings;
     settings.setValue(QStringLiteral("tracking/custom/warmth"), custom_.warmth);
     settings.setValue(QStringLiteral("tracking/custom/minArea"), custom_.minArea);
     settings.setValue(QStringLiteral("tracking/custom/maxArea"), custom_.maxArea);
     settings.setValue(QStringLiteral("tracking/custom/minTemp"), custom_.minTemp);
     settings.setValue(QStringLiteral("tracking/custom/maxTemp"), custom_.maxTemp);
-    settings.setValue(QStringLiteral("tracking/custom/movement"), custom_.movement);
     emit settingsChanged();
 }
 
@@ -105,12 +104,19 @@ void TrackingModel::dismiss(int id) {
     publish();
 }
 
+bool TrackingModel::lockAt(double x, double y) {
+    const bool locked = tracker_.lockAt(x, y);
+    publish();
+    return locked;
+}
+
 void TrackingModel::clear() {
     tracker_.reset();
     detector_.reset();
     testing_ = false;
-    if (!tracks_.isEmpty()) {
+    if (!tracks_.isEmpty() || !candidates_.isEmpty()) {
         tracks_.clear();
+        candidates_.clear();
         emit tracksChanged();
     }
 }
@@ -122,8 +128,9 @@ void TrackingModel::update() {
     if (!pipe || !f) return;
     const std::span<const float> celsius = pipe->temperatureFieldCelsius();
     const WarmPreset p = currentPreset();
-    const auto objects = detector_.detect(celsius, f->width, f->height, p, sensitivity_, movement_);
-    tracker_.update(objects, movement_, detector_.movementPaused(), f->width, f->height);
+    const bool moving = mode_ == Moving;
+    const auto objects = detector_.detect(celsius, f->width, f->height, p, sensitivity_, moving);
+    tracker_.update(objects, moving, detector_.movementPaused(), f->width, f->height);
     publish();
 }
 
@@ -141,17 +148,22 @@ void TrackingModel::publish() {
                            {QStringLiteral("peak"), peak},
                            {QStringLiteral("label"), LiveView::temperatureLabel("Max", peak, session_->unit())},
                            {QStringLiteral("pinned"), t.pinned},
-                           {QStringLiteral("lost"), t.lost}};
+                           {QStringLiteral("lost"), t.lost},
+                           {QStringLiteral("locked"), tracker_.single() && t.id == tracker_.lockedId()}};
     }
     tracks_ = out;
+    candidates_.clear();
+    for (const WarmTrack& t : tracker_.candidates())
+        candidates_ << QVariantMap{{QStringLiteral("id"), t.id}, {QStringLiteral("box"), QRectF(t.x, t.y, t.w, t.h)}};
     emit tracksChanged();
 }
 
 // Tests only: shows these tracks as they are (tracking pauses until it is turned off or the camera changes).
 
-void TrackingModel::setTestTracks(const QVariantList& tracks) {
+void TrackingModel::setTestTracks(const QVariantList& tracks, const QVariantList& candidates) {
     testing_ = true;
     tracks_ = tracks;
+    candidates_ = candidates;
     emit tracksChanged();
 }
 

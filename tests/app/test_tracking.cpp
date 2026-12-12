@@ -7,6 +7,7 @@
 #include <QCoreApplication>
 #include <QRectF>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
 
@@ -98,7 +99,7 @@ private slots:
         LiveSession session;
         {
             TrackingModel tracking(&session);
-            tracking.setCustom(0.8, 10, 500, 15.0, 45.0, true);
+            tracking.setCustom(0.8, 10, 500, 15.0, 45.0);
         }
         TrackingModel again(&session);
         QCOMPARE(again.customWarmth(), 0.8);
@@ -106,7 +107,6 @@ private slots:
         QCOMPARE(again.customMaxArea(), 500);
         QCOMPARE(again.customMinTemp(), 15.0);
         QCOMPARE(again.customMaxTemp(), 45.0);
-        QVERIFY(again.customMovement());
         QCOMPARE(again.presetNames().size(), 7);
     }
 
@@ -134,6 +134,53 @@ private slots:
         QCOMPARE(again.customWarmth(), 0.9);
         again.setPreset(ircam::kCustomPreset);
         QCOMPARE(again.presetWarmth(), 0.9);
+    }
+
+    void modesSwitch() {  // HOTTEST (default), ALL, MOVING: one choice instead of TRACK + MOVE
+        LiveSession session;
+        TrackingModel tracking(&session);
+        QCOMPARE(tracking.mode(), 0);
+        QCOMPARE(tracking.preset(), 0);  // Any
+        QSignalSpy changed(&tracking, &TrackingModel::settingsChanged);
+        tracking.setMode(2);
+        QCOMPARE(tracking.mode(), 2);
+        QVERIFY(!changed.isEmpty());
+        tracking.setPreset(4);  // Drone: the mode stays the user's
+        QCOMPARE(tracking.mode(), 2);
+        tracking.setMode(1);
+        QCOMPARE(tracking.mode(), 1);
+        tracking.setMode(7);
+        QCOMPARE(tracking.mode(), 2);  // clamped
+    }
+
+    void hottestModeLocksOneTarget() {
+        LiveSession session;
+        TrackingModel tracking(&session);
+        tracking.setPreset(1);  // Human: the synthetic 34 degC disc
+        tracking.setEnabled(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(tracking.count() == 1, 3000);
+        QVERIFY(firstTrack(tracking).value(QStringLiteral("locked")).toBool());
+        QVERIFY(tracking.candidates().isEmpty());  // nothing else warm in the synthetic scene
+        tracking.setMode(1);  // ALL: tiles, none locked
+        QTRY_VERIFY_WITH_TIMEOUT(tracking.count() == 1 && !firstTrack(tracking).value(QStringLiteral("locked")).toBool(), 3000);
+        session.close();
+    }
+
+    void lockAtFromTheModel() {
+        LiveSession session;
+        TrackingModel tracking(&session);
+        tracking.setPreset(1);  // Human
+        tracking.setEnabled(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(tracking.count() == 1, 3000);
+        session.setRunning(false);
+        QTest::qWait(50);
+        const QRectF box = firstTrack(tracking).value(QStringLiteral("box")).toRectF();
+        QVERIFY(tracking.lockAt(box.center().x(), box.center().y()));
+        QVERIFY(!tracking.lockAt(box.center().x() + 200, box.center().y() + 200));
+        QCOMPARE(tracking.count(), 1);
+        session.close();
     }
 
     void readingsAreUntouched() {
