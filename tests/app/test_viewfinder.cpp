@@ -1814,19 +1814,64 @@ private slots:
         app.session().close();
     }
 
-    void railTrackAndMoveToggles() {
+    void railHasOnlyTrack() {  // one tracking button: the mode is chosen in the panel
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         auto* track = find<QObject>(app, "rail.track");
-        auto* move = find<QObject>(app, "rail.move");
-        QVERIFY(track && move);
+        QVERIFY(track);
+        QVERIFY(!find<QObject>(app, "rail.move"));
         QVERIFY(QMetaObject::invokeMethod(track, "clicked"));
         QVERIFY(app.tracking().enabled());
         QTRY_VERIFY(track->property("checked").toBool());
-        QVERIFY(QMetaObject::invokeMethod(move, "clicked"));
-        QVERIFY(app.tracking().movement());
         QVERIFY(QMetaObject::invokeMethod(track, "clicked"));
         QVERIFY(!app.tracking().enabled());
+    }
+
+    void panelModeButtons() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        auto* hottest = find<QQuickItem>(app, "trackingPanel.mode.hottest");
+        auto* all = find<QQuickItem>(app, "trackingPanel.mode.all");
+        auto* moving = find<QQuickItem>(app, "trackingPanel.mode.moving");
+        QVERIFY(hottest && all && moving);
+        QTRY_VERIFY(all->isVisible());
+        QCOMPARE(app.tracking().mode(), 0);
+        QVERIFY(hottest->property("checked").toBool());
+        click(app, all);
+        QTRY_COMPARE(app.tracking().mode(), 1);
+        QTRY_VERIFY(all->property("checked").toBool() && !hottest->property("checked").toBool());
+        click(app, moving);
+        QTRY_COMPARE(app.tracking().mode(), 2);
+        click(app, hottest);
+        QTRY_COMPARE(app.tracking().mode(), 0);
+        app.session().close();
+    }
+
+    void candidateChipLocks() {  // Hottest: the other targets show faintly, with a LOCK chip
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        QVariantMap locked = testTracks(1).first().toMap();
+        locked.insert(QStringLiteral("locked"), true);
+        const QVariantMap other{{QStringLiteral("id"), 7}, {QStringLiteral("box"), QRectF(150, 100, 20, 20)}};
+        app.tracking().setTestTracks({locked}, {other});
+        QQuickItem* badge = nullptr;
+        QTRY_VERIFY((badge = find<QQuickItem>(app, "tracking.tile.1.locked")) && badge->isVisible());
+        QQuickItem* chip = nullptr;
+        QTRY_VERIFY((chip = find<QQuickItem>(app, "tracking.candidate.7.lock")) && chip->isVisible());
+        QVERIFY(find<QQuickItem>(app, "tracking.candidate.7"));
+        click(app, chip);
+        QTRY_COMPARE(app.tracking().tracks().first().toMap().value(QStringLiteral("id")).toInt(), 7);
+        QCOMPARE(app.tracking().candidates().size(), 1);
+        QCOMPARE(app.tracking().candidates().first().toMap().value(QStringLiteral("id")).toInt(), 1);
+        app.session().close();
     }
 
     void settingsTrackingControls() {
@@ -1837,6 +1882,10 @@ private slots:
         auto* slider = find<QObject>(app, "settings.trackingSensitivity");
         auto* custom = find<QQuickItem>(app, "settings.trackingCustom");
         QVERIFY(preset && slider && custom);
+        auto* mode = find<QObject>(app, "settings.trackingMode");
+        QVERIFY(mode);
+        QVERIFY(QMetaObject::invokeMethod(mode, "activated", Q_ARG(int, 1)));
+        QCOMPARE(app.tracking().mode(), 1);  // All
         QVERIFY(QMetaObject::invokeMethod(preset, "activated", Q_ARG(int, 3)));
         QCOMPARE(app.tracking().preset(), 3);  // Electronics
         QTRY_VERIFY(!custom->isVisible());
@@ -1850,6 +1899,7 @@ private slots:
         minArea->setProperty("value", 25);
         QVERIFY(QMetaObject::invokeMethod(minArea, "valueModified"));
         QCOMPARE(app.tracking().customMinArea(), 25);
+        QVERIFY(!find<QObject>(app, "settings.customMovement"));  // the mode replaces it
     }
 
     static QVariantList testTracks(int n) {

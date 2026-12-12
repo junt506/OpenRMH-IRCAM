@@ -297,6 +297,17 @@ bool WarmTracker::lockAt(double x, double y) {
     return true;
 }
 
+bool WarmTracker::lock(int id) {
+    for (const WarmTrack& t : tracks_)
+        if (t.id == id && t.confirmed && !t.dismissed) {
+            lockedId_ = id;
+            relockWait_ = 0;
+            assignSlots();
+            return true;
+        }
+    return false;
+}
+
 std::vector<WarmTrack> WarmTracker::candidates() const {
     std::vector<WarmTrack> out;
     if (!single_) return out;

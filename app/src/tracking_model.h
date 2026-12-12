@@ -58,6 +58,7 @@ public:
     Q_INVOKABLE void pin(int id);      // toggles
     Q_INVOKABLE void dismiss(int id);  // Hottest: skips to the next hottest
     Q_INVOKABLE bool lockAt(double x, double y);  // Hottest: the target at an image point; false if none there
+    Q_INVOKABLE bool lockTrack(int id);           // Hottest: that target (a candidate's LOCK chip)
     Q_INVOKABLE void setCustom(double warmth, int minArea, int maxArea, double minTemp, double maxTemp);
     double customWarmth() const { return custom_.warmth; }
     int customMinArea() const { return custom_.minArea; }

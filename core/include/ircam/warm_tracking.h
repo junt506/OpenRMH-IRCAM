@@ -96,6 +96,7 @@ public:
     void setSingle(bool on);
     bool single() const { return single_; }
     bool lockAt(double x, double y);
+    bool lock(int id);  // the confirmed, not dismissed track with this id; false if there is none
     int lockedId() const { return lockedId_; }
     std::vector<WarmTrack> candidates() const;  // single: the confirmed, shown-able tracks other than the locked one
 

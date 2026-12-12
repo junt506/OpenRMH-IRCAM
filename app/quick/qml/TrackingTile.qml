@@ -2,7 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 // One smart-tracking tile (design 2026-12-12 Part B): its target zoomed so it fills about half the tile, gliding as
 // the target moves, in its slot's colour with its number and hottest temperature. Left-click pins / unpins it,
-// right-click dismisses its target. A tile whose target has gone fades out.
+// right-click dismisses its target (Hottest: skips to the next hottest). LOCKED shows in Hottest mode. A tile whose target has gone fades out.
 import QtQuick
 import IrcamUi
 
@@ -21,6 +21,7 @@ Item {
     required property string label
     required property bool pinned
     required property bool lost
+    required property bool locked
     required property bool ending
     property LiveSession session
     property TrackingModel tracking
@@ -55,6 +56,26 @@ Item {
         session: tile.session
         sourceRect: tile.framing
         forceLinear: true
+    }
+    // Hottest: the target is locked (until it leaves).
+    Rectangle {
+        objectName: tile.objectName + ".locked"
+        visible: tile.locked
+        x: 6
+        y: 6
+        width: lockedText.implicitWidth + 10
+        height: lockedText.implicitHeight + 4
+        radius: 3
+        color: Theme.lime
+        Text {
+            id: lockedText
+            anchors.centerIn: parent
+            text: "LOCKED"
+            color: Theme.charcoal
+            font.family: Theme.labelFont
+            font.pixelSize: 11
+            font.letterSpacing: 1
+        }
     }
     Rectangle {
         id: strip

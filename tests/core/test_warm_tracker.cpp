@@ -340,3 +340,15 @@ TEST_CASE("lock: only the locked track has a slot; candidates are the others") {
     tr.setSingle(false);  // ALL: everyone shown again
     CHECK(tr.shown().size() == 3);
 }
+
+TEST_CASE("lock: lock(id) chooses that target; an unknown id changes nothing") {
+    ircam::WarmTracker tr;
+    tr.setSingle(true);
+    for (int k = 0; k < 3; k++) tr.update({hot(60, 60, 33), hot(180, 100, 36)}, false, false, 256, 192);
+    const int a = idNear(tr, 60, 60), b = idNear(tr, 180, 100);
+    REQUIRE(tr.lockedId() == b);
+    CHECK(tr.lock(a));
+    CHECK(tr.lockedId() == a);
+    CHECK_FALSE(tr.lock(999));
+    CHECK(tr.lockedId() == a);
+}

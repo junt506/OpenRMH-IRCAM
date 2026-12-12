@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
 // Smart tracking's outlines and links (design 2026-12-12 Part B): each target outlined on the live image in its
-// tile's colour, easing between camera frames (80 ms, about one frame behind at most), and a thin line from the outline to its tile in the panel. Draws only; clicks pass.
+// tile's colour, easing between camera frames (80 ms, about one frame behind at most), and a thin line from the outline
+// to its tile in the panel. In Hottest mode the other targets show as thin grey outlines with a LOCK chip; only the
+// chips take clicks (the image stays free for measurements).
 import QtQuick
 import IrcamUi
 
@@ -10,7 +12,56 @@ Item {
     property ThermalImageItem image
     property Item panel
     property Item liveArea
-    enabled: false
+
+    Repeater {
+        model: overlay.panel && overlay.panel.tracking ? overlay.panel.tracking.candidates : []
+        Rectangle {
+            id: candidate
+            required property var modelData
+            objectName: "tracking.candidate." + modelData.id
+            readonly property rect box: modelData.box
+            readonly property point a: { overlay.image.imageRect; return overlay.image.mapToItem(overlay, overlay.image.imageToItem(box.x - 1, box.y - 1)); }
+            readonly property point b: { overlay.image.imageRect; return overlay.image.mapToItem(overlay, overlay.image.imageToItem(box.x + box.width + 1, box.y + box.height + 1)); }
+            x: Math.min(a.x, b.x)
+            y: Math.min(a.y, b.y)
+            width: Math.abs(b.x - a.x)
+            height: Math.abs(b.y - a.y)
+            visible: overlay.liveArea ? x < overlay.liveArea.width : true
+            color: "transparent"
+            radius: 3
+            border.width: 1
+            border.color: Theme.dim
+            opacity: 0.8
+            Rectangle {
+                objectName: candidate.objectName + ".lock"
+                x: 0
+                y: candidate.y >= height + 2 ? -height - 2 : 2  // above the box, or inside it at the top edge
+                width: chipText.implicitWidth + 10
+                height: chipText.implicitHeight + 4
+                radius: 3
+                color: chipMouse.containsMouse ? Theme.lime : Theme.panel
+                border.width: 1
+                border.color: Theme.dim
+                Text {
+                    id: chipText
+                    anchors.centerIn: parent
+                    text: "LOCK"
+                    color: chipMouse.containsMouse ? Theme.charcoal : Theme.text
+                    font.family: Theme.labelFont
+                    font.pixelSize: 10
+                    font.letterSpacing: 1
+                }
+                MouseArea {
+                    id: chipMouse
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: overlay.panel.tracking.lockTrack(candidate.modelData.id)
+                }
+            }
+        }
+    }
 
     Repeater {
         model: overlay.panel ? overlay.panel.rows : null

@@ -104,6 +104,27 @@ void TrackingModel::dismiss(int id) {
     publish();
 }
 
+bool TrackingModel::lockTrack(int id) {
+    if (testing_) {  // tests: the candidate becomes the shown target, the shown one a candidate
+        for (int i = 0; i < candidates_.size(); i++) {
+            const QVariantMap c = candidates_[i].toMap();
+            if (c.value(QStringLiteral("id")).toInt() != id || tracks_.isEmpty()) continue;
+            QVariantMap shown = tracks_.first().toMap();
+            candidates_[i] = QVariantMap{{QStringLiteral("id"), shown.value(QStringLiteral("id"))}, {QStringLiteral("box"), shown.value(QStringLiteral("box"))}};
+            shown.insert(QStringLiteral("id"), id);
+            shown.insert(QStringLiteral("box"), c.value(QStringLiteral("box")));
+            shown.insert(QStringLiteral("centre"), c.value(QStringLiteral("box")).toRectF().center());
+            tracks_[0] = shown;
+            emit tracksChanged();
+            return true;
+        }
+        return false;
+    }
+    const bool locked = tracker_.lock(id);
+    publish();
+    return locked;
+}
+
 bool TrackingModel::lockAt(double x, double y) {
     const bool locked = tracker_.lockAt(x, y);
     publish();
