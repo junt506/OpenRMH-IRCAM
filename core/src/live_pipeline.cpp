@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "ircam/live_pipeline.h"
 
+#include "ircam/clear_view.h"
+
 #include <algorithm>
 #include <limits>
 
@@ -31,6 +33,7 @@ std::unique_ptr<PaletteTable> paletteTable(int index) {
 struct LivePipeline::Impl {
     std::vector<std::uint8_t> frameBuffer;  // IRCameraFrameData (writable copy: the legacy routines take non-const)
     std::vector<std::uint16_t> agcSharp;    // AGCSharpFrameDataArray
+    ClearView clear;                        // display-only clean-up (LiveViewSettings::clearView)
     float kernel[_ImageKernelMaskFilter_Size3x3] = {1, 2, 1, 2, 4, 2, 1, 2, 1};  // GlobalGaussian3x3KernelMask
     bool newKernel = false;                 // NewGaussianKernelMaskGenerateFlag
     float sigma = 2.0f;                     // ImageUnSharpeningSigma
@@ -78,6 +81,8 @@ void LivePipeline::readTemperatures(float unitScale, float unitOffset) {
     frame_.centre = temperature(camera_.Center_Tmp_Raw);
     frame_.average = temperature(camera_.Tavg_Tmp_Raw);
 }
+
+void LivePipeline::resetClearView() { d_->clear.reset(); }
 
 double LivePipeline::temperatureAt(std::uint32_t x, std::uint32_t y) const {
     if (!haveFrame_ || x >= frame_.width || y >= frame_.height) return std::numeric_limits<double>::quiet_NaN();
@@ -148,6 +153,9 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
         RMH_ImageProcessing_LinearAutomaticGainControlRaw(frame_.thermal.data(), agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0,
                                                           camera_.Tmax_Tmp_Raw, camera_.Tmin_Tmp_Raw);
     }
+    // Clear view: cleaned before sharpening, so sharpening works on edges, not noise. Display field only.
+    if (s.clearView) d.clear.apply(std::span<std::uint16_t>(agcTarget, std::size_t(w) * h), w, h);
+    else d.clear.reset();
     if (s.sharpening) {
         RMH_ImageProcessing_2DUnsharpMaskKernelImageSharpening(d.agcSharp.data(), _ImageProcessing_ImageResolution_14Bit, w, h,
                                                                _ImageKernelMaskFilter_Size3x3, d.kernel, s.sharpeningStrength,

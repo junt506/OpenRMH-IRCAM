@@ -105,10 +105,10 @@ Rectangle {
 
             Heading { text: "DISPLAY" }
             Switch {
-                objectName: "noiseReduction"
-                text: "Noise reduction (display only: readings are never smoothed)"
-                checked: settings.session ? settings.session.noiseReduction : true
-                onToggled: settings.session.noiseReduction = checked
+                objectName: "settings.clearView"
+                text: "Clear view: less grain, crisp edges (display only: readings never change)"
+                checked: settings.session ? settings.session.clearView : true
+                onToggled: settings.session.clearView = checked
                 font.family: Theme.numberFont
                 font.pixelSize: 12
             }

@@ -13,6 +13,7 @@
 namespace ircam::app {
 
 LiveSession::LiveSession(QObject* parent) : QObject(parent) {
+    settings_.clearView = true;  // the viewfinder's default (the core keeps the legacy output unless asked)
     timer_.setInterval(5);  // well under the camera's 40 ms; each tick takes at most the newest frame
     connect(&timer_, &QTimer::timeout, this, &LiveSession::tick);
 }
@@ -234,10 +235,12 @@ void LiveSession::setInvertBackground(bool on) {
     emit stateChanged();
 }
 
-void LiveSession::setNoiseReduction(bool on) {
-    noiseReduction_ = on;
+void LiveSession::setClearView(bool on) {
+    settings_.clearView = on;
     emit stateChanged();
 }
+
+void LiveSession::setNoiseReduction(bool on) { setClearView(on); }
 
 void LiveSession::setFixedAspect(bool fixed) {
     fixedAspect_ = fixed;

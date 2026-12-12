@@ -5,6 +5,7 @@
 // frame (pool 4: YUYV 256x386, rows 194.. raw little-endian, row 193 the FF00 marker).
 
 #include <cmath>
+#include <random>
 #include <cstdint>
 #include <vector>
 
@@ -208,4 +209,66 @@ TEST_CASE("live pipeline: the dual palette without range scaling uses the zeroed
     // The overlay box uses the dual palette; outside it, the live palette.
     const auto rgb = fx.pipe->mapCpu(10, 10, 20, 20);
     REQUIRE_FALSE(rgb.empty());
+}
+
+namespace {
+
+// A flat P2 scene at raw 19000 with Gaussian noise (raw counts), frame by frame.
+std::vector<std::uint8_t> noisyFrame(std::mt19937& rng, double sigma) {
+    std::normal_distribution<double> n(0.0, sigma);
+    std::vector<std::uint8_t> f(std::size_t(kW) * kH * 2, 0);
+    for (std::uint32_t x = 0; x < kW; x++) {
+        f[(std::size_t(kTop - 1) * kW + x) * 2 + 0] = 0xFF;
+        f[(std::size_t(kTop - 1) * kW + x) * 2 + 1] = 0x00;
+    }
+    for (std::uint32_t y = 0; y < kImageH; y++)
+        for (std::uint32_t x = 0; x < kW; x++) {
+            const auto r = static_cast<std::uint16_t>(std::lround(19000.0 + n(rng)));
+            f[(std::size_t(kTop + y) * kW + x) * 2 + 0] = static_cast<std::uint8_t>(r & 0xFF);
+            f[(std::size_t(kTop + y) * kW + x) * 2 + 1] = static_cast<std::uint8_t>(r >> 8);
+        }
+    return f;
+}
+
+double interiorStd(const std::vector<std::uint16_t>& agc) {
+    double s = 0, s2 = 0;
+    int n = 0;
+    for (std::uint32_t y = 8; y < kImageH - 8; y++)
+        for (std::uint32_t x = 8; x < kW - 8; x++, n++) {
+            s += agc[at(x, y)];
+            s2 += double(agc[at(x, y)]) * agc[at(x, y)];
+        }
+    return std::sqrt(s2 / n - (s / n) * (s / n));
+}
+
+}  // namespace
+
+TEST_CASE("live pipeline: clear view changes the display field only") {
+    Fixture off, on;
+    LiveViewSettings s;
+    s.sharpening = false;
+    REQUIRE_FALSE(s.clearView);  // off in the core: the legacy output stays bit-exact
+    const ircam::LiveFrame a = off.pipe->process(off.frame, s);
+    s.clearView = true;
+    on.pipe->process(on.frame, s);
+    const ircam::LiveFrame b = on.pipe->process(on.frame, s);
+    CHECK(a.thermal == b.thermal);
+    CHECK(a.maximum == b.maximum);
+    CHECK(a.minimum == b.minimum);
+    CHECK(a.centre == b.centre);
+    CHECK(a.average == b.average);
+    CHECK(a.maxX == b.maxX);
+    CHECK(a.maxY == b.maxY);
+    CHECK(a.agc != b.agc);
+}
+
+TEST_CASE("live pipeline: sharpening after clear view does not bring the noise back") {
+    Fixture off, on;
+    std::mt19937 rngOff(5), rngOn(5);
+    LiveViewSettings s;  // sharpening on, as the original's default
+    std::vector<std::uint16_t> agcOff, agcOn;
+    for (int i = 0; i < 10; i++) agcOff = off.pipe->process(noisyFrame(rngOff, 30), s).agc;
+    s.clearView = true;
+    for (int i = 0; i < 10; i++) agcOn = on.pipe->process(noisyFrame(rngOn, 30), s).agc;
+    CHECK(interiorStd(agcOn) * 2.5 <= interiorStd(agcOff));
 }

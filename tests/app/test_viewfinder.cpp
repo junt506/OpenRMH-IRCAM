@@ -495,7 +495,7 @@ private slots:
     void settingsDisplayOptions() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
-        auto* noise = find<QQuickItem>(app, "noiseReduction");
+        auto* noise = find<QQuickItem>(app, "settings.clearView");
         auto* smoothing = find<QQuickItem>(app, "smoothing");
         QVERIFY(noise && smoothing);
         QVERIFY(noise->property("checked").toBool());
@@ -1722,6 +1722,20 @@ private slots:
         ViewfinderApp app;
         app.trackers().setStickyThreshold(0.7);
         QCOMPARE(app.trackers().zoomStickyThreshold(), 0.7);
+    }
+
+    void clearViewIsOnByDefaultAndSwitchable() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(app.session().clearView());
+        QVERIFY(app.session().settings().clearView);
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        auto* sw = find<QQuickItem>(app, "settings.clearView");
+        QVERIFY(sw);
+        QTRY_VERIFY(sw->isVisible());
+        click(app, sw);
+        QTRY_VERIFY(!app.session().clearView());
+        QVERIFY(!app.session().settings().clearView);
     }
 
     void imageToItemFollowsFixedAspect() {

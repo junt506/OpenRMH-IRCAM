@@ -41,6 +41,9 @@ struct LiveViewSettings {
     bool livePaletteRangeScaling = true;                // LiveViewPaletteRangeScalingEnableFlag
     bool dualPaletteRangeScaling = false;               // DualPaletteRangeScalingEnableFlag
     bool dualPaletteEnabled = false;                    // DualColorPaletteEnableFlag
+    // Clear view (design 2026-12-12 Part C): the display field cleaned by ircam::ClearView after the AGC and before
+    // sharpening. Off here so the legacy sequence stays bit-exact; the viewfinder turns it on.
+    bool clearView = false;
 };
 
 struct LiveFrame {
@@ -78,6 +81,7 @@ public:
 
     // The last frame's temperature at image pixel (x, y), in the unit of the last process()/readTemperatures().
     // NaN outside the image or before the first frame.
+    void resetClearView();  // start Clear view's history over (e.g. after comparing with the original)
     double temperatureAt(std::uint32_t x, std::uint32_t y) const;
 
     ColorBarModel& colorBar() { return colorBar_; }

@@ -36,6 +36,8 @@ class LiveSession : public QObject {
     Q_PROPERTY(int dualPalette READ dualPalette WRITE setDualPalette NOTIFY stateChanged)
     Q_PROPERTY(int backgroundPalette READ backgroundPalette WRITE setBackgroundPalette NOTIFY stateChanged)
     Q_PROPERTY(QStringList paletteNames READ paletteNames CONSTANT)
+    // Clear view (design 2026-12-12 Part C), on by default; noiseReduction is its earlier name.
+    Q_PROPERTY(bool clearView READ clearView WRITE setClearView NOTIFY stateChanged)
     Q_PROPERTY(bool noiseReduction READ noiseReduction WRITE setNoiseReduction NOTIFY stateChanged)
     // "Invert Color Palette": the live, dual and colour-bar background palettes.
     Q_PROPERTY(bool invertLive READ invertLive WRITE setInvertLive NOTIFY stateChanged)
@@ -105,7 +107,9 @@ public:
     void setDualBox(QRectF box);
 
     // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.
-    bool noiseReduction() const { return noiseReduction_; }
+    bool clearView() const { return settings_.clearView; }
+    void setClearView(bool on);
+    bool noiseReduction() const { return clearView(); }
     void setNoiseReduction(bool on);
     bool invertLive() const { return settings_.invertLive; }
     bool invertDual() const { return settings_.invertDual; }
@@ -188,7 +192,6 @@ private:
     render::Upscale upscale_ = render::Upscale::Bilinear;
     render::Upscale smooth_ = render::Upscale::Bilinear;
     bool fixedAspect_ = true;
-    bool noiseReduction_ = true;
     QRectF dualBox_{10, 10, 32, 24};
     QSize frameSize_;
     int rotation_ = 0;
