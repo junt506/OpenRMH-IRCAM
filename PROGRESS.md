@@ -348,6 +348,17 @@ Plan: `docs/superpowers/plans/2026-12-11-viewfinder-measurements.md`. Zoom/split
   background, element/crosshair/label colours, "Change Drawing Order" (ROI boxes in front by default, as the original).
 - Parity map: 70 of 370 wirings ported.
 
+### Viewfinder plan 2b: zoom and rotation (2026-12-11, branch `port/viewfinder-zoom-rotation`)
+Plan: `docs/superpowers/plans/2026-12-11-viewfinder-zoom-rotation.md`. Decision: ADR-018 (approved by the owner).
+- `ThermalRenderer::setView`: a quarter-turn rotation (the legacy LiveViewRotationDegrees) and a source window; the
+  bit-exact path is unchanged.
+- Rotation: CW/CCW as the original, R, the context menu, and the mouse wheel when enabled. Spots, lines, ROIs, the
+  dual box, the cursor and the trackers turn with the image and keep reading the same pixels; tracker labels remap
+  their quadrant.
+- Split view: the "Zoom" box (aspect locked) on the live view and the zoom window beside it (interpolated, rotated
+  with the view, the region's Max/Min marked), a draggable border, 385 / 200 px minimums.
+- Parity map: 75 of 370 wirings ported.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

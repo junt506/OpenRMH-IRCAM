@@ -21,10 +21,14 @@
   "status": "pending"
  },
  "LiveViewStream::EnableDisableMouseWheelRotation_Click@toolStripMenuItem2.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.toolStripMenuItem2",
+  "test": "contextMenuRotatesAndSplits"
  },
  "LiveViewStream::EnableDisableMouseWheelRotation_Click@toolStripMenuItem3.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.toolStripMenuItem3",
+  "test": "contextMenuRotatesAndSplits"
  },
  "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem11.Click": {
   "status": "pending"
@@ -51,7 +55,9 @@
   "status": "pending"
  },
  "LiveViewStream::LiveViewSplitViewToolStripMenuItem_Click@LiveViewSplitViewToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.LiveViewSplitViewToolStripMenuItem",
+  "test": "contextMenuRotatesAndSplits"
  },
  "LiveViewStream::LiveViewStream_FormClosing@direct": {
   "status": "pending"
@@ -63,10 +69,14 @@
   "status": "pending"
  },
  "LiveViewStream::RotateLiveViewCCWStripMenuItem_Click@RotateLiveViewCCWStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.RotateLiveViewCCWStripMenuItem",
+  "test": "contextMenuRotatesAndSplits"
  },
  "LiveViewStream::RotateLiveViewCWStripMenuItem_Click@RotateLiveViewCWStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.RotateLiveViewCWStripMenuItem",
+  "test": "contextMenuRotatesAndSplits"
  },
  "LiveViewStream::SetSharpStdDivToolStripMenuItem_Click@SetSharpStdDivToolStripMenuItem.Click": {
   "status": "pending"
