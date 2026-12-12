@@ -68,7 +68,9 @@ struct WarmTrack {
     int x = 0, y = 0, w = 0, h = 0, area = 0;
     double peak = 0, warmth = 0;
     bool pinned = false, lost = false, dismissed = false;
+    bool confirmed = false;              // seen kConfirmFrames frames in a row: only confirmed tracks are shown
     int age = 0, misses = 0;
+    double sx = 0, sy = 0, sw = 0, sh = 0;  // the steady box (x, y, w, h are it, rounded)
 };
 
 // Follows warm objects over time. A track never switches to another object; it keeps its object through a short
@@ -77,7 +79,7 @@ struct WarmTrack {
 // With movementRequired only moving objects start tracks (not while the camera moves); a track keeps a still object.
 class WarmTracker {
 public:
-    static constexpr int kMaxShown = 10, kGraceFrames = 25;
+    static constexpr int kMaxShown = 10, kGraceFrames = 25, kConfirmFrames = 3;
 
     // width x height: the frame (0: unknown). Known, it keeps tracks on it: an unpinned track coasting out of it ends.
     const std::vector<WarmTrack>& update(const std::vector<WarmObject>& objects, bool movementRequired, bool movementPaused,

@@ -13,11 +13,53 @@ constexpr double kMaxGate = 40.0;      // a large box never searches far: no jum
 constexpr double kMaxSpeed = 12.0;     // pixels per frame, so a lost track cannot fly off
 constexpr double kVelocityKeep = 0.5;  // velocity smoothing
 constexpr double kCoastDecay = 0.8;    // an unseen track's velocity fades
+constexpr double kBoxKeep = 0.5;       // the steady box moves half way to the object's box each frame
+constexpr double kContained = 0.5;     // share of the smaller box inside the other: the same object (grown, or a piece)
 
 double diagonal(const WarmTrack& t) { return std::hypot(double(t.w), double(t.h)); }
 
 bool overlaps(const WarmTrack& t, const WarmObject& o) {
     return t.x < o.x + o.w && o.x < t.x + t.w && t.y < o.y + o.h && o.y < t.y + t.h;
+}
+
+struct Rect {
+    double x, y, w, h;
+};
+
+double intersection(const Rect& a, const Rect& b) {
+    const double w = std::min(a.x + a.w, b.x + b.w) - std::max(a.x, b.x), h = std::min(a.y + a.h, b.y + b.h) - std::max(a.y, b.y);
+    return w > 0 && h > 0 ? w * h : 0.0;
+}
+
+Rect rectOf(const WarmObject& o) { return {double(o.x), double(o.y), double(o.w), double(o.h)}; }
+Rect rectOf(const WarmTrack& t) { return {double(t.x), double(t.y), double(t.w), double(t.h)}; }
+
+// The share of the smaller of the two boxes that lies inside the other.
+double contained(const Rect& a, const Rect& b) {
+    const double small = std::min(a.w * a.h, b.w * b.h);
+    return small > 0 ? intersection(a, b) / small : 0.0;
+}
+
+void roundBox(WarmTrack& t) {
+    t.x = int(std::lround(t.sx));
+    t.y = int(std::lround(t.sy));
+    t.w = std::max(1, int(std::lround(t.sw)));
+    t.h = std::max(1, int(std::lround(t.sh)));
+}
+
+void takeBox(WarmTrack& t, const WarmObject& o, bool steady) {
+    if (steady) {
+        t.sx += kBoxKeep * (o.x - t.sx);
+        t.sy += kBoxKeep * (o.y - t.sy);
+        t.sw += kBoxKeep * (o.w - t.sw);
+        t.sh += kBoxKeep * (o.h - t.sh);
+    } else {
+        t.sx = o.x;
+        t.sy = o.y;
+        t.sw = o.w;
+        t.sh = o.h;
+    }
+    roundBox(t);
 }
 
 }  // namespace
@@ -58,14 +100,22 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         for (std::size_t oi = 0; oi < objects.size(); oi++) {
             const WarmObject& o = objects[oi];
             const double d = std::hypot(o.cx - px, o.cy - py);
-            if (d > gate) continue;
             const double sizeChange = std::fabs(std::log(std::max(1, o.area) / double(std::max(1, t.area))));
+            if (d > gate) {
+                // Outside the gate only the same object grown or shrunk around its box (its centroid jumped).
+                const Rect predicted{t.x + px - t.cx, t.y + py - t.cy, double(t.w), double(t.h)};
+                if (contained(predicted, rectOf(o)) < kContained) continue;
+                pairs.push_back({gate + 0.5 * gate * sizeChange, ti, oi});
+                continue;
+            }
             const double cost = d + 0.5 * gate * sizeChange - (overlaps(t, o) ? 0.25 * gate : 0.0);
             pairs.push_back({cost, ti, oi});
         }
     }
     std::sort(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return a.cost < b.cost; });
     std::vector<char> trackTaken(tracks_.size(), 0), objectTaken(objects.size(), 0);
+    std::vector<Rect> before;  // the boxes before this frame (pieces of an object stay inside them)
+    for (const WarmTrack& t : tracks_) before.push_back(rectOf(t));
     for (const Pair& p : pairs) {
         if (trackTaken[p.track] || objectTaken[p.object]) continue;
         trackTaken[p.track] = objectTaken[p.object] = 1;
@@ -84,16 +134,14 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         }
         t.cx = o.cx;
         t.cy = o.cy;
-        t.x = o.x;
-        t.y = o.y;
-        t.w = o.w;
-        t.h = o.h;
+        takeBox(t, o, true);
         t.area = o.area;
         t.peak = o.peak;
         t.warmth = o.warmth;
         t.misses = 0;
         t.lost = false;
         t.age++;
+        if (t.age >= kConfirmFrames) t.confirmed = true;
     }
     // Unseen tracks coast, wait (pinned) or end.
     for (std::size_t ti = 0; ti < tracks_.size(); ti++) {
@@ -106,19 +154,28 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         }
         t.cx += t.vx;
         t.cy += t.vy;
-        t.x += int(std::lround(t.vx));
-        t.y += int(std::lround(t.vy));
+        t.sx += t.vx;
+        t.sy += t.vy;
+        roundBox(t);
         t.vx *= kCoastDecay;
         t.vy *= kCoastDecay;
     }
     // An unpinned track ends after its grace, or when it has coasted off the frame.
     const bool known = width > 0 && height > 0;
     auto off = [&](const WarmTrack& t) { return known && (t.cx < 0 || t.cy < 0 || t.cx > width - 1.0 || t.cy > height - 1.0); };
+    // A tentative track (not yet confirmed) that misses a frame was a flicker: it ends at once.
     tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(),
-                                 [&](const WarmTrack& t) { return !t.pinned && (t.misses > kGraceFrames || (t.misses > 0 && off(t))); }),
+                                 [&](const WarmTrack& t) {
+                                     return !t.pinned && (t.misses > kGraceFrames || (t.misses > 0 && (off(t) || !t.confirmed)));
+                                 }),
                   tracks_.end());
     if (known)  // boxes on the frame
         for (WarmTrack& t : tracks_) {
+            t.sw = std::min(t.sw, double(width));
+            t.sh = std::min(t.sh, double(height));
+            t.sx = std::clamp(t.sx, 0.0, width - t.sw);
+            t.sy = std::clamp(t.sy, 0.0, height - t.sh);
+            roundBox(t);
             t.w = std::min(t.w, int(width));
             t.h = std::min(t.h, int(height));
             t.x = std::clamp(t.x, 0, int(width) - t.w);
@@ -131,18 +188,22 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         if (objectTaken[oi]) continue;
         const WarmObject& o = objects[oi];
         if (movementRequired && (!o.moving || movementPaused)) continue;
+        // A piece of an object already followed (an arm come apart) starts no track of its own.
+        bool piece = false;
+        for (std::size_t ti = 0; ti < trackTaken.size() && !piece; ti++)
+            piece = trackTaken[ti] && contained(before[ti], rectOf(o)) >= kContained &&
+                    rectOf(o).w * rectOf(o).h <= before[ti].w * before[ti].h;
+        if (piece) continue;
         WarmTrack t;
         t.id = nextId_++;
         t.cx = o.cx;
         t.cy = o.cy;
-        t.x = o.x;
-        t.y = o.y;
-        t.w = o.w;
-        t.h = o.h;
+        takeBox(t, o, false);
         t.area = o.area;
         t.peak = o.peak;
         t.warmth = o.warmth;
         t.age = 1;
+        t.confirmed = kConfirmFrames <= 1;
         tracks_.push_back(t);
     }
     assignSlots();
@@ -153,7 +214,8 @@ void WarmTracker::assignSlots() {
     // Who is shown: pinned, then those already shown, then the most clearly warm waiting; at most kMaxShown.
     std::vector<WarmTrack*> order;
     for (WarmTrack& t : tracks_)
-        if (!t.dismissed) order.push_back(&t);
+        if (!t.dismissed && t.confirmed) order.push_back(&t);
+        else t.slot = -1;
     std::stable_sort(order.begin(), order.end(), [](const WarmTrack* a, const WarmTrack* b) {
         const int ra = a->pinned ? 0 : a->slot >= 0 ? 1 : 2, rb = b->pinned ? 0 : b->slot >= 0 ? 1 : 2;
         if (ra != rb) return ra < rb;

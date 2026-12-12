@@ -96,7 +96,7 @@ TEST_CASE("tracker: a dismissed target stays hidden until it leaves") {
     for (int k = 0; k < 30; k++) tr.update({at(80 + k % 2, 80)}, false, false);
     CHECK(tr.shown().empty());
     for (int k = 0; k < 40; k++) tr.update({}, false, false);  // it leaves
-    tr.update({at(80, 80)}, false, false);                     // and comes back: a new target
+    for (int k = 0; k < ircam::WarmTracker::kConfirmFrames; k++) tr.update({at(80, 80)}, false, false);  // back: a new target
     REQUIRE(tr.shown().size() == 1);
     CHECK(tr.shown()[0].id != id);
 }
@@ -182,8 +182,71 @@ TEST_CASE("tracker: a large lost track does not jump to a far object") {
 TEST_CASE("tracker: ids keep increasing after a reset") {
     ircam::WarmTracker tr;
     tr.update({at(50, 50)}, false, false);
-    const int first = tr.shown().front().id;
+    const int first = tr.tracks().front().id;
     tr.reset();
     tr.update({at(50, 50)}, false, false);
-    CHECK(tr.shown().front().id > first);
+    CHECK(tr.tracks().front().id > first);
+}
+
+namespace {
+
+ircam::WarmObject box(int x, int y, int w, int h) {
+    ircam::WarmObject o;
+    o.x = x;
+    o.y = y;
+    o.w = w;
+    o.h = h;
+    o.cx = x + (w - 1) / 2.0;
+    o.cy = y + (h - 1) / 2.0;
+    o.area = w * h;
+    o.peak = 31.0;
+    o.warmth = 9.0;
+    return o;
+}
+
+}  // namespace
+
+TEST_CASE("tracker: a flicker never gets a tile") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < ircam::WarmTracker::kConfirmFrames - 1; k++) {
+        tr.update({at(100, 100)}, false, false);
+        CHECK(tr.shown().empty());
+    }
+    tr.update({}, false, false);
+    CHECK(tr.shown().empty());
+    CHECK(tr.tracks().empty());  // a tentative track missing a frame ends at once
+    for (int k = 0; k < ircam::WarmTracker::kConfirmFrames; k++) tr.update({at(100, 100)}, false, false);
+    CHECK(tr.shown().size() == 1);  // seen three frames in a row: shown
+}
+
+TEST_CASE("tracker: a piece inside a tracked box starts no track") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({box(80, 40, 80, 120)}, false, false);
+    REQUIRE(tr.tracks().size() == 1);
+    for (int k = 0; k < 10; k++) tr.update({box(84, 40, 76, 120), box(100, 60, 12, 12)}, false, false);  // a hand, split off
+    CHECK(tr.tracks().size() == 1);
+    CHECK(tr.shown().size() == 1);
+    for (int k = 0; k < ircam::WarmTracker::kConfirmFrames - 1; k++)  // a piece apart for a moment: no tile either
+        tr.update({box(90, 40, 70, 120), box(60, 100, 8, 20)}, false, false);
+    tr.update({box(90, 40, 70, 120)}, false, false);
+    CHECK(tr.shown().size() == 1);
+}
+
+TEST_CASE("tracker: a blob that grows keeps its track") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({box(100, 60, 40, 40)}, false, false);
+    const int id = tr.shown().front().id;
+    for (int k = 0; k < 5; k++) tr.update({box(100, 60, 100, 100)}, false, false);  // the rest of the body warms into view
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown().front().id == id);
+}
+
+TEST_CASE("tracker: boxes move smoothly") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({box(100, 60, 20, 20)}, false, false);
+    REQUIRE(tr.shown().front().x == 100);
+    tr.update({box(110, 60, 20, 20)}, false, false);
+    CHECK(tr.shown().front().x == 105);  // half way this frame
+    for (int k = 0; k < 10; k++) tr.update({box(110, 60, 20, 20)}, false, false);
+    CHECK(tr.shown().front().x == 110);  // and there soon after
 }
