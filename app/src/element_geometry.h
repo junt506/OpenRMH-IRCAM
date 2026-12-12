@@ -23,4 +23,21 @@ inline QRectF keepRectInFrame(QRectF r, QSize frame) {
     return {std::clamp(r.x(), 0.0, frame.width() - w), std::clamp(r.y(), 0.0, frame.height() - h), w, h};
 }
 
+// InitialRectWidth = 48 x (w/384 + h/288)/2, and the aspect-locked boxes' height InitialRectWidth x h/w.
+inline QSizeF initialRectSize(QSize frame) {
+    const double w = 48.0 * (frame.width() / 384.0 + frame.height() / 288.0) / 2.0;
+    return {w, w * frame.height() / frame.width()};
+}
+
+// A box locked to the frame's aspect (the zoom box, FixedAspectRatioFlag): its size from the width, or from the height
+// when `fromHeight`; at least the minimum in both directions, at most the frame; then moved inside the frame.
+inline QRectF keepAspectBoxInFrame(QRectF r, QSize frame, bool fromHeight) {
+    const double aspect = double(frame.width()) / frame.height();
+    const QSizeF min = minimumRectSize(frame);
+    double w = fromHeight ? r.height() * aspect : r.width();
+    w = std::min(std::max({w, min.width(), min.height() * aspect}), double(frame.width()));
+    const double h = w / aspect;
+    return {std::clamp(r.x(), 0.0, frame.width() - w), std::clamp(r.y(), 0.0, frame.height() - h), w, h};
+}
+
 }  // namespace ircam::app

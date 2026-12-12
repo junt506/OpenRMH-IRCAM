@@ -43,6 +43,12 @@ class LiveSession : public QObject {
     Q_PROPERTY(bool invertBackground READ invertBackground WRITE setInvertBackground NOTIFY stateChanged)
     Q_PROPERTY(bool dualPaletteEnabled READ dualPaletteEnabled WRITE setDualPaletteEnabled NOTIFY stateChanged)
     Q_PROPERTY(QRectF dualBox READ dualBox WRITE setDualBox NOTIFY stateChanged)
+    // The view (none of it persisted, as the original): LiveViewRotationDegrees 0/90/180/270 (90 = the image's top
+    // edge on the left), mouse-wheel rotation (off by default), the split view and its aspect-locked zoom box.
+    Q_PROPERTY(int rotation READ rotation NOTIFY stateChanged)
+    Q_PROPERTY(bool wheelRotation READ wheelRotation WRITE setWheelRotation NOTIFY stateChanged)
+    Q_PROPERTY(bool splitView READ splitView WRITE setSplitView NOTIFY stateChanged)
+    Q_PROPERTY(QRectF zoomBox READ zoomBox NOTIFY stateChanged)
     Q_PROPERTY(int smoothUpscaleMode READ smoothUpscaleMode WRITE setSmoothUpscaleMode NOTIFY stateChanged)
 public:
     explicit LiveSession(QObject* parent = nullptr);
@@ -79,6 +85,17 @@ public:
     bool dualPaletteEnabled() const { return settings_.dualPaletteEnabled; }
     void setDualPaletteEnabled(bool on);
     QRectF dualBox() const { return dualBox_; }
+    int rotation() const { return rotation_; }
+    Q_INVOKABLE void rotateCw();   // RMH_OpenGL_RotateLiveViewCW: -90, 0 -> 270
+    Q_INVOKABLE void rotateCcw();  // RMH_OpenGL_RotateLiveViewCCW: +90, 270 -> 0
+    bool wheelRotation() const { return wheelRotation_; }
+    void setWheelRotation(bool on);
+    bool splitView() const { return splitView_; }
+    void setSplitView(bool on);
+    QRectF zoomBox() const { return zoomBox_; }
+    // The zoom box keeps the frame's aspect: sized from the width, or from the height (an edge drag at the top or
+    // bottom), at least the minimum, inside the frame.
+    Q_INVOKABLE void setZoomBox(QRectF box, bool fromHeight = false);
     void setDualBox(QRectF box);
 
     // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.
@@ -168,6 +185,9 @@ private:
     bool noiseReduction_ = true;
     QRectF dualBox_{10, 10, 32, 24};
     QSize frameSize_;
+    int rotation_ = 0;
+    bool wheelRotation_ = false, splitView_ = false, zoomBoxMoved_ = false;
+    QRectF zoomBox_{10, 10, 32, 24};  // InitialRectWidth on the P2's 256 x 192
     QString unit_ = QStringLiteral("°C");
     std::uint64_t processed_ = 0;
     std::uint64_t generation_ = 0;

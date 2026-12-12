@@ -187,6 +187,66 @@ private slots:
         QVERIFY(r.model.cursorLabel().isEmpty());
     }
 
+    void rotationStepsLikeTheOriginal() {
+        LiveSession s;
+        QSignalSpy changed(&s, &LiveSession::stateChanged);
+        QCOMPARE(s.rotation(), 0);
+        QVERIFY(!s.wheelRotation());
+        QVERIFY(!s.splitView());
+        s.rotateCw();  // RMH_OpenGL_RotateLiveViewCW: -90, below 0 wraps to 270
+        QCOMPARE(s.rotation(), 270);
+        s.rotateCw();
+        QCOMPARE(s.rotation(), 180);
+        s.rotateCcw();  // +90, past 270 wraps to 0
+        QCOMPARE(s.rotation(), 270);
+        s.rotateCcw();
+        QCOMPARE(s.rotation(), 0);
+        s.rotateCcw();
+        QCOMPARE(s.rotation(), 90);
+        QCOMPARE(changed.count(), 5);
+        s.setWheelRotation(true);
+        s.setSplitView(true);
+        QVERIFY(s.wheelRotation() && s.splitView());
+    }
+
+    void zoomBoxDefaultsAndLocksItsAspect() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 32, 24));  // InitialRectWidth x InitialRectWidth * H / W on the P2
+        s.setZoomBox(QRectF(10, 10, 50, 10));  // from the width
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 50, 37.5));
+        s.setZoomBox(QRectF(10, 10, 10, 30), true);  // from the height
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 40, 30));
+        s.setZoomBox(QRectF(10, 10, 5, 5));  // below the minimum: the smallest box of the frame's aspect
+        const QRectF m = s.zoomBox();
+        QVERIFY2(qFuzzyCompare(m.height(), 20.0 * 192 / 288) && qFuzzyCompare(m.width(), 20.0 * 192 / 288 * 256 / 192),
+                 qPrintable(QStringLiteral("%1 x %2").arg(m.width()).arg(m.height())));
+        s.setZoomBox(QRectF(240, 100, 40, 30));  // past the right edge: moved in
+        QCOMPARE(s.zoomBox(), QRectF(216, 100, 40, 30));
+        s.setZoomBox(QRectF(0, 0, 400, 100));  // larger than the frame: the whole frame
+        QCOMPARE(s.zoomBox(), QRectF(0, 0, 256, 192));
+    }
+
+    void zoomBoxFollowsAFrameOfAnotherSize() {
+        Rig r;
+        QVERIFY(r.start());
+        LiveSession& s = r.session;
+        s.noteFrameSize(QSize(160, 120));  // never moved: the new frame's default
+        QCOMPARE(s.zoomBox(), QRectF(10, 10, 20, 15));
+        s.setZoomBox(QRectF(100, 80, 40, 30));
+        s.noteFrameSize(QSize(80, 60));  // moved: kept, inside the new frame
+        QCOMPARE(s.zoomBox(), QRectF(40, 30, 40, 30));
+    }
+
+    void rHotkeyRotatesClockwise() {
+        Rig r;
+        QVERIFY(r.tools.hotKey(QStringLiteral("R")));
+        QCOMPARE(r.session.rotation(), 270);
+        QVERIFY(r.tools.hotKey(QStringLiteral("r")));
+        QCOMPARE(r.session.rotation(), 180);
+    }
+
     void dualBoxAndElementsFollowAFrameOfAnotherSize() {
         Rig r;
         QSignalSpy sizes(&r.session, &LiveSession::frameSizeChanged);
