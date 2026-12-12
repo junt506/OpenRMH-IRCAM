@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// Smart tracking (design 2026-12-12 Part B): identities over time, grace, pins, dismissals, ten at most.
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "doctest.h"
+
+#include "ircam/warm_tracking.h"
+
+namespace {
+
+ircam::WarmObject at(double cx, double cy, int area = 80, double warmth = 10.0, bool moving = false) {
+    ircam::WarmObject o;
+    o.cx = cx;
+    o.cy = cy;
+    const int side = std::max(1, int(std::sqrt(double(area))));
+    o.x = int(cx) - side / 2;
+    o.y = int(cy) - side / 2;
+    o.w = o.h = side;
+    o.area = area;
+    o.peak = 34.0;
+    o.warmth = warmth;
+    o.moving = moving;
+    return o;
+}
+
+const ircam::WarmTrack* nearest(const std::vector<ircam::WarmTrack>& tracks, double x, double y) {
+    const ircam::WarmTrack* best = nullptr;
+    for (const auto& t : tracks)
+        if (!best || std::hypot(t.cx - x, t.cy - y) < std::hypot(best->cx - x, best->cy - y)) best = &t;
+    return best;
+}
+
+}  // namespace
+
+TEST_CASE("tracker: one object, one stable track") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 100; k++) tr.update({at(100 + (k % 3), 80 - (k % 2))}, false, false);
+    const auto shown = tr.shown();
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0].slot == 0);
+    CHECK(shown[0].id == 1);
+}
+
+TEST_CASE("tracker: crossing keeps identities") {
+    ircam::WarmTracker tr;
+    int idLeft = -1, idRight = -1;
+    for (int k = 0; k < 40; k++) {
+        const double a = 40 + 4 * k, b = 200 - 4 * k;  // they cross around k = 20
+        tr.update({at(a, 96), at(b, 100)}, false, false);
+        if (k == 2) {
+            idLeft = nearest(tr.shown(), a, 96)->id;
+            idRight = nearest(tr.shown(), b, 100)->id;
+        }
+    }
+    REQUIRE(tr.shown().size() == 2);
+    CHECK(nearest(tr.shown(), 40 + 4 * 39, 96)->id == idLeft);
+    CHECK(nearest(tr.shown(), 200 - 4 * 39, 100)->id == idRight);
+}
+
+TEST_CASE("tracker: grace and end") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({at(50, 50)}, false, false);
+    for (int k = 0; k < ircam::WarmTracker::kGraceFrames; k++) {
+        tr.update({}, false, false);
+        CHECK(tr.shown().size() == 1);
+    }
+    tr.update({}, false, false);
+    CHECK(tr.shown().empty());
+}
+
+TEST_CASE("tracker: a pinned track survives and picks up again") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({at(60, 60)}, false, false);
+    const int id = tr.shown()[0].id;
+    tr.pin(id, true);
+    for (int k = 0; k < 100; k++) tr.update({}, false, false);
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown()[0].lost);
+    tr.update({at(66, 63)}, false, false);
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown()[0].id == id);
+    CHECK_FALSE(tr.shown()[0].lost);
+    tr.pin(id, false);
+    CHECK_FALSE(tr.shown()[0].pinned);
+}
+
+TEST_CASE("tracker: a dismissed target stays hidden until it leaves") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({at(80, 80)}, false, false);
+    const int id = tr.shown()[0].id;
+    tr.dismiss(id);
+    for (int k = 0; k < 30; k++) tr.update({at(80 + k % 2, 80)}, false, false);
+    CHECK(tr.shown().empty());
+    for (int k = 0; k < 40; k++) tr.update({}, false, false);  // it leaves
+    tr.update({at(80, 80)}, false, false);                     // and comes back: a new target
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown()[0].id != id);
+}
+
+TEST_CASE("tracker: at most ten shown, pinned first") {
+    ircam::WarmTracker tr;
+    std::vector<ircam::WarmObject> objects;
+    for (int i = 0; i < 12; i++) objects.push_back(at(20 + 18 * i, 40 + 10 * (i % 3), 80, 5.0 + i));
+    for (int k = 0; k < 3; k++) tr.update(objects, false, false);
+    auto shown = tr.shown();
+    REQUIRE(shown.size() == 10);
+    std::vector<int> slots;
+    for (const auto& t : shown) slots.push_back(t.slot);
+    std::sort(slots.begin(), slots.end());
+    for (int i = 0; i < 10; i++) CHECK(slots[std::size_t(i)] == i);
+    // A hidden track, pinned, is shown.
+    int hidden = -1;
+    for (const auto& t : tr.tracks()) {
+        bool isShown = false;
+        for (const auto& s : shown) isShown = isShown || s.id == t.id;
+        if (!isShown) hidden = t.id;
+    }
+    REQUIRE(hidden > 0);
+    tr.pin(hidden, true);
+    tr.update(objects, false, false);
+    shown = tr.shown();
+    CHECK(shown.size() == 10);
+    CHECK(std::any_of(shown.begin(), shown.end(), [&](const ircam::WarmTrack& t) { return t.id == hidden; }));
+}
+
+TEST_CASE("tracker: movement starts tracks, it does not keep them") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({at(100, 100, 80, 10, false)}, true, false);
+    CHECK(tr.shown().empty());  // still: no track
+    for (int k = 0; k < 5; k++) tr.update({at(100 + 4 * k, 100, 80, 10, true)}, true, false);
+    REQUIRE(tr.shown().size() == 1);
+    for (int k = 0; k < 30; k++) tr.update({at(116, 100, 80, 10, false)}, true, false);  // it stops: kept
+    CHECK(tr.shown().size() == 1);
+    for (int k = 0; k < 5; k++) tr.update({at(116, 100, 80, 10, false), at(30, 30, 80, 10, true)}, true, true);  // the camera moves
+    CHECK(tr.shown().size() == 1);  // the existing track continues, nothing new starts
+}
+
+TEST_CASE("tracker: a target splitting keeps the larger part") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({at(120, 90, 200)}, false, false);
+    const int id = tr.shown()[0].id;
+    for (int k = 0; k < 5; k++) tr.update({at(116, 90, 150), at(132, 90, 40)}, false, false);  // behind a post
+    const auto shown = tr.shown();  // nearest() points into it: keep it alive
+    const ircam::WarmTrack* big = nearest(shown, 116, 90);
+    REQUIRE(big != nullptr);
+    CHECK(big->id == id);
+    CHECK(std::abs(big->cx - 116) < 3);
+}

@@ -54,4 +54,35 @@ private:
     std::vector<std::uint8_t> moving_;
 };
 
+struct WarmTrack {
+    int id = 0;
+    int slot = -1;                       // 0..9 while shown (its tile, by appearance), -1 hidden
+    double cx = 0, cy = 0, vx = 0, vy = 0;
+    int x = 0, y = 0, w = 0, h = 0, area = 0;
+    double peak = 0, warmth = 0;
+    bool pinned = false, lost = false, dismissed = false;
+    int age = 0, misses = 0;
+};
+
+// Follows warm objects over time. A track never switches to another object; it keeps its object through a short
+// loss (kGraceFrames), for ever when pinned (marked lost while unseen). A dismissed track stays hidden until its object
+// leaves. At most kMaxShown are shown: pinned first, then those already shown, then the most clearly warm waiting.
+// With movementRequired only moving objects start tracks (not while the camera moves); a track keeps a still object.
+class WarmTracker {
+public:
+    static constexpr int kMaxShown = 10, kGraceFrames = 25;
+
+    const std::vector<WarmTrack>& update(const std::vector<WarmObject>& objects, bool movementRequired, bool movementPaused);
+    void pin(int id, bool on);
+    void dismiss(int id);
+    void reset();
+    std::vector<WarmTrack> shown() const;  // in slot order
+    const std::vector<WarmTrack>& tracks() const { return tracks_; }
+
+private:
+    void assignSlots();
+    std::vector<WarmTrack> tracks_;
+    int nextId_ = 1;
+};
+
 }  // namespace ircam
