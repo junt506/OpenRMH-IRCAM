@@ -46,6 +46,9 @@ class MeasurementModel : public QObject {
     Q_PROPERTY(QColor roiPassive MEMBER roiPassive_ NOTIFY changed)
     Q_PROPERTY(QColor maxColour MEMBER maxColour_ NOTIFY changed)
     Q_PROPERTY(QColor minColour MEMBER minColour_ NOTIFY changed)
+    // Each spot in its own colour (distinctColour(index), the owner's request 2026-12-12); classicColours restores the
+    // original's selected/passive colours.
+    Q_PROPERTY(bool classicColours MEMBER classicColours_ NOTIFY changed)
     Q_PROPERTY(QColor centreColour MEMBER centreColour_ NOTIFY changed)                    // CenterCrosshairColor
     Q_PROPERTY(QColor labelColour MEMBER labelColour_ NOTIFY changed)                      // CommonLabelColor
     Q_PROPERTY(QColor labelBackgroundColour MEMBER labelBackgroundColour_ NOTIFY changed)  // CommonLabelBackgroundColor
@@ -73,7 +76,10 @@ public:
     // QML read access: spot {active, pos, value, label, colour}; line {active, p0, p1, max, min, average, maxPos,
     // minPos, maxLabel, minLabel, colour}; roi {active, rect, title, max, min, average, maxPos, minPos, maxLabel,
     // minLabel, colour}.
-    Q_INVOKABLE QSizeF minimumRoiSize() const;  // MinimumRectWidth/Height for the current frame
+    Q_INVOKABLE QSizeF minimumRoiSize() const;
+    // TM1..TM10's colours: lime, magenta, cyan, yellow, orange, white, pink, sky blue, mint, violet (dark-outlined, so
+    // each shows on any palette).
+    Q_INVOKABLE static QColor distinctColour(int index);  // MinimumRectWidth/Height for the current frame
     Q_INVOKABLE QVariantMap spot(int index) const;
     Q_INVOKABLE QVariantMap line(int index) const;
     Q_INVOKABLE QVariantMap roi(int index) const;
@@ -145,6 +151,7 @@ private:
     QColor maxColour_{255, 0, 0}, minColour_{0, 127, 255}, centreColour_{255, 255, 255};
     QColor labelColour_{255, 255, 255}, labelBackgroundColour_{35, 35, 35};
     int zOrder_ = 1;
+    bool classicColours_ = false;
 };
 
 }  // namespace ircam::app

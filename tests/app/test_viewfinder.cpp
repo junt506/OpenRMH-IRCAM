@@ -868,9 +868,17 @@ private slots:
         click(app, s1);
         QCOMPARE(m.order(0).last().toInt(), 0);
         QTRY_VERIFY(s1->z() > s2->z());
+        // Distinct colours (the default): the grabbed spot keeps its colour and shows the highlight ring.
+        QVERIFY(s1->property("selected").toBool());
+        QVERIFY(!s2->property("selected").toBool());
+        QCOMPARE(s1->property("colour").value<QColor>(), ircam::app::MeasurementModel::distinctColour(0));
+        QTRY_VERIFY(find<QQuickItem>(app, "spot.1.ring") && find<QQuickItem>(app, "spot.1.ring")->isVisible());
+        // Classic colours: the original's selected and passive colours.
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.classicSpotColors"), "triggered"));
+        QVERIFY(m.property("classicColours").toBool());
         QCOMPARE(m.spot(0).value(QStringLiteral("colour")).value<QColor>(), m.property("spotSelected").value<QColor>());
         QCOMPARE(m.spot(1).value(QStringLiteral("colour")).value<QColor>(), m.property("spotPassive").value<QColor>());
-        QCOMPARE(s1->property("colour").value<QColor>(), m.property("spotSelected").value<QColor>());
+        QTRY_COMPARE(s1->property("colour").value<QColor>(), m.property("spotSelected").value<QColor>());
         app.session().close();
     }
 

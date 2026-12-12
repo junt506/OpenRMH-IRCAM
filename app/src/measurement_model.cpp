@@ -255,6 +255,14 @@ void MeasurementModel::touched() {
     emit changed();
 }
 
+QColor MeasurementModel::distinctColour(int index) {
+    static const QColor colours[kMaxSpots] = {QColor(0xd4, 0xff, 0x3a), QColor(0xff, 0x3a, 0xd4), QColor(0x3a, 0xe8, 0xff),
+                                              QColor(0xff, 0xe8, 0x3a), QColor(0xff, 0x9a, 0x3a), QColor(0xff, 0xff, 0xff),
+                                              QColor(0xff, 0x7a, 0xa8), QColor(0x6a, 0xb8, 0xff), QColor(0x6a, 0xff, 0xb8),
+                                              QColor(0xb4, 0x8c, 0xff)};
+    return colours[((index % kMaxSpots) + kMaxSpots) % kMaxSpots];
+}
+
 QVariantMap MeasurementModel::spot(int index) const {
     if (index < 0 || index >= kMaxSpots) return {};
     const Spot& s = spots_[std::size_t(index)];
@@ -262,7 +270,8 @@ QVariantMap MeasurementModel::spot(int index) const {
             {QStringLiteral("pos"), s.pos},
             {QStringLiteral("value"), s.value},
             {QStringLiteral("label"), s.label},
-            {QStringLiteral("colour"), selected_[0] == index ? spotSelected_ : spotPassive_}};
+            {QStringLiteral("selected"), selected_[0] == index},
+            {QStringLiteral("colour"), classicColours_ ? (selected_[0] == index ? spotSelected_ : spotPassive_) : distinctColour(index)}};
 }
 
 QVariantMap MeasurementModel::line(int index) const {

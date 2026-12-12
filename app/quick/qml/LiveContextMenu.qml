@@ -280,6 +280,16 @@ Menu {
         }
     }
     MenuItem {
+        objectName: "menu.classicSpotColors"
+        text: "Classic Spot Colors"
+        checkable: true
+        checked: liveMenu.measurements ? liveMenu.measurements.classicColours : false
+        onTriggered: {
+            liveMenu.measurements.classicColours = !liveMenu.measurements.classicColours;
+            checked = Qt.binding(() => liveMenu.measurements.classicColours);
+        }
+    }
+    MenuItem {
         objectName: "menu.changeLabelColorsToolStripMenuItem"
         text: "Change Label Colors"
         onTriggered: liveMenu.chooseColour("changeLabelColorsToolStripMenuItem", liveMenu.measurements.labelColour)

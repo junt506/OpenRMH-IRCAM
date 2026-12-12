@@ -65,6 +65,37 @@ private slots:
         QCOMPARE(r.model.add(kSpot), 0);  // the real kinds still work
     }
 
+    void spotsTakeDistinctColours() {
+        Rig r;
+        QVERIFY(r.start());
+        const QList<QColor> expected{QColor(0xd4, 0xff, 0x3a), QColor(0xff, 0x3a, 0xd4), QColor(0x3a, 0xe8, 0xff)};
+        for (int i = 0; i < 3; i++) {
+            QCOMPARE(r.model.add(kSpot), i);
+            QCOMPARE(MeasurementModel::distinctColour(i), expected[i]);
+        }
+        QCOMPARE(MeasurementModel::distinctColour(9), QColor(0xb4, 0x8c, 0xff));
+        for (int i = 0; i < 3; i++) QCOMPARE(r.model.spot(i).value(QStringLiteral("colour")).value<QColor>(), expected[i]);
+        r.model.bringToFront(kSpot, 1);
+        QVERIFY(r.model.spot(1).value(QStringLiteral("selected")).toBool());
+        QVERIFY(!r.model.spot(0).value(QStringLiteral("selected")).toBool());
+        QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), expected[1]);  // selection keeps the colour
+    }
+
+    void classicColoursRestoreSelectedAndPassive() {
+        Rig r;
+        QVERIFY(r.start());
+        r.model.add(kSpot);
+        r.model.add(kSpot);
+        r.model.bringToFront(kSpot, 0);
+        r.model.setProperty("classicColours", true);
+        QCOMPARE(r.model.spot(0).value(QStringLiteral("colour")).value<QColor>(), r.model.property("spotSelected").value<QColor>());
+        QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), r.model.property("spotPassive").value<QColor>());
+        r.model.setProperty("spotPassive", QColor(1, 2, 3));
+        QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), QColor(1, 2, 3));
+        r.model.setProperty("classicColours", false);  // the distinct colours again, the passive colour kept for later
+        QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), MeasurementModel::distinctColour(1));
+    }
+
     void addsTakeTheFirstFreeIndexUpToTheLimit() {
         Rig r;
         QVERIFY(r.start());
@@ -177,6 +208,7 @@ private slots:
         QCOMPARE(r.model.order(kSpot), QVariantList({0, 1, 2}));
         r.model.bringToFront(kSpot, 0);
         QCOMPARE(r.model.order(kSpot), QVariantList({1, 2, 0}));
+        r.model.setProperty("classicColours", true);  // the original's selected / passive colours
         QCOMPARE(r.model.spot(0).value(QStringLiteral("colour")).value<QColor>(), QColor(0, 255, 0));    // selected
         QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), QColor(255, 255, 255));  // passive
         r.model.remove(kSpot, 2);
