@@ -49,6 +49,12 @@ public:
     bool setDualPalette(const unsigned short (*rgb)[16384]);
     void setDualBox(bool enabled, unsigned x, unsigned y, unsigned width, unsigned height, bool invert);
 
+    // What draw() and renderGray() show: the source window (u0, v0)..(u1, v1) of the frame, normalised with row 0 at
+    // the top (default the whole frame), turned by a quarter-turn rotation in the legacy sense
+    // (LiveViewRotationDegrees: 90 shows the image's top edge on the left, 180 upside down, 270 the top on the right;
+    // anything else is 0). The view is W x H, or H x W at 90 / 270, for the caller to fit. renderExact ignores it.
+    void setView(int rotationDegrees, float u0, float v0, float u1, float v1);
+
     // AGC'd frame, values 0..16383 (larger values are clamped, where the legacy code would read past its table).
     void uploadGray(const std::uint16_t* gray, std::uint32_t width, std::uint32_t height);
     std::uint32_t width() const;
