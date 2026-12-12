@@ -57,6 +57,18 @@ struct LiveFrame {
     bool invertLive = false, invertDual = false;
 };
 
+// The dual-palette box in image pixels (rounded as the renderer's), for colourFrame.
+struct DualBoxArea {
+    bool enabled = false;
+    unsigned x = 0, y = 0, width = 0, height = 0;
+    bool invert = false;
+};
+
+// A frame as the renderer's exact path colours it (index min(agc, 16383), inverted as 16383 - index, the dual palette
+// inside the box with its own invert), as 8-bit RGB rows (width x height x 3): each 16-bit palette value v becomes
+// round(v / 256), as the original's recording converted ProcessedThermalImage. The clean recording's picture.
+std::vector<std::uint8_t> colourFrame(const LiveFrame& frame, const DualBoxArea& dual);
+
 class LivePipeline {
 public:
     // The camera from setupLiveCamera(); the pipeline keeps a reference and updates its metadata fields per frame.
