@@ -234,8 +234,35 @@ void LiveSession::setInvertBackground(bool on) {
     emit stateChanged();
 }
 
-void LiveSession::setNoiseReduction(bool on) {
-    noiseReduction_ = on;
+void LiveSession::setClearView(bool on) {
+    settings_.clearView = on;
+    emit stateChanged();
+}
+
+void LiveSession::setNoiseReduction(bool on) { setClearView(on); }
+
+void LiveSession::setContrast(int mode) {
+    settings_.contrast = mode == 1 ? 1 : 0;
+    emit stateChanged();
+}
+
+LiveViewSettings LiveSession::effectiveSettings() const {
+    LiveViewSettings s = settings_;
+    if (compare_) {  // the original processing: no Clear view, Linear contrast
+        s.clearView = false;
+        s.contrast = 0;
+    }
+    return s;
+}
+
+void LiveSession::setCompareOriginal(bool on) {
+    if (compare_ == on) return;
+    compare_ = on;
+    // Stopped: process the frozen frame again, so the comparison shows at once (the same frame: the same readings).
+    if (!running_ && pipeline_ && !lastCameraFrame_.empty()) {
+        pipeline_->process(lastCameraFrame_, effectiveSettings());
+        emit frameProcessed();
+    }
     emit stateChanged();
 }
 
@@ -281,7 +308,8 @@ bool LiveSession::processPendingFrame() {
         pipeline_->regenerateLookUpTable(frame.data);
         lutPending_ = false;
     }
-    pipeline_->process(frame.data, settings_);
+    lastCameraFrame_.assign(frame.data.begin(), frame.data.end());
+    pipeline_->process(frame.data, effectiveSettings());
     haveFrame_ = true;
     processed_++;
     noteFrameSize(QSize(int(pipeline_->frame().width), int(pipeline_->frame().height)));

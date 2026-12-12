@@ -12,6 +12,8 @@ add_executable(ircam_core_tests
     test_live_pipeline.cpp
     test_subpixel.cpp
     test_measurements.cpp
+    test_clear_view.cpp
+    test_plateau_equalization.cpp
     test_camera_profile.cpp
     test_snapshot.cpp
     test_image_processing.cpp

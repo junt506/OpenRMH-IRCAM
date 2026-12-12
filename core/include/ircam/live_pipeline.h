@@ -41,6 +41,11 @@ struct LiveViewSettings {
     bool livePaletteRangeScaling = true;                // LiveViewPaletteRangeScalingEnableFlag
     bool dualPaletteRangeScaling = false;               // DualPaletteRangeScalingEnableFlag
     bool dualPaletteEnabled = false;                    // DualColorPaletteEnableFlag
+    // Clear view (design 2026-12-12 Part C): the display field cleaned by ircam::ClearView after the AGC and before
+    // sharpening. Off here so the legacy sequence stays bit-exact; the viewfinder turns it on.
+    bool clearView = false;
+    // Contrast: 0 Linear (the original's AGC), 1 Balanced (plateau equalisation; automatic range mode only).
+    int contrast = 0;
 };
 
 struct LiveFrame {
@@ -52,6 +57,8 @@ struct LiveFrame {
     const PaletteTable* livePalette = nullptr;  // FormattedLiveViewPalette
     const PaletteTable* dualPalette = nullptr;  // FormattedDualLiveViewPalette (when the dual palette is on)
     bool invertLive = false, invertDual = false;
+    // Balanced contrast only: the temperatures (selected unit) at the display levels 0, 1/16 .. 1, for the tape.
+    std::vector<double> balancedLevels;
 };
 
 class LivePipeline {
@@ -78,6 +85,7 @@ public:
 
     // The last frame's temperature at image pixel (x, y), in the unit of the last process()/readTemperatures().
     // NaN outside the image or before the first frame.
+    void resetClearView();  // start Clear view's history over (e.g. after comparing with the original)
     double temperatureAt(std::uint32_t x, std::uint32_t y) const;
 
     ColorBarModel& colorBar() { return colorBar_; }

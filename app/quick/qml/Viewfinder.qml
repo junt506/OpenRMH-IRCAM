@@ -172,6 +172,29 @@ Item {
                 session: viewfinder.session
             }
 
+            // While B is held: the original processing, labelled.
+            Rectangle {
+                objectName: "compareBadge"
+                z: 2
+                visible: viewfinder.session !== null && viewfinder.session.compareOriginal
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: 52
+                width: badgeText.implicitWidth + 24
+                height: badgeText.implicitHeight + 8
+                radius: height / 2
+                color: Theme.lime
+                Text {
+                    id: badgeText
+                    anchors.centerIn: parent
+                    text: "ORIGINAL"
+                    color: Theme.charcoal
+                    font.family: Theme.labelFont
+                    font.pixelSize: 14
+                    font.letterSpacing: 2
+                }
+            }
+
             // Camera · port · rate · lost, top centre on its own dark pill (clear of the rail, the tape and the labels).
             Rectangle {
                 id: statusPill

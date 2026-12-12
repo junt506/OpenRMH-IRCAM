@@ -370,6 +370,13 @@ Design: `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` (approved
 - "Fit" / "Linked": the zoom box wraps the palette box and follows it.
 - Next: Part C (a clearer image), then Part B (smart tracking).
 
+### Clear view (2026-12-12, branch `port/clear-view`)
+Design: the same document, Part C. Plan: `docs/superpowers/plans/2026-12-12-clear-view.md`. Decision: ADR-020.
+- `ircam::ClearView` cleans the display field before sharpening; on by default in the viewfinder (Settings →
+  "Clear view"); hold B to see the original processing.
+- Contrast "Balanced" (plateau equalisation) in the automatic range mode, with a relabelled tape.
+- Owner check pending: `HARDWARE_TEST_REQUEST.md` (visual, ≈ 10 min).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

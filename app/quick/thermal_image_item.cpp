@@ -14,7 +14,6 @@
 
 #include "ircam/live_pipeline.h"
 #include "ircam/render/thermal_renderer.h"
-#include "display_filter.h"
 #include "live_session.h"
 #include "live_view.h"
 
@@ -54,15 +53,9 @@ public:
             return;
         }
         if (s->framesProcessed() != seen_ || s->generation() != generation_ || !have_) {
-            if (s->generation() != generation_) denoise_.reset();  // a new source: start the average over
             seen_ = s->framesProcessed();
             generation_ = s->generation();
-            if (s->noiseReduction()) {
-                agc_ = denoise_.apply(f->agc, f->width, f->height);  // display only: the frame itself is untouched
-            } else {
-                agc_ = f->agc;
-                denoise_.reset();
-            }
+            agc_ = f->agc;  // Clear view, when on, has already cleaned it (LivePipeline)
             width_ = f->width;
             height_ = f->height;
             invert_ = f->invertLive;
@@ -120,7 +113,6 @@ private:
     QRectF dualBox_, source_;
     render::Upscale upscale_ = render::Upscale::Bilinear;
     std::uint64_t seen_ = ~std::uint64_t(0), generation_ = ~std::uint64_t(0);
-    TemporalDenoise denoise_;
     std::vector<std::uint16_t> agc_;
     std::uint32_t width_ = 0, height_ = 0;
     std::unique_ptr<PaletteTable> live_, dual_;

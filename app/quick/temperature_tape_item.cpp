@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "temperature_tape_item.h"
 
+#include "ircam/text_format.h"
+
 #include <QFontMetricsF>
 
 #include <algorithm>
@@ -64,7 +66,25 @@ QStringList TemperatureTapeItem::tickLabels() const {
     QStringList out;
     const unsigned minor = unsigned(std::clamp(minorTicks_, 0, 18));
     for (const auto& t : model().labels(minor, unit().toStdString()).ticks) out << QString::fromStdString(t);
+    // Balanced contrast: the ticks stay evenly spaced, labelled with the temperature that falls at each.
+    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
+    if (f && f->balancedLevels.size() >= 2 && out.size() >= 2) {
+        const auto& lv = f->balancedLevels;
+        const int n = int(out.size());
+        for (int i = 0; i < n; i++) {
+            const double p = (1.0 - double(i) / (n - 1)) * double(lv.size() - 1);  // top = hottest
+            const std::size_t k = std::min(std::size_t(p), lv.size() - 2);
+            const double v = lv[k] + (lv[k + 1] - lv[k]) * (p - double(k));
+            const bool end = i == 0 || i == n - 1;
+            out[i] = QString::fromStdString(formatDotNetFixed(v, end ? 2 : 1)) + QStringLiteral(" ") + unit();
+        }
+    }
     return out;
+}
+
+bool TemperatureTapeItem::tagsShown() const {
+    const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
+    return !(f && !f->balancedLevels.empty());
 }
 
 QPointF TemperatureTapeItem::unitsToItem(double ux, double uy) const { return {ux * width() / kUnitsWide, uy * height() / kUnitsHigh}; }
@@ -188,8 +208,10 @@ void TemperatureTapeItem::paint(QPainter* p) {
         p->setPen(kCharcoal);
         p->drawText(body, Qt::AlignCenter, text);
     };
-    tag(ColorBarModel::kMaxTag, QString::fromStdString(tagLabels.maxTag));
-    tag(ColorBarModel::kMinTag, QString::fromStdString(tagLabels.minTag));
+    if (tagsShown()) {
+        tag(ColorBarModel::kMaxTag, QString::fromStdString(tagLabels.maxTag));
+        tag(ColorBarModel::kMinTag, QString::fromStdString(tagLabels.minTag));
+    }
 }
 
 QString TemperatureTapeItem::tagText(int tag) const {
@@ -218,6 +240,10 @@ QRectF TemperatureTapeItem::tagRect(int tag) const {
 }
 
 void TemperatureTapeItem::mousePressEvent(QMouseEvent* e) {
+    if (!tagsShown()) {  // Balanced: no tags to drag
+        e->accept();
+        return;
+    }
     const QPointF u = itemToUnits(e->position());
     model().mouseDown(u.x(), u.y());
     e->accept();

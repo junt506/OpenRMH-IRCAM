@@ -105,12 +105,29 @@ Rectangle {
 
             Heading { text: "DISPLAY" }
             Switch {
-                objectName: "noiseReduction"
-                text: "Noise reduction (display only: readings are never smoothed)"
-                checked: settings.session ? settings.session.noiseReduction : true
-                onToggled: settings.session.noiseReduction = checked
+                objectName: "settings.clearView"
+                text: "Clear view: less grain, crisp edges (display only: readings never change)"
+                checked: settings.session ? settings.session.clearView : true
+                onToggled: settings.session.clearView = checked
                 font.family: Theme.numberFont
                 font.pixelSize: 12
+            }
+            Row {
+                spacing: 10
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Contrast (Balanced: spread by how common each temperature is; automatic range only)"
+                    color: Theme.text
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                ComboBox {
+                    objectName: "settings.contrast"
+                    model: ["Linear", "Balanced"]
+                    enabled: settings.session ? settings.session.balancedAvailable : false
+                    currentIndex: settings.session && settings.session.balancedAvailable ? settings.session.contrast : 0
+                    onActivated: (index) => settings.session.contrast = index
+                }
             }
             Row {
                 spacing: 10
