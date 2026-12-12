@@ -5,6 +5,7 @@
 
 add_library(ircam_core STATIC
     src/palettes.cpp
+    src/clear_view.cpp
     src/cameras.cpp
     src/snapshot.cpp
     src/sha256.cpp
