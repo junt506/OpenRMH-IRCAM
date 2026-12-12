@@ -185,6 +185,12 @@ void LiveSession::setZoomBox(QRectF box, bool fromHeight, bool leftMoved, bool t
     emit stateChanged();
 }
 
+void LiveSession::restoreBoxes(QRectF dualBox, QRectF zoomBox) {
+    dualBox_ = keepRectInFrame(dualBox, frameSize());
+    zoomBox_ = keepAspectBoxInFrame(zoomBox, frameSize(), false);
+    emit stateChanged();
+}
+
 void LiveSession::noteFrameSize(QSize size) {
     if (size == frameSize_) return;
     frameSize_ = size;

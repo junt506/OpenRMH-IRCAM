@@ -34,6 +34,7 @@ Menu {
     // What each colour entry sets once its dialog is accepted (the original's colour globals).
     function applyColour(target, colour) {
         const m = measurements;
+        m.checkpoint("change colours");
         switch (target) {
         case "changeAllLabelsToolStripMenuItem":
             m.maxColour = colour; m.minColour = colour; m.centreColour = colour; m.spotPassive = colour; break;
@@ -205,12 +206,18 @@ Menu {
         MenuItem {
             objectName: "menu.enableBackgroundToolStripMenuItem"
             text: "Enable Background"
-            onTriggered: liveMenu.measurements.labelBackground = true
+            onTriggered: {
+                liveMenu.measurements.checkpoint("label background");
+                liveMenu.measurements.labelBackground = true;
+            }
         }
         MenuItem {
             objectName: "menu.disableBackgroundToolStripMenuItem"
             text: "Disable Background"
-            onTriggered: liveMenu.measurements.labelBackground = false
+            onTriggered: {
+                liveMenu.measurements.checkpoint("label background");
+                liveMenu.measurements.labelBackground = false;
+            }
         }
     }
     MenuSeparator {}
@@ -285,6 +292,7 @@ Menu {
         checkable: true
         checked: liveMenu.measurements ? liveMenu.measurements.classicColours : false
         onTriggered: {
+            liveMenu.measurements.checkpoint("spot colours");
             liveMenu.measurements.classicColours = !liveMenu.measurements.classicColours;
             checked = Qt.binding(() => liveMenu.measurements.classicColours);
         }
@@ -308,19 +316,19 @@ Menu {
         MenuItem {
             objectName: "menu.rOIBringToFrontToolStripMenuItem"
             text: "Bring To Front"
-            onTriggered: liveMenu.measurements.zOrder = 1   // _ZOrden_RectanglesInFront
+            onTriggered: { liveMenu.measurements.checkpoint("drawing order"); liveMenu.measurements.zOrder = 1; }   // _ZOrden_RectanglesInFront
         }
         MenuItem { objectName: "menu.tempMeasurementsToolStripMenuItem"; text: "Temp Measurements:"; enabled: false }
         MenuItem {
             objectName: "menu.bringToFrontToolStripMenuItem"
             text: "Bring To Front"
-            onTriggered: liveMenu.measurements.zOrder = 0   // _ZOrden_CrosshairsInFront
+            onTriggered: { liveMenu.measurements.checkpoint("drawing order"); liveMenu.measurements.zOrder = 0; }   // _ZOrden_CrosshairsInFront
         }
         MenuItem { objectName: "menu.spectrumLinesToolStripMenuItem"; text: "Spectrum Lines:"; enabled: false }
         MenuItem {
             objectName: "menu.bringToFrontToolStripMenuItem1"
             text: "Bring To Front"
-            onTriggered: liveMenu.measurements.zOrder = 2   // _ZOrden_LinesInFront
+            onTriggered: { liveMenu.measurements.checkpoint("drawing order"); liveMenu.measurements.zOrder = 2; }   // _ZOrden_LinesInFront
         }
     }
 }

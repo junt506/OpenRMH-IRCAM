@@ -15,5 +15,6 @@ BoxFrame {
     minimumSize: { measurements.revision; return measurements.minimumRoiSize(); }
     colour: measurements.roiPassive
     title: "Zoom"
+    onGrabbed: measurements.checkpoint("change zoom box")
     onChangeRequested: (area, fromHeight, leftMoved, topMoved) => zoomBox.session.setZoomBox(area, fromHeight, leftMoved, topMoved)
 }

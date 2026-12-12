@@ -27,6 +27,18 @@ bool HotkeyFilter::eventFilter(QObject* watched, QEvent* event) {
     // isLiveViewStreamFormOpen || isTempMeasurementsFormOpen || isSurfacePlotFormOpen.
     const QString screen = window_->property("currentScreen").toString();
     if (screen != QStringLiteral("live") && screen != QStringLiteral("3d") && screen != QStringLiteral("plots")) return false;
+    // Undo / redo of what is on the live view (design 2026-12-12 Part A).
+    const Qt::KeyboardModifiers mods = key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | Qt::MetaModifier);
+    if (screen == QStringLiteral("live") && key->key() == Qt::Key_Z && mods == Qt::ControlModifier) {
+        emit undoRequested();
+        return true;
+    }
+    if (screen == QStringLiteral("live") && ((key->key() == Qt::Key_Z && mods == (Qt::ControlModifier | Qt::ShiftModifier)) ||
+                                             (key->key() == Qt::Key_Y && mods == Qt::ControlModifier))) {
+        emit redoRequested();
+        return true;
+    }
+    if (mods & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) return false;  // shortcuts are not hotkeys
     const QString text = key->text();
     if (text.size() != 1) return false;
     return tools_->hotKey(text);

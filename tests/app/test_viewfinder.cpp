@@ -1577,6 +1577,50 @@ private slots:
         app.session().close();
     }
 
+    void ctrlZUndoesADrag() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        QCOMPARE(m.add(0), 0);
+        QQuickItem* spot = nullptr;
+        QTRY_VERIFY((spot = find<QQuickItem>(app, "spot.1")) && spot->isVisible());
+        QTest::qWait(50);
+        drag(app, spot, QPointF(40, 0));
+        QVERIFY(m.spot(0).value(QStringLiteral("pos")).toPointF().x() > 130);
+        QTest::keyClick(app.window(), Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(m.spot(0).value(QStringLiteral("pos")).toPointF(), QPointF(128, 96));
+        QVERIFY(app.statusLog().lines().last().text.contains(QStringLiteral("Undo: move TM1")));
+        QTest::keyClick(app.window(), Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(m.spot(0).value(QStringLiteral("pos")).toPointF().x() > 130);
+        QTest::keyClick(app.window(), Qt::Key_Z, Qt::ControlModifier);
+        QTest::keyClick(app.window(), Qt::Key_Y, Qt::ControlModifier);
+        QVERIFY(m.spot(0).value(QStringLiteral("pos")).toPointF().x() > 130);
+        app.session().close();
+    }
+
+    void ctrlZDuringADragIsSafe() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        QCOMPARE(m.add(0), 0);
+        QQuickItem* spot = nullptr;
+        QTRY_VERIFY((spot = find<QQuickItem>(app, "spot.1")) && spot->isVisible());
+        QTest::qWait(50);
+        const QPoint from = spot->mapToScene(QPointF(spot->width() / 2, spot->height() / 2)).toPoint();
+        QTest::mousePress(app.window(), Qt::LeftButton, {}, from);
+        QTest::mouseMove(app.window(), from + QPoint(20, 0));
+        QTest::keyClick(app.window(), Qt::Key_Z, Qt::ControlModifier);  // undoes the add mid-drag
+        QTest::mouseMove(app.window(), from + QPoint(40, 0));
+        QTest::mouseRelease(app.window(), Qt::LeftButton, {}, from + QPoint(40, 0));
+        // Consistent: either the spot is gone (the add undone) or it is inside the frame; nothing crashed.
+        if (m.countOf(0) == 1) {
+            const QPointF p = m.spot(0).value(QStringLiteral("pos")).toPointF();
+            QVERIFY(p.x() >= 0 && p.x() <= 255 && p.y() >= 0 && p.y() <= 191);
+        }
+        QVERIFY(app.window()->isVisible());
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

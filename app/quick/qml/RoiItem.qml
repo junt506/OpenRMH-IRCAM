@@ -23,7 +23,10 @@ Item {
         colour: roi.info.colour !== undefined ? roi.info.colour : "white"
         title: roi.info.title !== undefined ? roi.info.title : ""
         measurements: roi.measurements
-        onGrabbed: roi.measurements.bringToFront(2, roi.index)
+        onGrabbed: {
+            roi.measurements.checkpoint("change ROI " + (roi.index + 1));
+            roi.measurements.bringToFront(2, roi.index);
+        }
         onChangeRequested: (area) => roi.measurements.setRoi(roi.index, area)
     }
     ExtremeMark {

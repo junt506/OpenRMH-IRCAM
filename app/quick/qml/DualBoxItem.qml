@@ -13,5 +13,6 @@ BoxFrame {
     minimumSize: { measurements.revision; return measurements.minimumRoiSize(); }
     colour: Theme.lime
     title: "Palette"
+    onGrabbed: measurements.checkpoint("change palette box")
     onChangeRequested: (area) => { dual.session.dualBox = area; }
 }

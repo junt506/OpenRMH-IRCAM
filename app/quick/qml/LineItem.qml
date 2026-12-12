@@ -38,6 +38,7 @@ Item {
             property point s0
             property point s1
             onPressed: (mouse) => {
+                line.measurements.checkpoint("move Line " + (line.index + 1));
                 line.measurements.bringToFront(1, line.index);
                 grab = line.toImage(this, mouse);
                 s0 = line.info.p0;
@@ -74,7 +75,8 @@ Item {
                 property point grab
                 property point start
                 onPressed: (mouse) => {
-                    line.measurements.bringToFront(1, line.index);
+                    line.measurements.checkpoint("move Line " + (line.index + 1));
+                line.measurements.bringToFront(1, line.index);
                     grab = line.toImage(this, mouse);
                     start = handle.index === 0 ? line.info.p0 : line.info.p1;
                 }

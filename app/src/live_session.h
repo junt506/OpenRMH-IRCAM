@@ -96,6 +96,7 @@ public:
     // The zoom box keeps the frame's aspect: sized from the width, or from the height (an edge drag at the top or
     // bottom), at least the minimum, inside the frame; a moved left or top side keeps the opposite side in place.
     Q_INVOKABLE void setZoomBox(QRectF box, bool fromHeight = false, bool leftMoved = false, bool topMoved = false);
+    void restoreBoxes(QRectF dualBox, QRectF zoomBox);  // undo: both boxes back, clamped to the frame
     void setDualBox(QRectF box);
 
     // Display-only temporal noise reduction of the drawn image (new; on by default). Never touches measurements.

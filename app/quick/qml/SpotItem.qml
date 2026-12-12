@@ -54,6 +54,7 @@ Item {
         property point start
         function toImage(mouse) { const q = mapToItem(spot.image, mouse.x, mouse.y); return spot.image.itemToImage(q.x, q.y); }
         onPressed: (mouse) => {
+            spot.measurements.checkpoint("move TM" + (spot.index + 1));
             spot.measurements.bringToFront(0, spot.index);
             grab = toImage(mouse);
             start = spot.info.pos;

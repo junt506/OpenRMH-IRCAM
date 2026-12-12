@@ -17,6 +17,7 @@
 #include "measurement_model.h"
 #include "status_log.h"
 #include "tool_controller.h"
+#include "undo_history.h"
 
 using ircam::app::ElementKind;
 using ircam::app::LiveSession;
@@ -94,6 +95,70 @@ private slots:
         QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), QColor(1, 2, 3));
         r.model.setProperty("classicColours", false);  // the distinct colours again, the passive colour kept for later
         QCOMPARE(r.model.spot(1).value(QStringLiteral("colour")).value<QColor>(), MeasurementModel::distinctColour(1));
+    }
+
+    void undoAndRedoElementChanges() {
+        Rig r;
+        QVERIFY(r.start());
+        ircam::app::UndoHistory undo(&r.model, &r.session, &r.log);
+        r.model.setUndo(&undo);
+        QVERIFY(!undo.canUndo());
+        QCOMPARE(r.model.add(kSpot), 0);
+        r.model.checkpoint(QStringLiteral("move TM1"));
+        r.model.moveSpot(0, QPointF(50, 60));
+        QCOMPARE(r.model.add(kRoi), 0);
+        r.model.removeAllElements();
+        QCOMPARE(r.model.countOf(kSpot) + r.model.countOf(kRoi), 0);
+        auto spotPos = [&] { return r.model.spot(0).value(QStringLiteral("pos")).toPointF(); };
+        QVERIFY(undo.undo());  // the delete
+        QCOMPARE(r.model.countOf(kSpot), 1);
+        QCOMPARE(r.model.countOf(kRoi), 1);
+        QCOMPARE(spotPos(), QPointF(50, 60));
+        QVERIFY(undo.undo());  // the ROI
+        QCOMPARE(r.model.countOf(kRoi), 0);
+        QVERIFY(undo.undo());  // the move
+        QCOMPARE(spotPos(), QPointF(128, 96));
+        QVERIFY(undo.undo());  // the add
+        QCOMPARE(r.model.countOf(kSpot), 0);
+        QVERIFY(!undo.undo());
+        for (int i = 0; i < 4; i++) QVERIFY(undo.redo());
+        QCOMPARE(r.model.countOf(kSpot) + r.model.countOf(kRoi), 0);
+        QVERIFY(!undo.redo());
+        QVERIFY(undo.undo());
+        QVERIFY(undo.canRedo());
+        r.model.add(kLine);  // a new action clears the redo history
+        QVERIFY(!undo.canRedo());
+        QVERIFY(r.log.lines().last().text.contains(QStringLiteral("Undo: delete all")));
+    }
+
+    void undoSkipsUnchangedCheckpoints() {
+        Rig r;
+        QVERIFY(r.start());
+        ircam::app::UndoHistory undo(&r.model, &r.session, &r.log);
+        r.model.setUndo(&undo);
+        r.model.add(kSpot);
+        r.model.checkpoint(QStringLiteral("move TM1"));  // a click without a move
+        r.model.bringToFront(kSpot, 0);                   // selection alone is not a change
+        r.model.checkpoint(QStringLiteral("move TM1"));
+        r.model.moveSpot(0, QPointF(30, 30));
+        QVERIFY(undo.undo());
+        QCOMPARE(r.model.spot(0).value(QStringLiteral("pos")).toPointF(), QPointF(128, 96));
+        QVERIFY(undo.undo());  // straight to before the add
+        QCOMPARE(r.model.countOf(kSpot), 0);
+    }
+
+    void undoReclampsAfterAFrameSizeChange() {
+        Rig r;
+        QVERIFY(r.start());
+        ircam::app::UndoHistory undo(&r.model, &r.session, &r.log);
+        r.model.setUndo(&undo);
+        r.model.add(kSpot);
+        r.model.moveSpot(0, QPointF(200, 150));
+        r.model.checkpoint(QStringLiteral("move TM1"));
+        r.model.moveSpot(0, QPointF(10, 10));
+        r.session.noteFrameSize(QSize(160, 120));
+        QVERIFY(undo.undo());
+        QCOMPARE(r.model.spot(0).value(QStringLiteral("pos")).toPointF(), QPointF(159, 119));
     }
 
     void addsTakeTheFirstFreeIndexUpToTheLimit() {

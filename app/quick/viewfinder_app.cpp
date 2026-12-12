@@ -33,6 +33,7 @@ void ViewfinderApp::loadFonts() {
 ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     sources_.refresh();
     tools_.setMeasurements(&measurements_);
+    measurements_.setUndo(&undo_);
     // "Connection To The Thermal Camera Was Lost!" as the legacy status box shows it (an error).
     connect(&session_, &LiveSession::cameraError, this,
             [this](const QString& message) { log_.writeLine(message.toStdString(), StatusType::Error); });
@@ -62,6 +63,8 @@ bool ViewfinderApp::load() {
     connect(hotkeys, &HotkeyFilter::railToggleRequested, window_, [this] {
         if (QObject* rail = window_->findChild<QObject*>(QStringLiteral("rail"))) QMetaObject::invokeMethod(rail, "toggle");
     });
+    connect(hotkeys, &HotkeyFilter::undoRequested, &undo_, &UndoHistory::undo);
+    connect(hotkeys, &HotkeyFilter::redoRequested, &undo_, &UndoHistory::redo);
     hotkeys_ = hotkeys;
     return true;
 }
