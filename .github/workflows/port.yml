@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [linux-gcc-debug, linux-asan]
+        preset: [linux-gcc-debug, linux-gcc-release, linux-asan]  # release: -O2 finds what -O0 does not (array bounds)
     steps:
       - name: Install build dependencies
         run: dnf install -y --setopt=install_weak_deps=False git cmake ninja-build gcc gcc-c++ python3 libasan libubsan python3-opencv python3-numpy libusb1-devel pkgconf-pkg-config qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg mesa-dri-drivers mesa-libEGL xorg-x11-server-Xvfb xorg-x11-xauth which
