@@ -18,12 +18,26 @@ Item {
     signal grabbed()
     signal changeRequested(rect area)
 
-    readonly property point topLeft: { image.imageRect; return image.imageToItem(area.x, area.y); }
-    readonly property point bottomRight: { image.imageRect; return image.imageToItem(area.x + area.width, area.y + area.height); }
-    x: topLeft.x
-    y: topLeft.y
-    width: bottomRight.x - topLeft.x
-    height: bottomRight.y - topLeft.y
+    // Two opposite corners on the view; which is which depends on the rotation.
+    readonly property point cornerA: { image.imageRect; return image.imageToItem(area.x, area.y); }
+    readonly property point cornerB: { image.imageRect; return image.imageToItem(area.x + area.width, area.y + area.height); }
+    x: Math.min(cornerA.x, cornerB.x)
+    y: Math.min(cornerA.y, cornerB.y)
+    width: Math.abs(cornerB.x - cornerA.x)
+    height: Math.abs(cornerB.y - cornerA.y)
+
+    // The image side ("left", "right", "top", "bottom") under a side of the view, for the view's rotation:
+    // 90 shows the image's top on the left, its right side on top; 180 swaps opposites; 270 is the inverse of 90.
+    function imageSide(viewSide) {
+        const order = ["left", "top", "right", "bottom"];  // clockwise
+        const i = order.indexOf(viewSide);
+        return order[(i + image.rotation / 90) % 4];
+    }
+    // Resizes by the view sides moved (dx, dy in image pixels).
+    function resizedOnView(start, dx, dy, viewSides) {
+        const sides = viewSides.map(imageSide);
+        return resized(start, dx, dy, sides.includes("left"), sides.includes("right"), sides.includes("top"), sides.includes("bottom"));
+    }
 
     function toImage(item, mouse) { const q = item.mapToItem(image, mouse.x, mouse.y); return image.itemToImage(q.x, q.y); }
 
@@ -83,8 +97,7 @@ Item {
                 onPositionChanged: (mouse) => {
                     const p = box.toImage(this, mouse);
                     const side = edge.modelData.side;
-                    box.changeRequested(box.resized(start, Math.round(p.x - grab.x), Math.round(p.y - grab.y),
-                                                    side === "left", side === "right", side === "top", side === "bottom"));
+                    box.changeRequested(box.resizedOnView(start, Math.round(p.x - grab.x), Math.round(p.y - grab.y), [side]));
                 }
             }
         }
@@ -115,7 +128,8 @@ Item {
                 onPositionChanged: (mouse) => {
                     const p = box.toImage(this, mouse);
                     const m = corner.modelData;
-                    box.changeRequested(box.resized(start, Math.round(p.x - grab.x), Math.round(p.y - grab.y), m.left, !m.left, m.top, !m.top));
+                    box.changeRequested(box.resizedOnView(start, Math.round(p.x - grab.x), Math.round(p.y - grab.y),
+                                                          [m.left ? "left" : "right", m.top ? "top" : "bottom"]));
                 }
             }
         }

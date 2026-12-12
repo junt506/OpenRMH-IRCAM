@@ -41,6 +41,7 @@ public:
         }
         upscale_ = s->upscale();
         fixed_ = s->fixedAspect();
+        rotation_ = s->rotation();
         dualOn_ = s->dualPaletteEnabled();
         dualInvert_ = s->settings().invertDual;
         dualBox_ = s->dualBox();
@@ -85,7 +86,9 @@ public:
             // Rounded like the legacy rectangles (RMH_Math_Round), so the box drawn is the box outlined.
             renderer_.setDualBox(dualOn_ && dual_ != nullptr, unsigned(std::lround(dualBox_.x())), unsigned(std::lround(dualBox_.y())),
                                  unsigned(std::lround(dualBox_.width())), unsigned(std::lround(dualBox_.height())), dualInvert_);
-            const QRect r = fitImage(fbSize_, QSize(int(width_), int(height_)), fixed_);
+            renderer_.setView(rotation_, 0.0f, 0.0f, 1.0f, 1.0f);
+            const bool turned = rotation_ == 90 || rotation_ == 270;  // shown H wide, W tall
+            const QRect r = fitImage(fbSize_, turned ? QSize(int(height_), int(width_)) : QSize(int(width_), int(height_)), fixed_);
             renderer_.draw(r.x(), fbSize_.height() - r.y() - r.height(), r.width(), r.height(), invert_, upscale_);
         }
         QQuickOpenGLUtils::resetOpenGLState();
@@ -104,6 +107,7 @@ private:
     render::ThermalRenderer renderer_;
     bool initialised_ = false, have_ = false, uploadPending_ = false, invert_ = false, fixed_ = true;
     bool dualOn_ = false, dualInvert_ = false;
+    int rotation_ = 0;
     QRectF dualBox_;
     render::Upscale upscale_ = render::Upscale::Bilinear;
     std::uint64_t seen_ = ~std::uint64_t(0), generation_ = ~std::uint64_t(0);
@@ -143,25 +147,62 @@ void ThermalImageItem::setSession(LiveSession* session) {
     update();
 }
 
+namespace {
+
+// The view position (0..1, row 0 at the top) of the frame position q (0..1), and back: the shader's framePosition
+// (ThermalRenderer::setView) and its inverse. At 90 the image's top edge is on the left, as the original.
+QPointF frameToView(QPointF q, int rotation) {
+    switch (rotation) {
+        case 90: return {q.y(), 1.0 - q.x()};
+        case 180: return {1.0 - q.x(), 1.0 - q.y()};
+        case 270: return {1.0 - q.y(), q.x()};
+        default: return q;
+    }
+}
+
+QPointF viewToFrame(QPointF v, int rotation) {
+    switch (rotation) {
+        case 90: return {1.0 - v.y(), v.x()};
+        case 180: return {1.0 - v.x(), 1.0 - v.y()};
+        case 270: return {v.y(), 1.0 - v.x()};
+        default: return v;
+    }
+}
+
+}  // namespace
+
+int ThermalImageItem::rotation() const { return session_ ? session_->rotation() : 0; }
+
+int ThermalImageItem::displayQuadrant(int imageQuadrant) const {
+    if (imageQuadrant < 1 || imageQuadrant > 4) return imageQuadrant;
+    // 90: Q1->Q2, Q2->Q3, Q3->Q4, Q4->Q1; 180: two steps; 270: three.
+    const int steps = rotation() / 90;
+    return (imageQuadrant - 1 + steps) % 4 + 1;
+}
+
 QRectF ThermalImageItem::imageRect() const {
     const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
     const QSize area = size().toSize();
     if (!f) return QRectF(QPointF(0, 0), size());
-    return QRectF(fitImage(area, QSize(int(f->width), int(f->height)), session_->fixedAspect()));
+    const bool turned = rotation() == 90 || rotation() == 270;
+    const QSize shown = turned ? QSize(int(f->height), int(f->width)) : QSize(int(f->width), int(f->height));
+    return QRectF(fitImage(area, shown, session_->fixedAspect()));
 }
 
 QPointF ThermalImageItem::imageToItem(double x, double y) const {
     const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
     if (!f || f->width == 0 || f->height == 0) return {x, y};
     const QRectF r = imageRect();
-    return {r.x() + x * r.width() / f->width, r.y() + y * r.height() / f->height};
+    const QPointF v = frameToView(QPointF(x / f->width, y / f->height), rotation());
+    return {r.x() + v.x() * r.width(), r.y() + v.y() * r.height()};
 }
 
 QPointF ThermalImageItem::itemToImage(double x, double y) const {
     const LiveFrame* f = session_ ? session_->lastFrame() : nullptr;
     const QRectF r = imageRect();
     if (!f || f->width == 0 || f->height == 0 || r.width() <= 0 || r.height() <= 0) return {x, y};
-    return {(x - r.x()) * f->width / r.width(), (y - r.y()) * f->height / r.height()};
+    const QPointF q = viewToFrame(QPointF((x - r.x()) / r.width(), (y - r.y()) / r.height()), rotation());
+    return {q.x() * f->width, q.y() * f->height};
 }
 
 QSize ThermalImageItem::frameSize() const {

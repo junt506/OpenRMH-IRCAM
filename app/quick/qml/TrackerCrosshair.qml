@@ -14,6 +14,8 @@ Item {
     property color labelColour: "white"    // CommonLabelColor
     property color labelBackgroundColour: Qt.rgba(35 / 255, 35 / 255, 35 / 255, 1)  // CommonLabelBackgroundColor
 
+    // The label's quadrant on the (possibly rotated) view.
+    readonly property int quadrant: { image.rotation; return image.displayQuadrant(tracker.quadrant); }
     width: 40
     height: 40
     visible: tracker.visible
@@ -62,8 +64,8 @@ Item {
     Rectangle {
         id: label
         // Quadrant 1 (upper right) and 4 put the label to the left, 2 and 3 to the right; 1 and 2 below, 3 and 4 above.
-        readonly property bool toLeft: cross.tracker.quadrant === 1 || cross.tracker.quadrant === 4
-        readonly property bool above: cross.tracker.quadrant === 3 || cross.tracker.quadrant === 4
+        readonly property bool toLeft: cross.quadrant === 1 || cross.quadrant === 4
+        readonly property bool above: cross.quadrant === 3 || cross.quadrant === 4
         x: toLeft ? -width - 4 : cross.width + 4
         y: above ? -height - 2 : cross.height + 2
         width: text.implicitWidth + 12

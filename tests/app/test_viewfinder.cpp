@@ -1102,6 +1102,139 @@ private slots:
         app.session().close();
     }
 
+    void itemToImageInvertsImageToItemAtEveryRotation() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().setFixedAspect(true);
+        app.session().rotateCcw();  // 90: the frame shown 192 wide, 256 tall
+        QTRY_COMPARE(image->imageRect(), QRectF(140, 0, 360, 480));
+        QCOMPARE(image->imageToItem(0, 0), QPointF(140, 480));  // the top-left pixel corner at the bottom left
+        app.session().rotateCw();
+        for (int turn = 0; turn < 4; turn++) {
+            for (QSize size : {QSize(640, 480), QSize(900, 480)}) {
+                for (bool fixed : {true, false}) {
+                    app.session().setFixedAspect(fixed);
+                    app.window()->resize(size);
+                    QTRY_COMPARE(image->size().toSize(), size);
+                    for (QPointF p : {QPointF(0, 0), QPointF(100.5, 37.25), QPointF(256, 192), QPointF(3, 190)}) {
+                        const QPointF i = image->imageToItem(p.x(), p.y());
+                        const QPointF back = image->itemToImage(i.x(), i.y());
+                        QVERIFY2(std::abs(back.x() - p.x()) < 1e-6 && std::abs(back.y() - p.y()) < 1e-6,
+                                 qPrintable(QStringLiteral("rot %1: %2,%3 -> %4,%5").arg(app.session().rotation())
+                                                .arg(p.x()).arg(p.y()).arg(back.x()).arg(back.y())));
+                    }
+                }
+            }
+            app.session().rotateCcw();
+        }
+        app.session().close();
+    }
+
+    void rotatedImageIsDrawnRotated() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().settings().sharpening = false;
+        app.session().setUpscale(ircam::render::Upscale::Nearest);
+        app.session().setNoiseReduction(false);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
+        app.session().setRunning(false);
+        for (int turn : {90, 180, 270}) {
+            app.session().rotateCcw();
+            QCOMPARE(app.session().rotation(), turn);
+            QTest::qWait(150);
+            const QImage shot = app.window()->grabWindow();
+            const auto rgb = app.session().pipeline()->mapCpu(0, 0, 0, 0);
+            const double sx = shot.width() / image->width(), sy = shot.height() / image->height();
+            auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
+            for (auto [x, y] : {std::pair{20, 15}, {200, 150}, {128, 40}}) {
+                const QPointF c = image->imageToItem(x + 0.5, y + 0.5);
+                const QColor got = shot.pixelColor(int(c.x() * sx), int(c.y() * sy));
+                const std::size_t i = (std::size_t(y) * 256 + x) * 3;
+                QVERIFY2(std::abs(got.red() - to8(rgb[i])) <= 1 && std::abs(got.green() - to8(rgb[i + 1])) <= 1 &&
+                             std::abs(got.blue() - to8(rgb[i + 2])) <= 1,
+                         qPrintable(QStringLiteral("rot %1 (%2,%3)").arg(turn).arg(x).arg(y)));
+            }
+        }
+        app.session().close();
+    }
+
+    void dragASpotAtNinetyDegrees() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().rotateCcw();
+        QCOMPARE(m.add(0), 0);
+        QQuickItem* spot = nullptr;
+        QTRY_VERIFY((spot = find<QQuickItem>(app, "spot.1")) && spot->isVisible());
+        QTest::qWait(50);
+        const QPointF before = m.spot(0).value(QStringLiteral("pos")).toPointF();
+        drag(app, spot, QPointF(40, 0));  // right on screen is down in the image at 90
+        const QPointF after = m.spot(0).value(QStringLiteral("pos")).toPointF();
+        QCOMPARE(after.x(), before.x());
+        const double expected = before.y() + 40.0 * 192 / image->imageRect().width();
+        QVERIFY2(std::abs(after.y() - expected) <= 1.0, qPrintable(QStringLiteral("%1 vs %2").arg(after.y()).arg(expected)));
+        app.session().close();
+    }
+
+    void roiEdgeUnderThePointerMovesAtNinetyDegrees() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto& m = app.measurements();
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().rotateCcw();
+        QCOMPARE(m.add(2), 0);
+        m.setRoi(0, QRectF(60, 60, 40, 30));
+        QQuickItem* edge = nullptr;
+        QTRY_VERIFY((edge = find<QQuickItem>(app, "roi.1.edge.r")) && edge->isVisible());
+        QTest::qWait(50);
+        drag(app, edge, QPointF(40, 0));  // the screen's right edge is the image's bottom at 90
+        const QRectF g = m.roi(0).value(QStringLiteral("rect")).toRectF();
+        QCOMPARE(g.topLeft(), QPointF(60, 60));
+        QCOMPARE(g.width(), 40.0);
+        const double expected = 30 + 40.0 * 192 / image->imageRect().width();
+        QVERIFY2(std::abs(g.height() - expected) <= 1.0, qPrintable(QStringLiteral("%1 vs %2").arg(g.height()).arg(expected)));
+        app.session().close();
+    }
+
+    void trackerLabelsRemapTheirQuadrant() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        const int table[4][4] = {{1, 2, 3, 4}, {2, 3, 4, 1}, {3, 4, 1, 2}, {4, 1, 2, 3}};  // 0, 90, 180, 270
+        auto* cross = find<QQuickItem>(app, "tracker.maximum");
+        for (int turn = 0; turn < 4; turn++) {
+            QCOMPARE(app.session().rotation(), turn * 90);
+            for (int q = 1; q <= 4; q++) QCOMPARE(image->displayQuadrant(q), table[turn][q - 1]);
+            const int imageQuadrant = app.trackers().maximum()->quadrant();
+            QTRY_COMPARE(cross->property("quadrant").toInt(), table[turn][imageQuadrant - 1]);
+            app.session().rotateCcw();
+        }
+        app.session().close();
+    }
+
+    void wheelRotatesOnlyWhenEnabled() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        const QPoint at = image->mapToScene(image->imageToItem(40, 150)).toPoint();
+        auto wheel = [&](int dy) {
+            QWheelEvent e(QPointF(at), app.window()->mapToGlobal(QPointF(at)), {}, {0, dy}, Qt::NoButton, {}, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(app.window(), &e);
+        };
+        wheel(-120);
+        QCOMPARE(app.session().rotation(), 0);  // off by default
+        app.session().setWheelRotation(true);
+        wheel(-120);  // Delta < 0: clockwise
+        QCOMPARE(app.session().rotation(), 270);
+        wheel(120);
+        QCOMPARE(app.session().rotation(), 0);
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

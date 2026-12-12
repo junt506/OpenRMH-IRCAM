@@ -63,6 +63,16 @@ Item {
         }
         onExited: viewfinder.measurements.clearCursor()
         onClicked: contextMenu.popup()
+        // TexturePanel_MouseWheel: with "Live View Mouse Wheel Rotation" enabled, down turns clockwise, up
+        // counter-clockwise; otherwise the wheel passes on.
+        onWheel: (wheel) => {
+            if (!viewfinder.session || !viewfinder.session.wheelRotation) {
+                wheel.accepted = false;
+                return;
+            }
+            if (wheel.angleDelta.y < 0) viewfinder.session.rotateCw();
+            else viewfinder.session.rotateCcw();
+        }
     }
     LiveContextMenu { id: contextMenu; session: viewfinder.session; measurements: viewfinder.measurements }
 
