@@ -242,6 +242,11 @@ void LiveSession::setClearView(bool on) {
 
 void LiveSession::setNoiseReduction(bool on) { setClearView(on); }
 
+void LiveSession::setContrast(int mode) {
+    settings_.contrast = mode == 1 ? 1 : 0;
+    emit stateChanged();
+}
+
 void LiveSession::setCompareOriginal(bool on) {
     if (compare_ == on) return;
     compare_ = on;

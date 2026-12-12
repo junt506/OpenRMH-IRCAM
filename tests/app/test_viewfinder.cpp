@@ -1769,6 +1769,26 @@ private slots:
         app.session().close();
     }
 
+    void balancedRelabelsTheTape() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.session().setRunning(true);
+        auto* tape = find<ircam::app::TemperatureTapeItem>(app, "temperatureTape");
+        QVERIFY(app.session().balancedAvailable());
+        QVERIFY(tape->tagsShown());
+        app.session().setContrast(1);
+        QTRY_VERIFY(!app.session().lastFrame()->balancedLevels.empty());
+        QTRY_VERIFY(!tape->tagsShown());
+        const QStringList labels = tape->tickLabels();  // top (hot) to bottom (cold)
+        QVERIFY(labels.size() >= 2);
+        for (int i = 1; i < labels.size(); i++)
+            QVERIFY2(labels[i].split(' ').first().toDouble() <= labels[i - 1].split(' ').first().toDouble() + 1e-9,
+                     qPrintable(labels.join(", ")));
+        app.session().setContrast(0);
+        QTRY_VERIFY(tape->tagsShown());
+        app.session().close();
+    }
+
     void imageToItemFollowsFixedAspect() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

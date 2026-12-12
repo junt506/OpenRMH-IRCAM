@@ -272,3 +272,27 @@ TEST_CASE("live pipeline: sharpening after clear view does not bring the noise b
     for (int i = 0; i < 10; i++) agcOn = on.pipe->process(noisyFrame(rngOn, 30), s).agc;
     CHECK(interiorStd(agcOn) * 2.5 <= interiorStd(agcOff));
 }
+
+TEST_CASE("live pipeline: balanced contrast keeps the readings and fills the levels") {
+    Fixture linear, balanced;
+    LiveViewSettings s;
+    s.sharpening = false;
+    const ircam::LiveFrame a = linear.pipe->process(linear.frame, s);
+    CHECK(a.balancedLevels.empty());
+    s.contrast = 1;
+    const ircam::LiveFrame b = balanced.pipe->process(balanced.frame, s);
+    CHECK(a.thermal == b.thermal);
+    CHECK(a.maximum == b.maximum);
+    CHECK(a.minimum == b.minimum);
+    REQUIRE(b.balancedLevels.size() == 17);
+    for (std::size_t i = 1; i < b.balancedLevels.size(); i++) CHECK(b.balancedLevels[i] >= b.balancedLevels[i - 1]);
+    CHECK(b.balancedLevels.front() == doctest::Approx(b.minimum).epsilon(0.01));
+    CHECK(b.balancedLevels.back() == doctest::Approx(b.maximum).epsilon(0.01));
+    // A manual range keeps the linear mapping (the user set an exact range).
+    Fixture manual;
+    s.range.manual = true;
+    s.manualMax = 40.0;
+    s.manualMin = 10.0;
+    const ircam::LiveFrame c = manual.pipe->process(manual.frame, s);
+    CHECK(c.balancedLevels.empty());
+}

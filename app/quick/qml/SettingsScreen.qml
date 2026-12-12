@@ -116,6 +116,23 @@ Rectangle {
                 spacing: 10
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    text: "Contrast (Balanced: spread by how common each temperature is; automatic range only)"
+                    color: Theme.text
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                ComboBox {
+                    objectName: "settings.contrast"
+                    model: ["Linear", "Balanced"]
+                    enabled: settings.session ? settings.session.balancedAvailable : false
+                    currentIndex: settings.session && settings.session.balancedAvailable ? settings.session.contrast : 0
+                    onActivated: (index) => settings.session.contrast = index
+                }
+            }
+            Row {
+                spacing: 10
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
                     text: "Smoothing when Enhanced Resolution (X) is on"
                     color: Theme.text
                     font.family: Theme.numberFont
