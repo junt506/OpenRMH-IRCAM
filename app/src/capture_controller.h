@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The original's snapshot, full-frame temperature file, recording and screen-capture tool for the viewfinder
+// (captures design 2026-12-12; RMH_ThermalViewer_SaveLiveViewSnapshot, _SaveFullFrameTemperatureDataToCSVFile,
+// _StartStopVideoRecording, _OpenDefaultVideoCapturingApp and the ThermalCameraGUI snapshot / recording settings).
+// UI-neutral: the viewfinder supplies grabs of its live area (setGrabber); everything else is here. File names,
+// formats, defaults and status messages are the original's. New: the recorded view, Clean (the original's video,
+// the picture only) or As seen (the live area as shown, markers and boxes included).
+#pragma once
+
+#include <functional>
+#include <memory>
+
+#include <QElapsedTimer>
+#include <QImage>
+#include <QObject>
+#include <QSize>
+#include <QStringList>
+
+#include "ircam/avi.h"
+#include "ircam/raw_recording.h"
+
+namespace ircam::app {
+
+class LiveSession;
+class StatusLog;
+
+class CaptureController : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString snapshotFolder READ snapshotFolder NOTIFY settingsChanged)
+    Q_PROPERTY(QString recordingFolder READ recordingFolder NOTIFY settingsChanged)
+    Q_PROPERTY(bool includeColourBar READ includeColourBar WRITE setIncludeColourBar NOTIFY settingsChanged)
+    Q_PROPERTY(bool rawSnapshot READ rawSnapshot WRITE setRawSnapshot NOTIFY settingsChanged)
+    Q_PROPERTY(bool rawRecording READ rawRecording WRITE setRawRecording NOTIFY settingsChanged)
+    Q_PROPERTY(int recordingFps READ recordingFps WRITE setRecordingFps NOTIFY settingsChanged)
+    Q_PROPERTY(int csvDelimiter READ csvDelimiter WRITE setCsvDelimiter NOTIFY settingsChanged)
+    Q_PROPERTY(QStringList csvDelimiterNames READ csvDelimiterNames CONSTANT)
+    Q_PROPERTY(int recordedView READ recordedView WRITE setRecordedView NOTIFY settingsChanged)
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
+    Q_PROPERTY(int recordedFrames READ recordedFrames NOTIFY recordingProgress)
+    Q_PROPERTY(double recordingSeconds READ recordingSeconds NOTIFY recordingProgress)
+    Q_PROPERTY(QStringList screenRecorders READ screenRecorders CONSTANT)
+    Q_PROPERTY(int screenRecorder READ screenRecorder WRITE setScreenRecorder NOTIFY settingsChanged)
+public:
+    // A grab of the live area as shown (with the colour bar when asked); `done` may be called later (Qt Quick grabs
+    // are asynchronous). A null image means the grab failed.
+    using Grabber = std::function<void(bool withColourBar, std::function<void(const QImage&)> done)>;
+    using Launcher = std::function<bool(const QString& program, const QStringList& arguments)>;
+    enum RecordedView { Clean = 0, AsSeen = 1 };
+
+    CaptureController(LiveSession* session, StatusLog* log, QObject* parent = nullptr);
+    ~CaptureController() override;
+
+    void setGrabber(Grabber grabber) { grabber_ = std::move(grabber); }
+
+    QString snapshotFolder() const { return snapshotFolder_; }
+    QString recordingFolder() const { return recordingFolder_; }
+    bool includeColourBar() const { return includeColourBar_; }
+    void setIncludeColourBar(bool on);
+    bool rawSnapshot() const { return rawSnapshot_; }
+    void setRawSnapshot(bool on);
+    bool rawRecording() const { return rawRecording_; }
+    void setRawRecording(bool on);  // ignored while recording (the original disables its button)
+    int recordingFps() const { return recordingFps_; }
+    void setRecordingFps(int fps);  // 1..25
+    int csvDelimiter() const { return csvDelimiter_; }
+    void setCsvDelimiter(int index);
+    QStringList csvDelimiterNames() const;
+    int recordedView() const { return recordedView_; }
+    void setRecordedView(int view);
+    bool recording() const { return recording_; }
+    int recordedFrames() const { return int(recordedFrames_); }
+    double recordingSeconds() const { return recording_ ? clock_.elapsed() / 1000.0 : 0.0; }
+    QStringList screenRecorders() const { return recorders_; }
+    int screenRecorder() const { return screenRecorder_; }
+    void setScreenRecorder(int index);
+
+    Q_INVOKABLE void snapshot();          // S: the panel PNG and, when on, the RAW snapshot
+    Q_INVOKABLE void saveTemperatures();  // the full-frame temperature file, from the next frame
+    Q_INVOKABLE void toggleRecording();
+    Q_INVOKABLE void chooseSnapshotFolder(const QString& folder);   // empty: the dialog was closed
+    Q_INVOKABLE void chooseRecordingFolder(const QString& folder);
+    Q_INVOKABLE void openScreenRecorder();  // V
+
+    // Tests: the programs found (instead of searching PATH) and how they are started.
+    void setScreenRecordersForTesting(const QStringList& found);
+    void setLauncherForTesting(Launcher launcher) { launcher_ = std::move(launcher); }
+
+signals:
+    void settingsChanged();
+    void recordingChanged();
+    void recordingProgress();
+
+private:
+    void save() const;
+    void writeLine(const QString& text, int type);
+    void saveRawSnapshot();
+    void writeTemperatures();
+    void startRecording();
+    void stopRecording();
+    void onFrame();
+    void writeVideoFrame(const QImage& image);
+    std::vector<std::uint8_t> legacyFrameBuffer() const;
+
+    LiveSession* session_;
+    StatusLog* log_;
+    Grabber grabber_;
+    Launcher launcher_;
+    QString snapshotFolder_, recordingFolder_;
+    bool includeColourBar_ = true, rawSnapshot_ = true, rawRecording_ = true;
+    int recordingFps_ = 25, csvDelimiter_ = 0, recordedView_ = Clean, screenRecorder_ = 0;
+    QStringList recorders_;
+
+    bool temperaturesPending_ = false;
+    bool recording_ = false, rawOpen_ = false, grabInFlight_ = false;
+    int frameCounter_ = 0;
+    std::uint64_t recordedFrames_ = 0;
+    QElapsedTimer clock_;
+    QString videoPath_;
+    QSize videoSize_;
+    std::unique_ptr<avi::Writer> video_;
+    std::unique_ptr<RawRecordingWriter> raw_;
+};
+
+}  // namespace ircam::app
