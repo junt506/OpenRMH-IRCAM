@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Camera check: snapshots, recording, playback, alarms, logging, plots, emissivity and Fit (≈ 22 min, no sudo)
+# Camera check: snapshots, recording, playback, alarms, logging, plots, emissivity, statistics and Fit (≈ 23 min, no sudo)
 
 > The earlier cable check is no longer needed: the owner found a cable that works (2026-12-11). HC-0 and HC-1
 > passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`. The tracking check
@@ -91,6 +91,15 @@ Press **V**: Spectacle should open in "record a region" mode.
 4. **Tell me which way the reading moved** when the emissivity went down. The original's maths moves it DOWN; real
    physics says an object warmer than the room should read HIGHER (see PROGRESS, open question 3).
 
+## 9. Statistics (≈ 1 min)
+
+Press the **Statistics** tool (the last one in the grid). A window "Live View Statistics:" shows the camera's name,
+256 × 192 pixels, the frame rate (about 25 FPS), the captured frames counting up, and the temperatures. Hold your hand
+in view: Max Peak rises; click it to reset. Tick "Always In Front" and click the main window: it stays on top.
+
+Known: **Range Usage reads over 100% on the P2** (about 120%) — the original's formula assumes a 14-bit sensor (D37); it is
+not a port bug. "Always In Front" may do nothing on some Wayland desktops.
+
 ## What to tell me
 
 - Did every file save, and open?
@@ -100,6 +109,7 @@ Press **V**: Spectacle should open in "record a region" mode.
 - Alarms, P and M/N: did they trigger and save as described?
 - Plots: do the lines move smoothly, and does it look like the original's plot window?
 - Emissivity: which way did the reading move, and how far from the thermometer was it at 0.98 and at the water value?
+- Statistics: did the window open and update, at about 25 FPS?
 
 **Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
 what you see.

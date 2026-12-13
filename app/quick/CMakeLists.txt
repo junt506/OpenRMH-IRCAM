@@ -65,6 +65,7 @@ qt_add_qml_module(ircam_quick
         qml/PlotsScreen.qml
         qml/PlotPanel.qml
         qml/EmissivityScreen.qml
+        qml/LiveViewStatistics.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

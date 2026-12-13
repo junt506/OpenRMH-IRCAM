@@ -345,6 +345,7 @@ bool LiveSession::processPendingFrame() {
     const cam::Frame& frame = buffer_.front();
     if (lutPending_) {
         pipeline_->regenerateLookUpTable(frame.data);
+        calDetector_ = camera_->temp_fpa;  // CurrentCalDetectorTemperature = IRCamera.temp_fpa
         lutPending_ = false;
     }
     lastCameraFrame_.assign(frame.data.begin(), frame.data.end());

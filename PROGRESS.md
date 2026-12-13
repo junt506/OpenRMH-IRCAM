@@ -479,6 +479,13 @@ Design: `docs/superpowers/specs/2026-12-13-camera-config-design.md`. Plan:
   search; POP OUT.
 - **Next:** Statistics and the dialogs; session presets; calibration (with HC-4); 3D Surface.
 
+### Live View Statistics (2026-12-13, branch `port/statistics`)
+Design: `docs/superpowers/specs/2026-12-13-statistics-design.md`. Plan: `docs/superpowers/plans/2026-12-13-statistics.md`.
+Decision: ADR-028; defect D36.
+- **The Statistics tool** opens the original's window: camera name, resolution, calibration values, frame rate,
+  captured frames, span, average, range usage, drift, drift error, max / min peaks (click to reset), "Always In Front".
+- **Next:** the dialogs (colour bar range, input value, pop-up); session presets; calibration (with HC-4); 3D Surface.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

@@ -2403,6 +2403,40 @@ private slots:
         app.session().close();
     }
 
+    // The Live View Statistics window (statistics design 2026-12-13).
+    void statisticsToolOpensTheWindow() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QVERIFY(app.tools().ported(ircam::app::ToolController::Statistics));
+        app.tools().press(ircam::app::ToolController::Statistics);
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = find<QQuickWindow>(app, "statistics.window")) && w->isVisible());
+        QCOMPARE(w->title(), QStringLiteral("Live View Statistics:"));
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QTRY_VERIFY_WITH_TIMEOUT(app.statistics().maxPeak() > 0.0, 3000);
+        app.session().setRunning(false);
+        QTest::qWait(100);
+        for (const char* name : {"statistics.maxPeak", "statistics.minPeak"}) {  // Max/MinPeakLabel_Click: on the value
+            auto* peak = findItem(w->contentItem(), QString::fromLatin1(name));
+            QVERIFY2(peak, name);
+            const QPoint at = peak->mapToScene(QPointF(peak->width() / 2, peak->height() / 2)).toPoint();
+            QVERIFY2(QRect(QPoint(0, 0), w->size()).contains(at), name);  // inside the window
+            QTest::mouseClick(w, Qt::LeftButton, {}, at);
+        }
+        QTRY_COMPARE(app.statistics().maxPeak(), 0.0);
+        QTRY_COMPARE(app.statistics().minPeak(), 2000.0);
+        QCOMPARE(w->transientParent(), nullptr);  // its own window, as the original's Show()
+        auto* front = findItem(w->contentItem(), QStringLiteral("statistics.alwaysInFront"));
+        QVERIFY(front);
+        QVERIFY(QMetaObject::invokeMethod(front, "toggle"));
+        QVERIFY(QMetaObject::invokeMethod(front, "toggled"));
+        QVERIFY(app.statistics().alwaysInFront());
+        w->close();
+        QTRY_VERIFY(!app.statistics().shown());
+        app.session().close();
+    }
+
     void pTogglesPeriodicTriggers() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

@@ -18,6 +18,7 @@ class MeasurementModel;
 class CaptureController;
 class PeriodicTriggers;
 class DataLogger;
+class StatisticsModel;
 class StatusLog;
 
 class ToolController : public QObject {
@@ -48,6 +49,7 @@ public:
     void setMeasurements(MeasurementModel* measurements);
     void setCaptures(CaptureController* captures);  // the snapshot, recording, CSV and capture-tool buttons
     void setAutomation(PeriodicTriggers* periodic, DataLogger* logger);  // P (the periodic trigger timer), M / N (logging)
+    void setStatistics(StatisticsModel* statistics);  // ShowLiveViewStatisticsButton
 
 signals:
     void changed();
@@ -61,6 +63,7 @@ private:
     CaptureController* captures_ = nullptr;
     PeriodicTriggers* periodic_ = nullptr;
     DataLogger* logger_ = nullptr;
+    StatisticsModel* statistics_ = nullptr;
     StatusLog* log_;
     Unit unit_ = Unit::Celsius;
     bool single_ = false;

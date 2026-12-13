@@ -21,6 +21,7 @@ Window {
     required property DataLogger logger
     required property PlotModel plots
     required property CameraConfigModel cameraConfig
+    required property StatisticsModel statistics
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -102,6 +103,10 @@ Window {
         visible: root.currentScreen !== "live" && root.currentScreen !== "settings" && root.currentScreen !== "captures"
                  && root.currentScreen !== "plots" && root.currentScreen !== "emissivity"
         name: root.currentScreen === "3d" ? "3D Surface" : root.currentScreen
+    }
+
+    LiveViewStatistics {
+        statistics: root.statistics
     }
 
     Rail {

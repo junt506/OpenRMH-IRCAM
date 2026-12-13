@@ -590,7 +590,9 @@
   "status": "pending"
  },
  "LiveViewTools::ShowLiveViewStatisticsButton_Click@ShowLiveViewStatisticsButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.ShowLiveViewStatisticsButton",
+  "test": "statisticsToolOpensTheWindow"
  },
  "LiveViewTools::SnapshotButton_Click@SnapshotButton.Click": {
   "status": "ported",
@@ -697,13 +699,19 @@
   "status": "pending"
  },
  "StatisticsWindow::MaxPeakLabel_Click@MaxPeakLabel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "statistics.maxPeak",
+  "test": "statisticsToolOpensTheWindow"
  },
  "StatisticsWindow::MinPeakLabel_Click@MinPeakLabel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "statistics.minPeak",
+  "test": "statisticsToolOpensTheWindow"
  },
  "StatisticsWindow::TopMostCheckBox_CheckedChanged@TopMostCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "statistics.alwaysInFront",
+  "test": "statisticsToolOpensTheWindow"
  },
  "SurfacePlotGUI::SurfacePlotGUI_FormClosing@direct": {
   "status": "pending"
