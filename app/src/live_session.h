@@ -152,6 +152,7 @@ public:
     QSize frameSize() const { return frameSize_.isValid() ? frameSize_ : QSize(256, 192); }
     void noteFrameSize(QSize size);
     LivePipeline* pipeline() { return pipeline_.get(); }
+    cam::ICameraBackend* backend() const { return backend_.get(); }  // the open source (e.g. a replay, for playback)
     // The last processed camera frame's bytes, as the backend delivered them (the RAW snapshot / recording source).
     const std::vector<std::uint8_t>& lastCameraFrame() const { return lastCameraFrame_; }
     std::uint64_t framesProcessed() const { return processed_; }
