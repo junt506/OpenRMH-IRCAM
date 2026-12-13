@@ -568,7 +568,7 @@ Rectangle {
                 color: Theme.dim
             }
 
-            Heading { objectName: "settings.logging"; text: "DATA LOGGING (M start, N stop)" }
+            Heading { objectName: "settings.logging"; text: "DATA SETS AND LOGGING (the plot and the log share the ten sets; M start, N stop)" }
             Row {
                 spacing: 10
                 Small {
@@ -659,6 +659,37 @@ Rectangle {
                             model: settings.logger ? settings.logger.sourceNames : []
                             currentIndex: setRow.d.source !== undefined ? setRow.d.source : 0
                             onActivated: (i) => settings.logger.setSet(setRow.index, "source", i)
+                        }
+                        // DataSetNColorPanel: the plot line's colour (a colour dialog), and DataSetNUpDown: its width.
+                        Rectangle {
+                            id: swatch
+                            objectName: "settings.logSet" + setRow.index + ".color"
+                            signal chosen(var c)
+                            width: 34
+                            height: 22
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: setRow.d.color !== undefined ? setRow.d.color : "red"
+                            border.color: Theme.dim
+                            onChosen: (c) => settings.logger.setSet(setRow.index, "color", c)
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: colourDialog.open()
+                            }
+                            ColorDialog {
+                                id: colourDialog
+                                title: "Data set " + (setRow.index + 1) + " colour"
+                                selectedColor: swatch.color
+                                onAccepted: swatch.chosen(selectedColor)
+                            }
+                        }
+                        SpinBox {
+                            objectName: "settings.logSet" + setRow.index + ".width"
+                            from: 1
+                            to: 5
+                            width: 90
+                            value: setRow.d.width !== undefined ? setRow.d.width : 1
+                            onValueModified: settings.logger.setSet(setRow.index, "width", value)
                         }
                     }
                 }

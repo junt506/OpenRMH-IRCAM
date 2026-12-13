@@ -19,6 +19,7 @@ Window {
     required property AlarmsModel alarms
     required property PeriodicTriggers periodic
     required property DataLogger logger
+    required property PlotModel plots
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -78,10 +79,19 @@ Window {
         onLiveRequested: root.currentScreen = "live"
     }
 
+    PlotsScreen {
+        anchors.fill: parent
+        anchors.leftMargin: rail.docked ? rail.width : 0
+        visible: root.currentScreen === "plots"
+        plots: root.plots
+        logger: root.logger
+    }
+
     PendingScreen {
         anchors.fill: parent
         anchors.leftMargin: rail.docked ? rail.width : 0
         visible: root.currentScreen !== "live" && root.currentScreen !== "settings" && root.currentScreen !== "captures"
+                 && root.currentScreen !== "plots"
         name: root.currentScreen === "3d" ? "3D Surface" : root.currentScreen
     }
 

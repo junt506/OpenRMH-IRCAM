@@ -127,7 +127,7 @@ private slots:
 
     void init() {  // what one test turns on (an alarm, a logging set, RAW recording) must not run in the next
         QSettings s;
-        for (const char* group : {"alarms", "periodic", "logging", "captures"}) s.remove(QLatin1String(group));
+        for (const char* group : {"alarms", "periodic", "logging", "captures", "plots"}) s.remove(QLatin1String(group));
     }
 
     void fitImageMatchesLiveView() {
@@ -2242,6 +2242,88 @@ private slots:
         QCOMPARE(QDir(dir.path()).entryList({QStringLiteral("DataLogSession_*.txt")}).size(), 1);
         app.session().close();
         QSettings().remove(QStringLiteral("logging"));
+    }
+
+    // The Plots screen (plots design 2026-12-13): the original's TempMeasGUI.
+    void plotsScreenShowsThePlot() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(!app.plots().active());
+        app.window()->setProperty("currentScreen", QStringLiteral("plots"));
+        auto* view = find<QQuickItem>(app, "plots.view");
+        QVERIFY(view);
+        QTRY_VERIFY(view->isVisible());
+        QVERIFY(app.plots().active());  // fed while shown
+        QVERIFY(find<QQuickItem>(app, "plots.legend"));
+        const auto trigger = [&](const char* name) {
+            auto* item = find<QObject>(app, name);
+            QVERIFY2(item, name);
+            QVERIFY(QMetaObject::invokeMethod(item, "triggered"));
+        };
+        trigger("plots.xTicks5");
+        QCOMPARE(app.plots().xTicks(), 5);
+        trigger("plots.yTicks30");
+        QCOMPARE(app.plots().yTicks(), 30);
+        trigger("plots.hideBox");
+        QVERIFY(!app.plots().showBox());
+        trigger("plots.showBox");
+        QVERIFY(app.plots().showBox());
+        trigger("plots.hideGrid");
+        QVERIFY(!app.plots().showGrid());
+        trigger("plots.showGrid");
+        QVERIFY(app.plots().showGrid());
+        QVERIFY(find<QObject>(app, "plots.clear"));
+        QVERIFY(find<QObject>(app, "plots.startLogging"));
+        QVERIFY(find<QObject>(app, "plots.stopLogging"));
+        click(app, view);  // a left click toggles the cursor readout
+        QTRY_VERIFY(app.plots().cursorReadout());
+        // TempMeasUndockButton: its own window, which keeps the plot fed when the screen is left.
+        click(app, find<QQuickItem>(app, "plots.popOut"));
+        QQuickWindow* popOut = nullptr;
+        QTRY_VERIFY((popOut = find<QQuickWindow>(app, "plots.window")) && popOut->isVisible());
+        QCOMPARE(popOut->title(), QStringLiteral("Temperature Measurements Plot"));
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        QTRY_VERIFY(!view->isVisible());
+        QVERIFY(app.plots().active());
+        popOut->close();  // closing hides it (TempMeasGUI_FormClosing)
+        QTRY_VERIFY(!app.plots().active());
+        QSettings().remove(QStringLiteral("plots"));
+    }
+
+    void plotsMenuLogsAndClears() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.logger().chooseFolder(dir.path());
+        app.window()->setProperty("currentScreen", QStringLiteral("plots"));
+        QTRY_VERIFY_WITH_TIMEOUT(app.plots().data().renderOffset(0) < 995, 5000);
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "plots.clear"), "triggered"));
+        QVERIFY(app.plots().data().renderOffset(0) >= 999);
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "plots.startLogging"), "triggered"));
+        QVERIFY(app.logger().running());
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "plots.stopLogging"), "triggered"));
+        QVERIFY(!app.logger().running());
+        app.session().close();
+    }
+
+    void settingsDataSetColourAndWidth() {  // DataSetNColorPanel, DataSetNUpDown
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        auto* width = find<QQuickItem>(app, "settings.logSet0.width");
+        QVERIFY(width);
+        QCOMPARE(width->property("from").toInt(), 1);
+        QCOMPARE(width->property("to").toInt(), 5);
+        width->setProperty("value", 4);
+        QVERIFY(QMetaObject::invokeMethod(width, "valueModified"));
+        QCOMPARE(app.logger().sets()[0].toMap().value(QStringLiteral("width")).toInt(), 4);
+        auto* colour = find<QQuickItem>(app, "settings.logSet0.color");
+        QVERIFY(colour);
+        QCOMPARE(colour->property("color").value<QColor>(), QColor(255, 0, 0));
+        QVERIFY(QMetaObject::invokeMethod(colour, "chosen", Q_ARG(QVariant, QVariant::fromValue(QColor(1, 2, 3)))));
+        QCOMPARE(app.logger().sets()[0].toMap().value(QStringLiteral("color")).value<QColor>(), QColor(1, 2, 3));
     }
 
     void pTogglesPeriodicTriggers() {
