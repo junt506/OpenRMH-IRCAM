@@ -345,3 +345,30 @@ TRACK from MOVE. They chose "smarter grouping, no AI" over an AI detector. Desig
   - nothing here knows what a thing is: presets tune size and temperature.
 - **Cost:** about 0.3–0.45 ms per frame on the bench.
 
+
+## ADR-023 — Snapshots, temperature files and recording in the viewfinder (2026-12-12)
+
+**Context.** The original saves snapshots (S), full-frame temperature files, recordings and opens a screen recorder
+(V); the viewfinder showed these tools greyed out. The owner chose to record "the clean screen or exactly what I am
+seeing with the markers". Design: `docs/superpowers/specs/2026-12-12-captures-design.md`.
+
+**Decision.**
+- **One controller.** `CaptureController` (app, UI-neutral) holds the settings (remembered), the actions, the
+  recording and its frame counter, and the original's file names, defaults and messages.
+- **Video without new dependencies.** The MJPG video uses Qt's own JPEG writer and the core AVI writer, which now
+  takes compressed frames of any size. ffprobe and ffmpeg read and decode it.
+- **Clean video:** the original's own CPU palette lookup (`mapCpu`, its ProcessedThermalImage), converted to 8 bits as
+  its video writer did (`toEightBit`, cvRound), at the sensor size.
+- **As seen video:** the whole live screen (live view, zoom window or tracking panel) as shown. The snapshot PNG is the
+  live view panel, as the original's panel snapshot. Both come from `QQuickWindow::grabWindow` with toasts and the
+  rail (and, for the panel, the status pill) hidden for the grab only, so nothing flickers.
+- **RAW files** come from the existing core writers, stamped with the camera metadata as the original does.
+- **Screen recorder (V):** the original's Windows Store apps on Windows; Kooha, Spectacle or OBS on Linux. With none
+  installed, a message names the desktop's shortcut.
+- **New messages,** only where the original was silent or wrong:
+  - a failed temperature file;
+  - a recording that cannot start (the original reported "started" regardless);
+  - no screen recorder found.
+
+**Consequences.** All four tools and 14 legacy handlers are ported. A recording ends cleanly on stop, on camera loss
+or change, and on close. As seen grabs cost a few ms per recorded frame; frames are dropped rather than queued.
