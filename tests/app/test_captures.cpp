@@ -379,8 +379,8 @@ private slots:
 #ifdef Q_OS_WIN
         QCOMPARE(c.screenRecorders(), QStringList({QStringLiteral("Snipping Tool"), QStringLiteral("Screen Recorder for Windows 11")}));
         c.openScreenRecorder();
-        QCOMPARE(program, QStringLiteral("cmd.exe"));
-        QVERIFY(arguments.join(' ').contains(QStringLiteral("Microsoft.ScreenSketch_8wekyb3d8bbwe!App")));
+        QCOMPARE(program, QStringLiteral("explorer.exe"));  // no console window (the original's was hidden)
+        QCOMPARE(arguments, QStringList({QStringLiteral("shell:AppsFolder\\Microsoft.ScreenSketch_8wekyb3d8bbwe!App")}));
 #else
         c.setScreenRecordersForTesting({QStringLiteral("Spectacle")});
         c.openScreenRecorder();
@@ -406,6 +406,190 @@ private slots:
         QVERIFY2(texts(log).last().contains(QStringLiteral("Ctrl+Shift+Alt+R")), qPrintable(texts(log).last()));
     }
 #endif
+    // Final review fixes (2026-12-13).
+    void recordingDecimatesAsTheOriginal() {  // every ceil(25 / rate)-th frame: 10 fps writes every 3rd frame
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        c.setRecordingFps(10);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        const auto before = session.framesProcessed();
+        c.toggleRecording();
+        QTest::qWait(2000);
+        c.toggleRecording();
+        const auto seen = session.framesProcessed() - before;
+        const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).first()));
+        QVERIFY2(std::abs(double(v.frames) - double(seen) / 3.0) <= 2.0, qPrintable(QStringLiteral("%1 of %2").arg(v.frames).arg(seen)));
+        session.close();
+        QSettings().clear();
+    }
+
+    void recordingSettingsAreLockedAtStart() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        const auto before = session.framesProcessed();
+        c.toggleRecording();
+        c.setRecordingFps(5);  // mid-recording: applies to the next recording, as the original read it at start
+        c.setRecordedView(CaptureController::AsSeen);
+        QTest::qWait(1000);
+        c.toggleRecording();
+        const auto seen = session.framesProcessed() - before;
+        const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).first()));
+        QVERIFY2(double(v.frames) >= double(seen) - 3.0, qPrintable(QStringLiteral("%1 of %2").arg(v.frames).arg(seen)));
+        QCOMPARE(v.firstSize, QSize(256, 192));  // still the clean picture
+        QCOMPARE(c.recordingFps(), 5);           // kept for the next one
+        session.close();
+        QSettings().clear();
+    }
+
+#ifndef Q_OS_WIN
+    void readOnlyFolderDoesNotStart() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        QVERIFY(QFile::setPermissions(dir.path(), QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        c.chooseRecordingFolder(dir.path());
+        c.setRawRecording(false);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.toggleRecording();
+        QVERIFY(!c.recording());
+        QVERIFY(texts(log).contains(QStringLiteral("Could Not Start The Video Recording In The Recording Path Location!")));
+        QVERIFY(!texts(log).contains(QStringLiteral("Video Recording Has Started.")));
+        QFile::setPermissions(dir.path(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        session.close();
+        QSettings().clear();
+    }
+#endif
+
+    void foldersWithNonAsciiNames() {  // e.g. C:\Users\Søren\Desktop on Windows
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir root;
+        const QString dir = root.filePath(QStringLiteral("Søren José"));
+        QVERIFY(QDir().mkpath(dir));
+        c.chooseRecordingFolder(dir);
+        c.chooseSnapshotFolder(dir);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.toggleRecording();
+        QTest::qWait(300);
+        c.toggleRecording();
+        c.saveTemperatures();
+        QTRY_COMPARE(filesLike(dir, QStringLiteral("FrameTempData_*.txt")).size(), 1);
+        QCOMPARE(filesLike(dir, QStringLiteral("Recording_*.avi")).size(), 1);
+        QCOMPARE(filesLike(dir, QStringLiteral("RAWRecording_*.avi")).size(), 1);
+        session.close();
+        QSettings().clear();
+    }
+
+    void asSeenFallsBackWhenTheLiveScreenIsHidden() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        c.setRecordedView(CaptureController::AsSeen);
+        c.setGrabber([](CaptureController::GrabArea, bool, std::function<void(const QImage&)> done) { done(QImage()); });  // never shown
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.toggleRecording();
+        QTest::qWait(600);
+        c.toggleRecording();
+        const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).value(0)));
+        QVERIFY(v.frames > 5);                   // the clean picture instead
+        QCOMPARE(v.firstSize, QSize(256, 192));
+        QVERIFY(texts(log).join('\n').contains(QStringLiteral("As Seen")));  // told once
+        session.close();
+        QSettings().clear();
+    }
+
+    void asSeenRepeatsTheLastFrameWhileHidden() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        c.setRecordedView(CaptureController::AsSeen);
+        int calls = 0;
+        c.setGrabber([&calls](CaptureController::GrabArea, bool, std::function<void(const QImage&)> done) {
+            QImage img(40, 30, QImage::Format_RGB888);
+            img.fill(Qt::green);
+            done(calls++ < 5 ? img : QImage());  // the user opens Settings after a few frames
+        });
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        const auto before = session.framesProcessed();
+        c.toggleRecording();
+        QTest::qWait(1000);
+        c.toggleRecording();
+        const auto seen = session.framesProcessed() - before;
+        const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).first()));
+        QVERIFY2(double(v.frames) >= double(seen) - 4.0, qPrintable(QStringLiteral("%1 of %2").arg(v.frames).arg(seen)));  // timing kept
+        QCOMPARE(v.lastSize, QSize(40, 30));
+        QCOMPARE(texts(log).filter(QStringLiteral("As Seen")).size(), 1);  // told once
+        session.close();
+        QSettings().clear();
+    }
+
+    void pendingTemperaturesEndWithTheCamera() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseSnapshotFolder(dir.path());
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.saveTemperatures();
+        session.close();  // before the next frame
+        QVERIFY(openSynthetic(session));
+        QTest::qWait(400);
+        QVERIFY(filesLike(dir.path(), QStringLiteral("FrameTempData_*.txt")).isEmpty());
+        session.close();
+        QSettings().clear();
+    }
+
+    void recClockRunsWhileStopped() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.toggleRecording();
+        session.setRunning(false);  // no frames
+        QSignalSpy progress(&c, &CaptureController::recordingProgress);
+        QTest::qWait(1300);
+        QVERIFY(progress.size() >= 1);  // the REC time keeps counting
+        c.toggleRecording();
+        session.close();
+        QSettings().clear();
+    }
+
+    void screenRecorderRememberedByName() {
+        LiveSession session;
+        StatusLog log;
+        {
+            CaptureController c(&session, &log);
+            c.setScreenRecordersForTesting({QStringLiteral("Kooha"), QStringLiteral("Spectacle")});
+            c.setScreenRecorder(1);
+        }
+        CaptureController again(&session, &log);
+        again.setScreenRecordersForTesting({QStringLiteral("OBS Studio"), QStringLiteral("Spectacle")});  // Kooha gone, OBS added
+        QCOMPARE(again.screenRecorder(), 1);  // still Spectacle
+        QSettings().clear();
+    }
 };
 
 QTEST_MAIN(TestCaptures)

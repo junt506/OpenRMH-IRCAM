@@ -1996,6 +1996,30 @@ private slots:
         app.session().close();
     }
 
+    void asSeenRecordingKeepsTheRailClickable() {  // final review: the grabs must not cancel a press in progress
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.captures().chooseRecordingFolder(dir.path());
+        app.captures().setRecordedView(ircam::app::CaptureController::AsSeen);
+        app.captures().toggleRecording();
+        QVERIFY(app.captures().recording());
+        QObject* rail = find<QObject>(app, "rail");
+        QVERIFY(QMetaObject::invokeMethod(rail, "toggle"));
+        QQuickItem* button = nullptr;
+        QTRY_VERIFY((button = find<QQuickItem>(app, "tool.RecordingButton")) && button->isVisible());
+        QTest::qWait(400);  // the rail slid in
+        const QPoint at = button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint();
+        QTest::mousePress(app.window(), Qt::LeftButton, {}, at);
+        QTest::qWait(150);  // a human click spans several recorded frames
+        QTest::mouseRelease(app.window(), Qt::LeftButton, {}, at);
+        QTRY_VERIFY(!app.captures().recording());
+        app.session().close();
+        QSettings().remove(QStringLiteral("captures"));
+    }
+
     void vOpensTheScreenRecorder() {
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");

@@ -7,6 +7,8 @@
 // appendTextFile / replaceTextFile, which open in text mode too.
 #pragma once
 
+#include <filesystem>
+
 #include <optional>
 #include <span>
 #include <string>
@@ -50,6 +52,8 @@ std::vector<std::string> readLegacyLines(std::string_view text);
 
 // Text-mode file helpers (native line ends). Return false if the file cannot be opened.
 bool appendTextFile(const std::string& path, std::string_view text);
+// The same, for a path that may hold non-ASCII characters (on Windows a std::string path is read in the ANSI code page).
+bool appendTextFile(const std::filesystem::path& path, std::string_view text);
 bool replaceTextFile(const std::string& path, std::string_view text);
 std::optional<std::string> readTextFile(const std::string& path);
 
