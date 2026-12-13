@@ -162,10 +162,11 @@ private slots:
     // RMH_OpenGL_Render2DPlot (Task 3).
     void paintsTheOriginalLook() {
         Rig r;
+        r.logger.setSet(0, QStringLiteral("width"), 3);  // a solid line even where antialiasing halves a thin one
         PlotModel plot(&r.session, &r.sources, &r.logger);
         plot.setActive(true);
         QVERIFY(r.start());
-        QTRY_VERIFY_WITH_TIMEOUT(plot.data().renderOffset(0) < 980, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(plot.data().renderOffset(0) < 950, 10000);  // 50 samples: ~35 px of line
         r.session.setRunning(false);
         QTest::qWait(100);
         const QImage img = paint(plot, QSize(800, 400));
