@@ -152,6 +152,8 @@ public:
     QSize frameSize() const { return frameSize_.isValid() ? frameSize_ : QSize(256, 192); }
     void noteFrameSize(QSize size);
     LivePipeline* pipeline() { return pipeline_.get(); }
+    // The last processed camera frame's bytes, as the backend delivered them (the RAW snapshot / recording source).
+    const std::vector<std::uint8_t>& lastCameraFrame() const { return lastCameraFrame_; }
     std::uint64_t framesProcessed() const { return processed_; }
     std::uint64_t generation() const { return generation_; }  // counts open() calls: tells sessions apart
 

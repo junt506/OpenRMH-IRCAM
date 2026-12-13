@@ -408,6 +408,29 @@ This round answers the owner's first camera check.
   - It takes about 0.4 ms per frame.
 - **Owner check:** `HARDWARE_TEST_REQUEST.md`.
 
+### Snapshots, temperature files and recording (2026-12-12, branch `port/captures`)
+Design: `docs/superpowers/specs/2026-12-12-captures-design.md`. Plan: `docs/superpowers/plans/2026-12-12-captures.md`.
+Decision: ADR-023. Also merged before it: the Fit fix (PR #42: the zoom box takes the palette box's exact area).
+- **Snapshot (S):**
+  - `SnapShot_*.png`, the live view panel, with the colour bar by default;
+  - a RAW snapshot `SnapShotRAW_*.png` by default, which opens for analysis.
+- **Save temperatures:** `FrameTempData_*.txt`, every pixel in the selected unit, with the chosen separator.
+- **Recording:**
+  - `Recording_*.avi` (MJPG). Clean: the thermal picture, as the original. As seen: the live screen with markers and
+    boxes.
+  - `RAWRecording_*.avi` by default.
+  - Frame rate 1–25; a REC dot and the elapsed time while recording.
+- **Screen recorder (V):** Spectacle, Kooha or OBS on Linux, or the original's Windows apps.
+- **Settings → CAPTURES:**
+  - folders (default: the Desktop);
+  - colour bar;
+  - RAW snapshot and RAW recording;
+  - frame rate;
+  - recorded view;
+  - separator;
+  - screen recorder.
+- **Next:** the Captures screen (play back and analyse recordings, VideoPlayBackTools).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

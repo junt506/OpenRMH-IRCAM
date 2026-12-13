@@ -11,6 +11,7 @@ Rectangle {
     id: settings
     property LiveSession session
     property TrackingModel tracking
+    property CaptureController captures
     property StatusLog statusLog
     property SourceCatalog sources
     property TrackerModel trackers
@@ -250,6 +251,125 @@ Rectangle {
                     value: settings.tracking ? Math.min(600, settings.tracking.customMaxTemp) : 600
                     editable: true
                     onValueModified: parent.store()
+                }
+            }
+
+            // Snapshots, the temperature file and recording (the original's ThermalCameraGUI snapshot and recording
+            // settings; captures design 2026-12-12).
+            Heading { objectName: "settings.captures"; text: "CAPTURES" }
+            component CaptureField: Text {
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.text
+                font.family: Theme.numberFont
+                font.pixelSize: 12
+            }
+            Row {
+                spacing: 10
+                CaptureField {
+                    objectName: "settings.snapshotFolder"
+                    text: "Snapshots and temperature files: " + (settings.captures ? settings.captures.snapshotFolder : "-")
+                }
+                Button2 {
+                    objectName: "settings.chooseSnapshotFolder"
+                    text: "CHANGE"
+                    onClicked: snapshotDialog.open()
+                }
+            }
+            Row {
+                spacing: 10
+                CaptureField {
+                    objectName: "settings.recordingFolder"
+                    text: "Recordings: " + (settings.captures ? settings.captures.recordingFolder : "-")
+                }
+                Button2 {
+                    objectName: "settings.chooseRecordingFolder"
+                    text: "CHANGE"
+                    onClicked: recordingDialog.open()
+                }
+            }
+            FolderDialog {
+                id: snapshotDialog
+                title: "Snapshot folder"
+                currentFolder: settings.captures ? settings.captures.folderUrl(settings.captures.snapshotFolder) : ""
+                onAccepted: settings.captures.chooseSnapshotFolder(settings.captures.localPath(selectedFolder))
+                onRejected: settings.captures.chooseSnapshotFolder("")
+            }
+            FolderDialog {
+                id: recordingDialog
+                title: "Recording folder"
+                currentFolder: settings.captures ? settings.captures.folderUrl(settings.captures.recordingFolder) : ""
+                onAccepted: settings.captures.chooseRecordingFolder(settings.captures.localPath(selectedFolder))
+                onRejected: settings.captures.chooseRecordingFolder("")
+            }
+            Switch {
+                objectName: "settings.includeColourBar"
+                text: "Include the colour bar in snapshots and As seen recordings"
+                checked: settings.captures ? settings.captures.includeColourBar : true
+                onToggled: settings.captures.includeColourBar = checked
+                font.family: Theme.numberFont
+                font.pixelSize: 12
+            }
+            Switch {
+                objectName: "settings.rawSnapshot"
+                text: "Save a RAW sensor snapshot with each snapshot (opens for analysis later)"
+                checked: settings.captures ? settings.captures.rawSnapshot : true
+                onToggled: settings.captures.rawSnapshot = checked
+                font.family: Theme.numberFont
+                font.pixelSize: 12
+            }
+            Switch {
+                objectName: "settings.rawRecording"
+                text: "Save a RAW analysis recording with each recording"
+                enabled: settings.captures ? !settings.captures.recording : true
+                checked: settings.captures ? settings.captures.rawRecording : true
+                onToggled: settings.captures.rawRecording = checked
+                font.family: Theme.numberFont
+                font.pixelSize: 12
+            }
+            Row {
+                spacing: 10
+                CaptureField { text: "Recording frame rate (frames per second)" }
+                SpinBox {
+                    objectName: "settings.recordingFps"
+                    from: 1
+                    to: 25
+                    value: settings.captures ? settings.captures.recordingFps : 25
+                    onValueModified: settings.captures.recordingFps = value
+                }
+            }
+            Row {
+                spacing: 10
+                CaptureField { text: "Recorded video" }
+                ComboBox {
+                    objectName: "settings.recordedView"
+                    width: 420
+                    model: ["Clean: the thermal picture only (as the original)", "As seen: the live screen with its markers and boxes"]
+                    currentIndex: settings.captures ? settings.captures.recordedView : 0
+                    onActivated: (index) => settings.captures.recordedView = index
+                }
+            }
+            Row {
+                spacing: 10
+                CaptureField { text: "Temperature file separator" }
+                ComboBox {
+                    objectName: "settings.csvDelimiter"
+                    model: settings.captures ? settings.captures.csvDelimiterNames : []
+                    currentIndex: settings.captures ? settings.captures.csvDelimiter : 0
+                    onActivated: (index) => settings.captures.csvDelimiter = index
+                }
+            }
+            Row {
+                spacing: 10
+                CaptureField {
+                    text: settings.captures && settings.captures.screenRecorders.length > 0 ? "Screen recorder (V)"
+                                                                                           : "Screen recorder (V): none installed, V names your desktop's shortcut"
+                }
+                ComboBox {
+                    objectName: "settings.screenRecorder"
+                    visible: settings.captures !== null && settings.captures.screenRecorders.length > 0
+                    model: settings.captures ? settings.captures.screenRecorders : []
+                    currentIndex: settings.captures ? settings.captures.screenRecorder : 0
+                    onActivated: (index) => settings.captures.screenRecorder = index
                 }
             }
 

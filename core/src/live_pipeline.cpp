@@ -258,4 +258,11 @@ std::vector<std::uint16_t> LivePipeline::mapCpu(unsigned dualX, unsigned dualY, 
     return out;
 }
 
+std::vector<std::uint8_t> toEightBit(std::span<const std::uint16_t> rgb16) {
+    std::vector<std::uint8_t> out(rgb16.size());
+    for (std::size_t i = 0; i < rgb16.size(); i++)  // cvRound: to nearest, halves to even
+        out[i] = std::uint8_t(std::min(255.0, std::nearbyint(double(rgb16[i]) * 0.00390625)));
+    return out;
+}
+
 }  // namespace ircam

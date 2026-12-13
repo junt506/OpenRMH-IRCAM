@@ -564,13 +564,19 @@
   "status": "pending"
  },
  "LiveViewTools::RecordButton_Click@RecordButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.RecordButton",
+  "test": "vOpensTheScreenRecorder"
  },
  "LiveViewTools::RecordingButton_Click@RecordingButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.RecordingButton",
+  "test": "recordingToolTogglesAndShowsRec"
  },
  "LiveViewTools::SaveTempFrameDataButton_Click@SaveTempFrameDataButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.SaveTempFrameDataButton",
+  "test": "saveTemperaturesTool"
  },
  "LiveViewTools::ShowLineHistButton_Click@ShowLineHistButton.Click": {
   "status": "pending"
@@ -579,7 +585,9 @@
   "status": "pending"
  },
  "LiveViewTools::SnapshotButton_Click@SnapshotButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.SnapshotButton",
+  "test": "snapshotHotkeyAndTool"
  },
  "LiveViewTools::TempRangeButton_Click@TempRangeButton.Click": {
   "status": "pending"
@@ -901,10 +909,14 @@
   "status": "pending"
  },
  "ThermalCameraGUI::ChangeRecordingDefaultPathButton_Click@ChangeRecordingDefaultPathButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.chooseRecordingFolder",
+  "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::ChangeSnapDefaultPathButton_Click@ChangeSnapDefaultPathButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.chooseSnapshotFolder",
+  "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::ComboBox_MouseWheelDisable@direct": {
   "status": "pending"
@@ -1053,10 +1065,14 @@
   "status": "pending"
  },
  "ThermalCameraGUI::FullFrameTempDataCSVDelimiterCombiBox_SelectedIndexChanged@FullFrameTempDataCSVDelimiterCombiBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.csvDelimiter",
+  "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::IncludeColorbarSnapButton_Click@IncludeColorbarSnapButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.includeColourBar",
+  "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent1EnableCheckBox.CheckedChanged": {
   "status": "pending"
@@ -1089,10 +1105,14 @@
   "status": "pending"
  },
  "ThermalCameraGUI::SaveRawAnalysisRecordingButton_Click@SaveRawAnalysisRecordingButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.rawRecording",
+  "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::SaveRawSensorSnapButton_Click@SaveRawSensorSnapButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.rawSnapshot",
+  "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::SensorDriftCalButton_Click@SensorDriftCalButton.Click": {
   "status": "pending"
@@ -1104,7 +1124,9 @@
   "status": "pending"
  },
  "ThermalCameraGUI::SnapshotConfigMenuButton_Click@SnapshotConfigMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.captures",
+  "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm1AlarmTypeComboBox.SelectedIndexChanged": {
   "status": "pending"
@@ -1212,13 +1234,19 @@
   "status": "pending"
  },
  "ThermalCameraGUI::UseWinSnippingToolButton_Click@UseWinSnippingToolButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.screenRecorder",
+  "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::UseWinSnippingToolButton_Click@UseWin11ScreenRecordToolButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.screenRecorder",
+  "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::VideoRecordingMenuButton_Click@VideoRecordingMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.captures",
+  "test": "settingsCapturesSection"
  },
  "UserGuideViewerGUI::UserGuideViewerGUI_FormClosing@direct": {
   "status": "pending"

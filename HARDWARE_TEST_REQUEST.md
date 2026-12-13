@@ -1,15 +1,12 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Camera check: tracking that sees whole objects, and the Hottest lock (≈ 15 min, no sudo)
+# Camera check: snapshots, temperature files, recording and Fit (≈ 10 min, no sudo)
 
 > The earlier cable check is no longer needed: the owner found a cable that works (2026-12-11). HC-0 and HC-1
-> passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`.
-> The owner's first visual check (2026-12-12) found three things:
-> - Clear view lost detail, so it is now off by default.
-> - Balanced contrast spoiled the picture, so it has been removed.
-> - Tracking cut a person into pieces. That is fixed below.
+> passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`. The tracking check
+> passed on 2026-12-12 ("it works much better now").
 
-**Goal (one sentence):** check that a person is one target, that HOTTEST stays locked on its target until it
-leaves, and that the three modes are easy to tell apart.
+**Goal (one sentence):** check that snapshots, the temperature file and both kinds of recording save and open
+correctly, and that Fit now matches the palette box.
 
 Build and start the viewfinder from the project folder, with the camera plugged in:
 
@@ -21,59 +18,40 @@ cmake --build --preset linux-gcc-release
 ./build/linux-gcc-release/app/quick/ircam-viewfinder
 ```
 
-## 1. The picture (≈ 1 min)
+Files go to your Desktop unless you change the folders in Settings → CAPTURES.
 
-1. The picture should look like the original: no Clear view.
-2. Settings has no Contrast choice any more.
+## 1. Fit (≈ 1 min)
 
-## 2. HOTTEST: one target, locked (≈ 6 min)
+Turn on the dual palette box (9) and split view, drag the zoom box onto the palette box, and click **Fit**. The zoom
+box should now be exactly the palette box. The zoom window shows that area without stretching, with dark bars at
+the sides if the box is tall or wide.
 
-Press **G**, or TRACK in the left rail. The panel on the right has **HOTTEST · ALL · MOVING** at the top.
-HOTTEST is chosen, and the preset is **Any**.
+## 2. Snapshot and temperatures (≈ 2 min)
 
-1. **Stand in front of the camera, as in your screenshot.** You should get **one** box around all of you, and one
-   tile marked **LOCKED**.
-2. **Put something warm down on a desk, well away from you**, such as a mug, a phone charger or a laptop. Leave at
-   least a hand's width of cooler space between you on the screen. Anything you hold or touch counts as part of you,
-   by design.
-   - The lock stays on you.
-   - The warm thing gets a thin grey outline with a small **LOCK** chip.
-   - Click the chip: the lock moves to it.
-3. **Walk out of the frame.** The tile goes. About half a second later the lock picks the hottest thing left.
-4. **Right-click the tile:** it skips to the next hottest thing.
+1. Press **S**. On the Desktop you should find:
+   - `SnapShot_….png`, the live view with the colour bar;
+   - `SnapShotRAW_….png`, a raw-looking image, which is normal: it is the sensor data.
+2. In the rail's tool grid, click the **Save Full Frame Temperature Data** tool. A `FrameTempData_….txt` file
+   appears; it opens in a spreadsheet or text editor with 192 rows of 256 temperatures.
 
-## 3. ALL and MOVING (≈ 4 min)
+## 3. Recording (≈ 4 min)
 
-1. **ALL:** a tile for each warm thing, up to ten. You should be one tile, not many.
-2. **MOVING:** hold the camera still.
-   - Only things that move get a tile.
-   - If you pan the camera, the panel says "Hold the camera still for MOVING".
-3. **Presets:** try **Human** while you stand in view, and **Electronics** on a desk.
+1. Click the **Record Live View Data** tool. It turns red, and **REC 0:00** counts up at the top.
+2. Move about for 10 seconds, then click the tool again.
+3. Open `Recording_….avi` in your video player. You should see the thermal picture only (Clean).
+   `RAWRecording_….avi` is the sensor data, for analysis later.
+4. In Settings → CAPTURES → **Recorded video**, choose **As seen**. Turn on a few markers and tracking (G), then
+   record again. The video should look exactly like your screen, markers and boxes included.
 
-## 4. A short recording for tuning (≈ 2 min, optional but very useful)
+## 4. Screen recorder (≈ 1 min)
 
-Close the viewfinder first: only one program can use the camera at a time. Then:
-
-```bash
-./build/linux-gcc-release/tools/ircam-capture --raw-avi --frames 750 --out hc1/person
-```
-
-While it records (about 30 s), stand in view, move your arms, walk out and back in, and hold a warm mug for a few
-seconds. The file stays on your computer (`hc1/` is never uploaded). I can then run
-`./build/linux-gcc-release/tools/ircam-tracking-bench hc1/person/*.avi` on it to tune the presets.
+Press **V**: Spectacle should open in "record a region" mode.
 
 ## What to tell me
 
-- Were you **one** box? If not, roughly how many, and when (standing close, far, moving)?
-- Did HOTTEST stay on you while something hotter was in view? Did the LOCK chip move it?
-- Standing very close (filling most of the screen), were you still one box?
-- Did the lock let go when you left, and pick something else after a moment?
-- Can you now tell HOTTEST, ALL and MOVING apart?
-- A screenshot of anything odd helps a lot.
+- Did every file save, and open?
+- Does the As seen video look like your screen? Is it smooth enough, or does it stutter?
+- Fit: is the zoom box now exactly the palette box?
 
-**Pass:**
-- one box per person;
-- the lock holds until the target leaves;
-- the modes are clear.
-
-**Fail:** anything else. Tell me what you see and I'll tune it.
+**Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
+what you see.

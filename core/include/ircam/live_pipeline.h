@@ -57,6 +57,10 @@ struct LiveFrame {
     bool invertLive = false, invertDual = false;
 };
 
+// 16-bit colour values (mapCpu's RGB16) to 8 bits, as the original's video writer converted ProcessedThermalImage
+// (cv::Mat::convertTo with scale 1/256: cvRound(v / 256), halves to even, saturated). The clean recording's picture.
+std::vector<std::uint8_t> toEightBit(std::span<const std::uint16_t> rgb16);
+
 class LivePipeline {
 public:
     // The camera from setupLiveCamera(); the pipeline keeps a reference and updates its metadata fields per frame.

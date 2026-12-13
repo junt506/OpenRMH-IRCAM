@@ -22,6 +22,11 @@
 #include <QSurfaceFormat>
 #include <QSignalSpy>
 #include <QTest>
+#include <QDir>
+#include <QImage>
+#include <QTemporaryDir>
+#include <QSettings>
+#include <QStandardPaths>
 
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/palettes.h"
@@ -34,6 +39,8 @@
 #include "measurement_model.h"
 #include "tool_controller.h"
 #include "viewfinder_app.h"
+#include "capture_controller.h"
+#include "ircam/avi.h"
 
 Q_IMPORT_QML_PLUGIN(IrcamUiPlugin)
 
@@ -114,6 +121,7 @@ class TestViewfinder : public QObject {
 private slots:
     void initTestCase() {
         ViewfinderApp::configureGraphics();  // OpenGL backend, 3.3 core: before the first window
+        QStandardPaths::setTestModeEnabled(true);  // settings written by the tests never touch the user's
     }
 
     void fitImageMatchesLiveView() {
@@ -1923,6 +1931,153 @@ private slots:
         auto* hint = find<QQuickItem>(app, "trackingPanel.hint");
         QVERIFY(hint);
         QVERIFY(hint->property("text").toString().contains(QStringLiteral("MOVING")));
+    }
+
+    // Snapshots, temperature files and recording (captures design 2026-12-12).
+    void snapshotHotkeyAndTool() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        QTemporaryDir dir;
+        app.captures().chooseSnapshotFolder(dir.path());
+        QVERIFY(app.tools().ported(ircam::app::ToolController::Snapshot));
+        QTest::keyClick(app.window(), Qt::Key_S);
+        QTRY_COMPARE(QDir(dir.path()).entryList({QStringLiteral("SnapShot_*.png")}).size(), 1);
+        QTRY_COMPARE(QDir(dir.path()).entryList({QStringLiteral("SnapShotRAW_*.png")}).size(), 1);
+        const QImage shot(dir.filePath(QDir(dir.path()).entryList({QStringLiteral("SnapShot_*.png")}).first()));
+        auto* live = find<QQuickItem>(app, "liveArea");
+        QVERIFY(live);
+        const qreal dpr = app.window()->effectiveDevicePixelRatio();
+        QCOMPARE(shot.size(), QSize(qRound(live->width() * dpr), qRound(live->height() * dpr)));  // the live view panel
+        auto* pill = find<QQuickItem>(app, "statusPill");
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        QVERIFY(pill->isVisible() && tape->isVisible());  // hidden for the grab only
+        app.captures().setIncludeColourBar(false);
+        QTest::qWait(5);
+        app.tools().press(ircam::app::ToolController::Snapshot);
+        QTRY_COMPARE(QDir(dir.path()).entryList({QStringLiteral("SnapShot_*.png")}).size(), 2);
+        QVERIFY(tape->isVisible());
+        app.session().close();
+    }
+
+    void saveTemperaturesTool() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.captures().chooseSnapshotFolder(dir.path());
+        app.tools().press(ircam::app::ToolController::SaveCsv);
+        QTRY_COMPARE(QDir(dir.path()).entryList({QStringLiteral("FrameTempData_*.txt")}).size(), 1);
+        app.session().close();
+    }
+
+    void recordingToolTogglesAndShowsRec() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.captures().chooseRecordingFolder(dir.path());
+        auto* rec = find<QQuickItem>(app, "recIndicator");
+        QVERIFY(rec);
+        QVERIFY(!rec->isVisible());
+        app.tools().press(ircam::app::ToolController::Recording);
+        QVERIFY(app.captures().recording());
+        QCOMPARE(app.tools().border(ircam::app::ToolController::Recording), QColor(Qt::red));  // as the original's button
+        QTRY_VERIFY(rec->isVisible());
+        QTest::qWait(600);
+        app.tools().press(ircam::app::ToolController::Recording);
+        QVERIFY(!app.captures().recording());
+        QTRY_VERIFY(!rec->isVisible());
+        QCOMPARE(QDir(dir.path()).entryList({QStringLiteral("Recording_*.avi")}).size(), 1);
+        QCOMPARE(QDir(dir.path()).entryList({QStringLiteral("RAWRecording_*.avi")}).size(), 1);
+        app.session().close();
+    }
+
+    void asSeenRecordsTheLiveScreen() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.captures().chooseRecordingFolder(dir.path());
+        app.captures().setRecordedView(ircam::app::CaptureController::AsSeen);
+        app.captures().toggleRecording();
+        QTest::qWait(800);
+        app.captures().toggleRecording();
+        const QString video = dir.filePath(QDir(dir.path()).entryList({QStringLiteral("Recording_*.avi")}).first());
+        ircam::avi::Reader r;
+        QVERIFY(r.open(video.toStdString()));
+        QVERIFY(r.frameCount() > 0);
+        auto* screen = find<QQuickItem>(app, "liveScreen");
+        QVERIFY(screen);
+        const qreal dpr = app.window()->effectiveDevicePixelRatio();
+        QCOMPARE(int(r.format().width), qRound(screen->width() * dpr) & ~1);
+        QCOMPARE(int(r.format().height), qRound(screen->height() * dpr) & ~1);
+        app.session().close();
+    }
+
+    void asSeenRecordingKeepsTheRailClickable() {  // final review: the grabs must not cancel a press in progress
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.captures().chooseRecordingFolder(dir.path());
+        app.captures().setRecordedView(ircam::app::CaptureController::AsSeen);
+        app.captures().toggleRecording();
+        QVERIFY(app.captures().recording());
+        QObject* rail = find<QObject>(app, "rail");
+        QVERIFY(QMetaObject::invokeMethod(rail, "toggle"));
+        QQuickItem* button = nullptr;
+        QTRY_VERIFY((button = find<QQuickItem>(app, "tool.RecordingButton")) && button->isVisible());
+        QTest::qWait(400);  // the rail slid in
+        const QPoint at = button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint();
+        QTest::mousePress(app.window(), Qt::LeftButton, {}, at);
+        QTest::qWait(150);  // a human click spans several recorded frames
+        QTest::mouseRelease(app.window(), Qt::LeftButton, {}, at);
+        QTRY_VERIFY(!app.captures().recording());
+        app.session().close();
+        QSettings().remove(QStringLiteral("captures"));
+    }
+
+    void vOpensTheScreenRecorder() {
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        int launched = 0;
+        app.captures().setScreenRecordersForTesting({app.captures().screenRecorders().value(0, QStringLiteral("Spectacle"))});
+        app.captures().setLauncherForTesting([&](const QString&, const QStringList&) { return ++launched > 0; });
+        QTest::keyClick(app.window(), Qt::Key_V);
+        QCOMPARE(launched, 1);
+        app.session().close();
+    }
+
+    void settingsCapturesSection() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        for (const char* name : {"settings.snapshotFolder", "settings.chooseSnapshotFolder", "settings.recordingFolder",
+                                 "settings.chooseRecordingFolder", "settings.includeColourBar", "settings.rawSnapshot",
+                                 "settings.rawRecording", "settings.recordingFps", "settings.recordedView", "settings.csvDelimiter",
+                                 "settings.screenRecorder"})
+            QVERIFY2(find<QObject>(app, name), name);
+        auto* view = find<QObject>(app, "settings.recordedView");
+        QVERIFY(QMetaObject::invokeMethod(view, "activated", Q_ARG(int, 1)));
+        QCOMPARE(app.captures().recordedView(), 1);
+        auto* fps = find<QObject>(app, "settings.recordingFps");
+        fps->setProperty("value", 10);
+        QVERIFY(QMetaObject::invokeMethod(fps, "valueModified"));
+        QCOMPARE(app.captures().recordingFps(), 10);
+        auto* delimiter = find<QObject>(app, "settings.csvDelimiter");
+        QVERIFY(QMetaObject::invokeMethod(delimiter, "activated", Q_ARG(int, 4)));
+        QCOMPARE(app.captures().csvDelimiter(), 4);
+        auto* bar = find<QQuickItem>(app, "settings.includeColourBar");
+        bar->setProperty("checked", false);
+        QVERIFY(QMetaObject::invokeMethod(bar, "toggled"));
+        QVERIFY(!app.captures().includeColourBar());
+        app.captures().toggleRecording();  // no camera: nothing starts, the RAW switch stays enabled
+        QVERIFY(find<QQuickItem>(app, "settings.rawRecording")->isEnabled());
+        QSettings().remove(QStringLiteral("captures"));
     }
 
     void settingsTrackingControls() {

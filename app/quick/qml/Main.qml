@@ -13,6 +13,7 @@ Window {
     required property TrackerModel trackers
     required property MeasurementModel measurements
     required property TrackingModel tracking
+    required property CaptureController captures
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -39,6 +40,7 @@ Window {
         trackers: root.trackers
         measurements: root.measurements
         tracking: root.tracking
+        captures: root.captures
     }
 
     SettingsScreen {
@@ -50,6 +52,7 @@ Window {
         sources: root.sources
         trackers: root.trackers
         tracking: root.tracking
+        captures: root.captures
     }
 
     PendingScreen {

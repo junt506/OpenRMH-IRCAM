@@ -5,7 +5,8 @@
 // Reads AVI 1.0 and OpenDML (AVI 2.0, "RIFF AVIX" extensions past 1 GiB) by walking the chunks, so it needs no
 // index and keeps every complete frame of a truncated file. Writes the layout FFmpeg's AVI muxer writes (the
 // legacy app records through OpenCV's FFmpeg back end), including the OpenDML super/standard indexes.
-// No codecs: frame bytes are passed through untouched. Used by raw_recording.h (docs/DEFECTS.md D9).
+// No codecs: frame bytes are passed through untouched. Used by raw_recording.h (docs/DEFECTS.md D9). A compressed
+// format (compression != 0, e.g. MJPG for the viewfinder's recordings) takes frames of any size.
 #pragma once
 
 #include <cstdint>
@@ -110,6 +111,9 @@ private:
     std::uint64_t moviList_ = 0;    // file offset of the movi LIST header
     std::uint64_t avihFramesPos_ = 0;
     std::uint64_t strhLengthPos_ = 0;
+    std::uint64_t strhBufferPos_ = 0;
+    std::uint64_t strfSizePos_ = 0;
+    std::uint64_t largestFrame_ = 0;
     std::uint64_t superIndexPos_ = 0;
     std::uint64_t odmlPos_ = 0;
     std::uint32_t riffCount_ = 0;

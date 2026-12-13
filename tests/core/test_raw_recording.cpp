@@ -479,3 +479,48 @@ TEST_CASE("reads a RAW recording written by OpenCV 4.9.0 with the legacy paramet
     }
 }
 #endif
+
+// Compressed (MJPG) video, for the viewfinder's recording (captures design 2026-12-12).
+TEST_CASE("avi: compressed frames of any size round-trip") {
+    TempFile f("mjpg.avi");
+    ircam::avi::VideoFormat fmt;
+    fmt.width = 256;
+    fmt.height = 192;
+    fmt.rate = 25;
+    fmt.handler = fmt.compression = ircam::avi::fourcc('M', 'J', 'P', 'G');
+    fmt.bitCount = 24;
+    fmt.frameBytes = 256 * 192 * 3;  // the largest expected
+    const std::vector<std::vector<std::uint8_t>> frames = {
+        {1, 2, 3, 4, 5}, {9, 8, 7, 6, 5, 4, 3, 2}, std::vector<std::uint8_t>(3001, 0x5a)};
+    {
+        ircam::avi::Writer w;
+        REQUIRE(w.open(f.path, fmt));
+        for (const auto& fr : frames) CHECK(w.writeFrame(fr));
+        CHECK_FALSE(w.writeFrame({}));  // an empty frame is refused
+        CHECK(w.close());
+    }
+    ircam::avi::Reader r;
+    REQUIRE(r.open(f.path));
+    CHECK(r.format().compression == ircam::avi::fourcc('M', 'J', 'P', 'G'));
+    REQUIRE(r.frameCount() == 3);
+    std::vector<std::uint8_t> out;
+    for (std::size_t i = 0; i < frames.size(); i++) {
+        REQUIRE(r.readFrame(i, out));
+        CHECK(out == frames[i]);
+    }
+}
+
+TEST_CASE("avi: an uncompressed writer still takes only whole frames") {
+    TempFile f("raw.avi");
+    ircam::avi::VideoFormat fmt;
+    fmt.width = 4;
+    fmt.height = 2;
+    fmt.rate = 25;
+    fmt.bitCount = 32;
+    fmt.frameBytes = 4 * 2 * 4;
+    ircam::avi::Writer w;
+    REQUIRE(w.open(f.path, fmt));
+    CHECK_FALSE(w.writeFrame(std::vector<std::uint8_t>(5, 0)));
+    CHECK(w.writeFrame(std::vector<std::uint8_t>(32, 0)));
+    CHECK(w.close());
+}

@@ -4,6 +4,7 @@
 // LivePipeline against the legacy live-view sequence (RMH_ThermalViewer_ImageProcessingSequence), on a synthetic P2
 // frame (pool 4: YUYV 256x386, rows 194.. raw little-endian, row 193 the FF00 marker).
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 #include <cstdint>
@@ -273,4 +274,14 @@ TEST_CASE("live pipeline: sharpening after clear view does not bring the noise b
     s.clearView = true;
     for (int i = 0; i < 10; i++) agcOn = on.pipe->process(noisyFrame(rngOn, 30), s).agc;
     CHECK(interiorStd(agcOn) * 2.5 <= interiorStd(agcOff));
+}
+
+// The clean recording's picture (captures design 2026-12-12): the original's CPU palette lookup (mapCpu, the
+// ProcessedThermalImage), converted to 8 bits as its video writer did (OpenCV convertTo x 1/256, cvRound).
+TEST_CASE("toEightBit: 16-bit colour to 8-bit, rounded as the original's recording") {
+    const std::vector<std::uint16_t> in = {0, 127, 128, 383, 384, 65280, 65407, 65408, 65535};
+    const auto out = ircam::toEightBit(in);
+    // OpenCV's saturate_cast rounds halves to even (cvRound): 128 / 256 = 0.5 -> 0, 384 / 256 = 1.5 -> 2.
+    const std::vector<std::uint8_t> want = {0, 0, 0, 1, 2, 255, 255, 255, 255};
+    CHECK(out == want);
 }

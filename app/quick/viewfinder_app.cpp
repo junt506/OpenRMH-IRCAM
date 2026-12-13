@@ -2,6 +2,10 @@
 // Copyright (c) 2026 qewave and contributors
 #include "viewfinder_app.h"
 
+#include <QQuickItem>
+
+#include <QPointer>
+
 #include "hotkey_filter.h"
 
 #include <QFontDatabase>
@@ -33,6 +37,10 @@ void ViewfinderApp::loadFonts() {
 ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     sources_.refresh();
     tools_.setMeasurements(&measurements_);
+    tools_.setCaptures(&captures_);
+    captures_.setGrabber([this](CaptureController::GrabArea area, bool withColourBar, std::function<void(const QImage&)> done) {
+        done(grab(area, withColourBar));
+    });
     measurements_.setUndo(&undo_);
     // "Connection To The Thermal Camera Was Lost!" as the legacy status box shows it (an error).
     connect(&session_, &LiveSession::cameraError, this,
@@ -55,6 +63,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("trackers"), QVariant::fromValue(&trackers_)},
         {QStringLiteral("measurements"), QVariant::fromValue(&measurements_)},
         {QStringLiteral("tracking"), QVariant::fromValue(&tracking_)},
+        {QStringLiteral("captures"), QVariant::fromValue(&captures_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;
@@ -70,6 +79,43 @@ bool ViewfinderApp::load() {
     connect(hotkeys, &HotkeyFilter::trackingToggleRequested, &tracking_, [this] { tracking_.setEnabled(!tracking_.enabled()); });
     hotkeys_ = hotkeys;
     return true;
+}
+
+// The panel (the live view, as the original's panel snapshot) or the whole live screen, as shown. Transient pop-ups (the
+// toasts, the rail; for the panel also the status pill and the B badge) and, unless included, the colour bar are made
+// transparent for the grab only: grabWindow renders off screen, so nothing flickers. Null when the live screen is not showing.
+QImage ViewfinderApp::grab(CaptureController::GrabArea area, bool withColourBar) {
+    if (!window_ || !window_->isVisible() || window_->property("currentScreen").toString() != QStringLiteral("live")) return {};
+    auto* target = window_->findChild<QQuickItem*>(area == CaptureController::Panel ? QStringLiteral("liveArea") : QStringLiteral("liveScreen"));
+    if (!target || target->width() < 2 || target->height() < 2) return {};
+    // Transparent, not invisible: hiding an item would take the mouse from it, so a click in progress on the rail (the
+    // Recording tool that stops an As seen recording) would be lost. A C++ opacity write neither breaks the QML
+    // bindings nor runs the Behaviors, and it is restored before the next frame is drawn on screen.
+    QList<QPair<QPointer<QQuickItem>, qreal>> hidden;
+    auto hide = [&](const QString& name) {
+        auto* item = window_->findChild<QQuickItem*>(name);
+        if (item && item->isVisible() && item->opacity() > 0.0) {
+            hidden << qMakePair(QPointer<QQuickItem>(item), item->opacity());
+            item->setOpacity(0.0);
+        }
+    };
+    hide(QStringLiteral("toasts"));
+    hide(QStringLiteral("rail"));
+    if (area == CaptureController::Panel) {
+        hide(QStringLiteral("statusPill"));
+        hide(QStringLiteral("compareBadge"));
+    }
+    if (!withColourBar) hide(QStringLiteral("temperatureTape"));
+    const QImage full = window_->grabWindow();
+    for (const auto& [item, opacity] : hidden)
+        if (item) item->setOpacity(opacity);
+    if (full.isNull()) return {};
+    const qreal dpr = full.devicePixelRatio() > 0 ? full.devicePixelRatio() : window_->effectiveDevicePixelRatio();
+    const QRectF r = target->mapRectToScene(QRectF(0, 0, target->width(), target->height()));
+    const QRect pixels(qRound(r.x() * dpr), qRound(r.y() * dpr), qRound(r.width() * dpr), qRound(r.height() * dpr));
+    QImage out = full.copy(pixels);
+    out.setDevicePixelRatio(1.0);
+    return out;
 }
 
 }  // namespace ircam::app

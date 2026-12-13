@@ -14,6 +14,7 @@
 #include "measurement_model.h"
 #include "undo_history.h"
 #include "tracking_model.h"
+#include "capture_controller.h"
 #include "source_catalog.h"
 #include "status_log.h"
 #include "tool_controller.h"
@@ -45,6 +46,7 @@ public:
     MeasurementModel& measurements() { return measurements_; }
     UndoHistory& undo() { return undo_; }
     TrackingModel& tracking() { return tracking_; }
+    CaptureController& captures() { return captures_; }
 
 private:
     LiveSession session_;
@@ -55,9 +57,12 @@ private:
     MeasurementModel measurements_{&session_, &log_};
     UndoHistory undo_{&measurements_, &session_, &log_};
     TrackingModel tracking_{&session_};
+    CaptureController captures_{&session_, &log_};
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;
     QObject* hotkeys_ = nullptr;
+    // A grab of the live view panel or the whole live screen as shown, for snapshots and As seen recording.
+    QImage grab(CaptureController::GrabArea area, bool withColourBar);
 };
 
 }  // namespace ircam::app
