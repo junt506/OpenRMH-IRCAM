@@ -4,6 +4,8 @@
 // The Plots screen's model and drawing (plots design 2026-12-13): the original's TempMeasGUI / RMH_OpenGL_2DPlot, fed
 // from the readings, on the synthetic P2.
 #include <cmath>
+#include <functional>
+#include <optional>
 #include <memory>
 
 #include <QColor>
@@ -46,6 +48,22 @@ struct Rig {
         return QTest::qWaitFor([&] { return session.framesProcessed() >= 2; }, 5000);
     }
 };
+
+int countLike(const QImage& img, QRect area, const std::function<bool(QColor)>& like) {
+    int n = 0;
+    for (int y = area.top(); y <= area.bottom(); y++)
+        for (int x = area.left(); x <= area.right(); x++)
+            if (like(img.pixelColor(x, y))) n++;
+    return n;
+}
+
+QImage paint(const PlotModel& plot, QSize size, std::optional<QPointF> pointer = std::nullopt) {
+    QImage img(size, QImage::Format_RGB32);
+    img.fill(Qt::black);
+    QPainter p(&img);
+    plot.paint(p, QSizeF(size), pointer);
+    return img;
+}
 
 }  // namespace
 
@@ -139,6 +157,73 @@ private slots:
         QCOMPARE(plot.data().renderOffset(0), 1000);
         QCOMPARE(plot.data().yMax(), ircam::Plot2DModel::kMaxReset);
         r.session.close();
+    }
+
+    // RMH_OpenGL_Render2DPlot (Task 3).
+    void paintsTheOriginalLook() {
+        Rig r;
+        PlotModel plot(&r.session, &r.sources, &r.logger);
+        plot.setActive(true);
+        QVERIFY(r.start());
+        QTRY_VERIFY_WITH_TIMEOUT(plot.data().renderOffset(0) < 980, 5000);
+        r.session.setRunning(false);
+        QTest::qWait(100);
+        const QImage img = paint(plot, QSize(800, 400));
+        QCOMPARE(img.pixelColor(5, 5), QColor(35, 35, 35));     // the background
+        QCOMPARE(img.pixelColor(75, 200), QColor(100, 100, 100));  // the Y axis (left padding 75)
+        QCOMPARE(img.pixelColor(400, 390), QColor(100, 100, 100));  // the X axis (bottom padding 10)
+        QCOMPARE(img.pixelColor(770, 200), QColor(100, 100, 100));  // the box's right side (right padding 30)
+        const QRect inside(80, 45, 680, 340);
+        const auto red = [](QColor c) { return c.red() > 150 && c.green() < 90 && c.blue() < 90; };  // set 1 (Red)
+        QVERIFY(countLike(img, QRect(80, 36, 680, 350), red) > 10);  // Maximum Temp is the top of the range: y 40
+        QVERIFY(countLike(img, inside, [](QColor c) { return c == QColor(60, 60, 60); }) > 100);  // the grid
+        plot.setShowGrid(false);
+        plot.setShowBox(false);
+        const QImage plain = paint(plot, QSize(800, 400));
+        QCOMPARE(countLike(plain, inside, [](QColor c) { return c == QColor(60, 60, 60); }), 0);
+        QCOMPARE(plain.pixelColor(770, 200), QColor(35, 35, 35));  // no box
+        r.session.close();
+    }
+
+    void flatRangeDrawsNothing() {  // a constant reading: the Y range is empty (the original divides by zero)
+        Rig r;
+        for (int i = 0; i < 3; i++) r.logger.setSet(i, QStringLiteral("enabled"), false);
+        r.logger.setSet(3, QStringLiteral("enabled"), true);  // Temp Point 1: never placed, reads 0
+        PlotModel plot(&r.session, &r.sources, &r.logger);
+        plot.setActive(true);
+        QVERIFY(r.start());
+        QTRY_VERIFY_WITH_TIMEOUT(plot.data().renderOffset(3) < 990, 5000);
+        r.session.setRunning(false);
+        QTest::qWait(100);
+        QCOMPARE(plot.data().yMax(), plot.data().yMin());
+        const QImage img = paint(plot, QSize(800, 400));
+        const auto yellow = [](QColor c) { return c.red() > 150 && c.green() > 150 && c.blue() < 90; };  // set 4 (Yellow)
+        QCOMPARE(countLike(img, QRect(80, 45, 680, 340), yellow), 0);
+        r.session.close();
+    }
+
+    void texts() {
+        QCOMPARE(PlotModel::loggingText(3723456), QStringLiteral("Data Logging - Duration: 001:02:03:456"));
+        QCOMPARE(PlotModel::loggingText(0), QStringLiteral("Data Logging - Duration: 000:00:00:000"));
+        // 800 x 400: the plot area is x 75..770, 10..360 px from the bottom; 200 px from the bottom is 190 px up.
+        QCOMPARE(PlotModel::cursorText(QPointF(100, 200), QSizeF(800, 400), 50.0f, 10.0f, QStringLiteral("°C")),
+                 QStringLiteral("Temperature: 31.71 °C"));
+        QCOMPARE(PlotModel::cursorText(QPointF(50, 200), QSizeF(800, 400), 50.0f, 10.0f, QStringLiteral("°F")),
+                 QStringLiteral("Temperature: N/A °F"));
+    }
+
+    void cursorReadoutAndLoggingLabel() {
+        Rig r;
+        PlotModel plot(&r.session, &r.sources, &r.logger);
+        const QImage off = paint(plot, QSize(800, 400), QPointF(300, 200));
+        plot.setCursorReadout(true);
+        const QImage on = paint(plot, QSize(800, 400), QPointF(300, 200));
+        const auto white = [](QColor c) { return c.red() > 200 && c.green() > 200 && c.blue() > 200; };
+        const QRect label(310, 175, 200, 25);  // next to the pointer (+12, -10)
+        QCOMPARE(countLike(off, label, white), 0);
+        QVERIFY(countLike(on, label, white) > 10);
+        const auto grey = [](QColor c) { return c == QColor(60, 60, 60); };  // the idle logging label, top left
+        QVERIFY(countLike(off, QRect(75, 10, 250, 20), grey) > 10);
     }
 };
 
