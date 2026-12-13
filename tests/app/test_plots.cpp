@@ -70,7 +70,11 @@ QImage paint(const PlotModel& plot, QSize size, std::optional<QPointF> pointer =
 class TestPlots : public QObject {
     Q_OBJECT
 private slots:
-    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("ircam-tests"));  // QSettings on Windows needs one
+        QCoreApplication::setApplicationName(QStringLiteral("plots"));
+    }
     void init() { QSettings().clear(); }
 
     void feedsOnlyWhileActive() {  // "2D Plot Data": only while the plot window is shown
