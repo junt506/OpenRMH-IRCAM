@@ -10,14 +10,15 @@ keeps working). The owner asked for development to continue while away.
   Statistics:"; opening it again writes "Live View Statistics Window Is Already Open!" (normal).
 - **Rows** (`StatisticsWindow.h`, header "Live View Statistics And Information:"):
   - Thermal Camera Name: the camera's name;
-  - Camera Resolution, Width: / Height: "<n> Pixels" (the frame without its metadata rows);
+  - Camera Resolution, Width: / Height: "<n> Pixels" (the frame without its metadata rows; × the Ultra Resolution
+    factor when that mode is on — not ported yet, so the sensor size is shown);
   - Sensor Calibration Value 0–5: CalValue0 "F1", CalValue1 "F6", CalValue2 "F6", CalValue3 "F8", CalValue4 "F6",
     CalValue5 "F6";
   - Live View Frame Rate: "<F2> FPS", refreshed every FrameRate frames;
   - Number Of Captured Frames: the frames captured since connecting;
   - Live View Temperature, Span: (max − min), Average:, Max Peak:, Min Peak: — "F3" + " " + unit
     (`TemperaturePrecision`);
-  - Range Usage: Tmax_Tmp_Raw / 16383 × 100, "F2%";
+  - Range Usage: Tmax_Tmp_Raw / 16383 × 100, "F2%" (over 100% on the P2: D37, kept);
   - Drift: (CurrentCalDetectorTemperature − temp_fpa) × unit scale, "F5" + unit; Drift Error: drift / (min − max) ×
     100, "F5%". CurrentCalDetectorTemperature is the detector temperature at the last calibration.
 - **Peaks:** max starts at 0, min at 2000; clicking a peak value resets it (MaxPeakLabel_Click: 0, MinPeakLabel_Click:

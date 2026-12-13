@@ -97,6 +97,9 @@ Press the **Statistics** tool (the last one in the grid). A window "Live View St
 256 × 192 pixels, the frame rate (about 25 FPS), the captured frames counting up, and the temperatures. Hold your hand
 in view: Max Peak rises; click it to reset. Tick "Always In Front" and click the main window: it stays on top.
 
+Known: **Range Usage reads over 100% on the P2** (about 120%) — the original's formula assumes a 14-bit sensor (D37); it is
+not a port bug. "Always In Front" may do nothing on some Wayland desktops.
+
 ## What to tell me
 
 - Did every file save, and open?

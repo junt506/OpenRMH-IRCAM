@@ -40,7 +40,8 @@ signals:
     void changed();
 
 private:
-    void frame();
+    void frame();    // a processed frame: compute, and the frame-rate counter
+    void compute();  // RMH_ThermalViewer_CalLiveViewStatisticsData from the last frame (also while stopped)
 
     LiveSession* session_;
     StatusLog* log_;
@@ -49,6 +50,7 @@ private:
     double span_ = 0.0, average_ = 0.0, rangeUsage_ = 0.0, drift_ = 0.0, driftError_ = 0.0;
     double frameRate_ = 0.0;
     bool haveFrameRate_ = false;
+    bool computed_ = false;  // the live rows stay blank until the first computation (the original's placeholders)
     unsigned rateCounter_ = 0;  // CameraFrameRateSumCounter: the rate label refreshes every FrameRate frames
     float scale_ = 1.0f, offset_ = 0.0f;
 };

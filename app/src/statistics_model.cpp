@@ -30,6 +30,7 @@ StatisticsModel::StatisticsModel(LiveSession* session, StatusLog* log, QObject* 
             offset_ = offset;
             maxPeak_ = 0.0;
             minPeak_ = 2000.0;
+            compute();  // the original recomputes from the (frozen) frame in the new unit on its next loop
         }
         emit changed();
     });
@@ -47,7 +48,9 @@ void StatisticsModel::open() {
 void StatisticsModel::setShown(bool on) {
     if (on == shown_) return;
     shown_ = on;
+    if (!shown_) front_ = false;  // the original builds a new window (the box unchecked) each time
     emit shownChanged();
+    if (shown_) compute();  // opened while stopped: the frozen frame
 }
 
 void StatisticsModel::setAlwaysInFront(bool on) {
@@ -65,8 +68,20 @@ void StatisticsModel::resetMinPeak() {
     emit changed();
 }
 
-// RMH_ThermalViewer_CalLiveViewStatisticsData and the frame-rate part of _UpdateAndFormatLiveViewStatisticsLabels.
 void StatisticsModel::frame() {
+    if (!shown_) return;
+    LivePipeline* pipe = session_->pipeline();
+    const unsigned every = pipe && pipe->camera()->FrameRate > 0 ? unsigned(pipe->camera()->FrameRate) : 25u;
+    if (++rateCounter_ >= every) {  // the label refreshes every FrameRate frames
+        rateCounter_ = 0;
+        frameRate_ = session_->fps();
+        haveFrameRate_ = true;
+    }
+    compute();
+}
+
+// RMH_ThermalViewer_CalLiveViewStatisticsData.
+void StatisticsModel::compute() {
     if (!shown_) return;
     const LiveFrame* f = session_->lastFrame();
     LivePipeline* pipe = session_->pipeline();
@@ -79,12 +94,7 @@ void StatisticsModel::frame() {
     driftError_ = drift_ / (f->minimum - f->maximum) * 100.0;
     if (f->maximum > maxPeak_) maxPeak_ = f->maximum;
     if (f->minimum < minPeak_) minPeak_ = f->minimum;
-    const unsigned every = cam->FrameRate > 0 ? unsigned(cam->FrameRate) : 25u;
-    if (++rateCounter_ >= every) {
-        rateCounter_ = 0;
-        frameRate_ = session_->fps();
-        haveFrameRate_ = true;
-    }
+    computed_ = true;
     emit changed();
 }
 
@@ -92,7 +102,7 @@ QVariantList StatisticsModel::rows() const {
     LivePipeline* pipe = session_->isOpen() ? const_cast<LiveSession*>(session_)->pipeline() : nullptr;
     const auto* cam = pipe ? pipe->camera() : nullptr;
     const QString unit = session_->unit();
-    const auto temperature = [&](double v) { return net(v, 3) + QLatin1Char(' ') + unit; };  // TemperaturePrecision "F3"
+    const auto temperature = [&](double v) { return computed_ ? net(v, 3) + QLatin1Char(' ') + unit : QString(); };  // "F3"
     QVariantList out;
     out << row("Thermal Camera Name:", cam ? QString::fromStdString(session_->device().name) : QString());
     out << row("Camera Resolution, Width:", cam ? QStringLiteral("%1 Pixels").arg(cam->FrameWidth) : QString());
@@ -107,9 +117,9 @@ QVariantList StatisticsModel::rows() const {
     out << row("Number Of Captured Frames:", cam ? QString::number(session_->framesArrived()) : QString());
     out << row("Live View Temperature, Span:", temperature(span_));
     out << row("Live View Temperature, Average:", temperature(average_));
-    out << row("Live View Temperature, Range Usage:", net(rangeUsage_, 2) + QLatin1Char('%'));
-    out << row("Live View Temperature, Drift:", net(drift_ * double(scale_), 5) + QLatin1Char(' ') + unit);
-    out << row("Live View Temperature, Drift Error", net(driftError_, 5) + QLatin1Char('%'));
+    out << row("Live View Temperature, Range Usage:", computed_ ? net(rangeUsage_, 2) + QLatin1Char('%') : QString());
+    out << row("Live View Temperature, Drift:", computed_ ? net(drift_ * double(scale_), 5) + QLatin1Char(' ') + unit : QString());
+    out << row("Live View Temperature, Drift Error", computed_ ? net(driftError_, 5) + QLatin1Char('%') : QString());
     out << row("Live View Temperature, Max Peak:", temperature(maxPeak_));
     out << row("Live View Temperature, Min Peak:", temperature(minPeak_));
     return out;

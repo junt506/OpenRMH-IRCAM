@@ -120,9 +120,14 @@ private slots:
         QCOMPARE(value(m, QStringLiteral("Live View Temperature, Min Peak:")), QStringLiteral("2000.000 °C"));
         session.setRunning(true);
         QTRY_VERIFY_WITH_TIMEOUT(m.maxPeak() > 0.0, 3000);
-        session.setUnit(QStringLiteral("°F"), 1.8f, 32.0f);  // a unit change resets both
-        QCOMPARE(m.maxPeak(), 0.0);
-        QCOMPARE(m.minPeak(), 2000.0);
+        session.setRunning(false);
+        QTest::qWait(100);
+        m.resetMinPeak();
+        session.pipeline()->readTemperatures(1.8f, 32.0f);
+        session.setUnit(QStringLiteral("°F"), 1.8f, 32.0f);  // a unit change resets both, then the frame in °F
+        QCOMPARE(m.maxPeak(), session.lastFrame()->maximum);
+        QCOMPARE(m.minPeak(), session.lastFrame()->minimum);
+        QVERIFY(m.maxPeak() > 60.0);  // °F, not the °C peak kept from before
         session.close();
     }
 
@@ -156,6 +161,38 @@ private slots:
         const double fps = value(m, QStringLiteral("Live View Frame Rate:")).section(QLatin1Char(' '), 0, 0).toDouble();
         QVERIFY2(fps > 20.0 && fps < 28.0, qPrintable(QString::number(fps)));
         session.close();
+    }
+
+    // Final review fixes (2026-12-13).
+    void stoppedFrameIsShownAndFollowsTheUnit() {  // the original recomputes from the frozen frame on every loop
+        LiveSession session;
+        StatusLog log;
+        StatisticsModel m(&session, &log);
+        QVERIFY(openSynthetic(session));
+        session.setRunning(false);
+        QTest::qWait(100);
+        QCOMPARE(value(m, QStringLiteral("Live View Temperature, Span:")), QString());  // nothing computed yet: blank
+        m.open();  // opened while stopped: the frozen frame
+        const auto* fr = session.lastFrame();
+        QCOMPARE(m.maxPeak(), fr->maximum);
+        QCOMPARE(value(m, QStringLiteral("Live View Temperature, Average:")), f(fr->average, 3) + QStringLiteral(" °C"));
+        session.pipeline()->readTemperatures(1.8f, 32.0f);  // as ToolController's unit change, then the unit
+        session.setUnit(QStringLiteral("°F"), 1.8f, 32.0f);
+        QCOMPARE(value(m, QStringLiteral("Live View Temperature, Average:")), f(session.lastFrame()->average, 3) + QStringLiteral(" °F"));
+        QCOMPARE(value(m, QStringLiteral("Live View Temperature, Span:")),
+                 f(session.lastFrame()->maximum - session.lastFrame()->minimum, 3) + QStringLiteral(" °F"));
+        QCOMPARE(m.maxPeak(), session.lastFrame()->maximum);  // reset, then the frozen frame again
+        session.close();
+    }
+
+    void closingResetsAlwaysInFront() {  // the original builds a new window each time
+        LiveSession session;
+        StatusLog log;
+        StatisticsModel m(&session, &log);
+        m.open();
+        m.setAlwaysInFront(true);
+        m.setShown(false);
+        QVERIFY(!m.alwaysInFront());
     }
 };
 

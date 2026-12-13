@@ -2417,10 +2417,16 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(app.statistics().maxPeak() > 0.0, 3000);
         app.session().setRunning(false);
         QTest::qWait(100);
-        auto* maxPeak = findItem(w->contentItem(), QStringLiteral("statistics.maxPeak"));  // a Repeater delegate
-        QVERIFY(maxPeak);
-        QTest::mouseClick(w, Qt::LeftButton, {}, maxPeak->mapToScene(QPointF(maxPeak->width() / 2, maxPeak->height() / 2)).toPoint());
-        QTRY_COMPARE(app.statistics().maxPeak(), 0.0);  // MaxPeakLabel_Click
+        for (const char* name : {"statistics.maxPeak", "statistics.minPeak"}) {  // Max/MinPeakLabel_Click: on the value
+            auto* peak = findItem(w->contentItem(), QString::fromLatin1(name));
+            QVERIFY2(peak, name);
+            const QPoint at = peak->mapToScene(QPointF(peak->width() / 2, peak->height() / 2)).toPoint();
+            QVERIFY2(QRect(QPoint(0, 0), w->size()).contains(at), name);  // inside the window
+            QTest::mouseClick(w, Qt::LeftButton, {}, at);
+        }
+        QTRY_COMPARE(app.statistics().maxPeak(), 0.0);
+        QTRY_COMPARE(app.statistics().minPeak(), 2000.0);
+        QCOMPARE(w->transientParent(), nullptr);  // its own window, as the original's Show()
         auto* front = findItem(w->contentItem(), QStringLiteral("statistics.alwaysInFront"));
         QVERIFY(front);
         QVERIFY(QMetaObject::invokeMethod(front, "toggle"));
