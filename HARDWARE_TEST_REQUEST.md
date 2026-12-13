@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Camera check: snapshots, temperature files, recording, playback and Fit (≈ 13 min, no sudo)
+# Camera check: snapshots, recording, playback, alarms, logging and Fit (≈ 17 min, no sudo)
 
 > The earlier cable check is no longer needed: the owner found a cable that works (2026-12-11). HC-0 and HC-1
 > passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`. The tracking check
@@ -56,12 +56,27 @@ Press **V**: Spectacle should open in "record a region" mode.
    (spots, Max/Min) work on the recorded frames.
 4. **OPEN** on a `Recording_…` file plays it in your video player.
 
+## 6. Alarms, periodic triggers and data logging (≈ 4 min)
+
+1. **Alarm:** in Settings → TEMPERATURE ALARMS, enable Alarm 1 on "Maximum Temp", type Above, and set High just below
+   your hand's temperature. Hold your hand in view:
+   - the status turns "Triggered!";
+   - a red ALARM 1 chip shows on the live screen.
+
+   With the action "Save Snapshot" and "Run the alarms' actions" on, one snapshot is saved; RESET allows another.
+2. **Periodic trigger:** enable Event 1 with "Save Snapshot" every 5 s and press **P** on the live screen. A snapshot
+   is saved every 5 s; press P again to stop.
+3. **Data logging:** in Settings → DATA LOGGING, tick Data set 1 (Maximum Temp), then press **M** on the live screen.
+   - LOG 0:xx counts up;
+   - after the duration (1 min by default), or after **N**, a `DataLogSession_….txt` file is on your Desktop.
+
 ## What to tell me
 
 - Did every file save, and open?
 - Does the As seen video look like your screen? Is it smooth enough, or does it stutter?
 - Fit: is the zoom box now exactly the palette box?
 - Playback: did the recording play, step and pause as expected?
+- Alarms, P and M/N: did they trigger and save as described?
 
 **Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
 what you see.
