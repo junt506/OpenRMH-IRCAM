@@ -2193,6 +2193,95 @@ private slots:
         app.session().close();
     }
 
+    // Alarms, periodic triggers and data logging (alarms-logging design 2026-12-13).
+    void alarmTriggersAndActs() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.captures().chooseSnapshotFolder(dir.path());
+        auto& alarms = app.alarms();
+        alarms.set(0, QStringLiteral("source"), 0);  // Maximum Temp
+        alarms.set(0, QStringLiteral("high"), app.session().lastFrame()->maximum - 5.0);
+        alarms.set(0, QStringLiteral("action"), 5);  // Save Snapshot
+        alarms.set(0, QStringLiteral("enabled"), true);
+        alarms.setTriggerInterval(0.1);
+        alarms.setTriggerEvents(true);
+        QQuickItem* chip = nullptr;
+        QTRY_VERIFY((chip = find<QQuickItem>(app, "alarmChip")) && chip->isVisible());
+        QTRY_COMPARE(QDir(dir.path()).entryList({QStringLiteral("SnapShot_*.png")}).size(), 1);  // the action, once
+        alarms.set(0, QStringLiteral("enabled"), false);
+        alarms.setTriggerEvents(false);
+        QTRY_VERIFY(!chip->isVisible());
+        app.session().close();
+        QSettings().remove(QStringLiteral("alarms"));
+        QSettings().remove(QStringLiteral("captures"));
+    }
+
+    void mAndNStartAndStopLogging() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.logger().chooseFolder(dir.path());
+        app.logger().setSet(0, QStringLiteral("enabled"), true);
+        QTest::keyClick(app.window(), Qt::Key_M);
+        QVERIFY(app.logger().running());
+        QQuickItem* chip = nullptr;
+        QTRY_VERIFY((chip = find<QQuickItem>(app, "logChip")) && chip->isVisible());
+        QTest::keyClick(app.window(), Qt::Key_N);
+        QVERIFY(!app.logger().running());
+        QTRY_VERIFY(!chip->isVisible());
+        QCOMPARE(QDir(dir.path()).entryList({QStringLiteral("DataLogSession_*.txt")}).size(), 1);
+        app.session().close();
+        QSettings().remove(QStringLiteral("logging"));
+    }
+
+    void pTogglesPeriodicTriggers() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QVERIFY(app.tools().ported(ircam::app::ToolController::PeriodicTrigger));
+        app.periodic().set(0, QStringLiteral("enabled"), true);
+        QTest::keyClick(app.window(), Qt::Key_P);
+        QVERIFY(app.periodic().running());
+        QVERIFY(app.tools().border(ircam::app::ToolController::PeriodicTrigger) != app.tools().border(ircam::app::ToolController::Statistics));
+        app.tools().press(ircam::app::ToolController::PeriodicTrigger);
+        QVERIFY(!app.periodic().running());
+        app.session().close();
+        QSettings().remove(QStringLiteral("periodic"));
+    }
+
+    void settingsAlarmsTriggersLogging() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        for (const char* name : {"settings.alarms", "settings.alarm0.enabled", "settings.alarm4.source", "settings.alarm2.type",
+                                 "settings.alarm0.low", "settings.alarm0.high", "settings.alarm0.action", "settings.alarm0.status",
+                                 "settings.alarm0.reset", "settings.alarmSound", "settings.alarmTriggerEvents", "settings.alarmTriggerInterval",
+                                 "settings.periodic", "settings.periodic0.enabled", "settings.periodic0.function", "settings.periodic0.interval",
+                                 "settings.periodic0.disableAfter", "settings.logging", "settings.logFolder", "settings.chooseLogFolder",
+                                 "settings.logInterval", "settings.logHours", "settings.logMinutes", "settings.logSeconds",
+                                 "settings.logDelimiter", "settings.logSet0.enabled", "settings.logSet9.source", "settings.logStart",
+                                 "settings.logStop"})
+            QVERIFY2(find<QObject>(app, name), name);
+        auto* type = find<QObject>(app, "settings.alarm2.type");
+        QVERIFY(QMetaObject::invokeMethod(type, "activated", Q_ARG(int, 2)));
+        QCOMPARE(app.alarms().alarms()[2].toMap().value(QStringLiteral("type")).toInt(), 2);
+        auto* src = find<QObject>(app, "settings.logSet9.source");
+        QVERIFY(QMetaObject::invokeMethod(src, "activated", Q_ARG(int, 59)));
+        QCOMPARE(app.logger().sets()[9].toMap().value(QStringLiteral("source")).toInt(), 59);
+        auto* high = find<QObject>(app, "settings.alarm0.high");
+        high->setProperty("value", 4250);  // x 100: 42.5
+        QVERIFY(QMetaObject::invokeMethod(high, "valueModified"));
+        QCOMPARE(app.alarms().alarms()[0].toMap().value(QStringLiteral("high")).toDouble(), 42.5);
+        QSettings().remove(QStringLiteral("alarms"));
+        QSettings().remove(QStringLiteral("logging"));
+    }
+
     void settingsTrackingControls() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

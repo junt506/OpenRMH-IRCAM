@@ -16,6 +16,9 @@ Window {
     required property CaptureController captures
     required property PlaybackModel playback
     required property CapturesModel captureFiles
+    required property AlarmsModel alarms
+    required property PeriodicTriggers periodic
+    required property DataLogger logger
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -44,6 +47,8 @@ Window {
         tracking: root.tracking
         captures: root.captures
         playback: root.playback
+        alarms: root.alarms
+        logger: root.logger
     }
 
     SettingsScreen {
@@ -56,6 +61,9 @@ Window {
         trackers: root.trackers
         tracking: root.tracking
         captures: root.captures
+        alarms: root.alarms
+        periodic: root.periodic
+        logger: root.logger
     }
 
     CapturesScreen {

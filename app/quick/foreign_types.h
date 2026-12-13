@@ -14,6 +14,9 @@
 #include "capture_controller.h"
 #include "playback_model.h"
 #include "captures_model.h"
+#include "alarms_model.h"
+#include "data_logger.h"
+#include "periodic_triggers.h"
 #include "source_catalog.h"
 #include "status_log.h"
 #include "tool_controller.h"
@@ -73,6 +76,27 @@ struct CapturesModelForeign {
     Q_GADGET
     QML_FOREIGN(ircam::app::CapturesModel)
     QML_NAMED_ELEMENT(CapturesModel)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct AlarmsModelForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::AlarmsModel)
+    QML_NAMED_ELEMENT(AlarmsModel)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct PeriodicTriggersForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::PeriodicTriggers)
+    QML_NAMED_ELEMENT(PeriodicTriggers)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct DataLoggerForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::DataLogger)
+    QML_NAMED_ELEMENT(DataLogger)
     QML_UNCREATABLE("provided by the application")
 };
 
