@@ -5,16 +5,20 @@
 #include <cmath>
 #include <memory>
 
+#include <QRegularExpression>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QDir>
+#include <QFile>
 #include <QTest>
 
 #include "ircam/camera/synthetic_backend.h"
 #include "live_session.h"
 #include "measurement_model.h"
 #include "alarms_model.h"
+#include "data_logger.h"
 #include "periodic_triggers.h"
 #include "reading_sources.h"
 #include "status_log.h"
@@ -25,6 +29,7 @@ using ircam::app::ReadingSources;
 using ircam::app::StatusLog;
 using ircam::app::AlarmsModel;
 using ircam::app::PeriodicTriggers;
+using ircam::app::DataLogger;
 
 namespace {
 
@@ -240,6 +245,91 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!p.running(), 3000);  // disabled after triggering: no event left, the timer stops
         QVERIFY(texts(r.log).contains(QStringLiteral("No Periodic Trigger Events Are Enabled...")));
         r.session.close();
+    }
+    // Data logging (RMH_ThermalViewer_StartDataLogging, _StopDataLogging, _DataLoggingThreadProcess).
+    void loggingDefaults() {
+        Rig r;
+        DataLogger logger(&r.session, &r.sources, &r.log);
+        QCOMPARE(logger.interval(), 0.04);
+        QCOMPARE(logger.durationMinutes(), 1);
+        QCOMPARE(logger.durationHours(), 0);
+        QCOMPARE(logger.durationSeconds(), 0);
+        QCOMPARE(logger.folder(), QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
+        QCOMPARE(logger.sets().size(), 10);
+        QVERIFY(!logger.sets().first().toMap().value(QStringLiteral("enabled")).toBool());
+    }
+
+    void loggingWritesAFileAndEnds() {
+        Rig r;
+        QVERIFY(r.start(true));
+        DataLogger logger(&r.session, &r.sources, &r.log);
+        QTemporaryDir dir;
+        logger.chooseFolder(dir.path());
+        QCOMPARE(texts(r.log).last(), QStringLiteral("New Default Data Logging File Path Was Choosen."));
+        logger.setSet(0, QStringLiteral("enabled"), true);
+        logger.setSet(0, QStringLiteral("source"), 0);  // Maximum Temp
+        logger.setSet(1, QStringLiteral("enabled"), true);
+        logger.setSet(1, QStringLiteral("source"), 3);  // Center Temp
+        logger.setCsvDelimiter(1);  // ";"
+        logger.setInterval(0.1);
+        logger.setDuration(0, 0, 1);  // 1 s
+        logger.start();
+        QVERIFY(logger.running());
+        QCOMPARE(texts(r.log).last(), QStringLiteral("Data Logging Has Started."));
+        logger.start();
+        QCOMPARE(texts(r.log).last(), QStringLiteral("Data Logging Is Already Running!"));
+        QTRY_VERIFY_WITH_TIMEOUT(!logger.running(), 4000);  // the duration ends it (silently, as the original)
+        const QStringList files = QDir(dir.path()).entryList({QStringLiteral("DataLogSession_*.txt")});
+        QCOMPARE(files.size(), 1);
+        QVERIFY(QRegularExpression(QStringLiteral("^DataLogSession_\\d{17}\\.txt$")).match(files.first()).hasMatch());
+        QFile f(dir.filePath(files.first()));
+        QVERIFY(f.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QStringList lines = QString::fromUtf8(f.readAll()).split('\n', Qt::SkipEmptyParts);
+        QCOMPARE(lines.first(), QStringLiteral("Sample;Time(ms);Maximum Temp;Center Temp"));
+        QCOMPARE(lines.size(), 1 + 10);  // 1 s at 0.1 s: samples 1..10 (the 11th pass ends the session)
+        QVERIFY(lines[1].startsWith(QStringLiteral("1;100;")));
+        logger.stop();
+        QCOMPARE(texts(r.log).last(), QStringLiteral("No Data Logging Session Is Running..."));
+        r.session.close();
+    }
+
+    void loggingStopAndMissingFolder() {
+        Rig r;
+        QVERIFY(r.start(true));
+        DataLogger logger(&r.session, &r.sources, &r.log);
+        logger.chooseFolder(QString());
+        QCOMPARE(texts(r.log).last(), QStringLiteral("No New Default Data Logging File Path Was Choosen!"));
+        logger.chooseFolder(QStringLiteral("/nonexistent/logs"));
+        logger.setSet(0, QStringLiteral("enabled"), true);
+        logger.start();
+        QVERIFY(!logger.running());
+        QCOMPARE(texts(r.log).last(), QStringLiteral("Could Not Start The Data Logging In The Data Logging Path Location!"));
+        QTemporaryDir dir;
+        logger.chooseFolder(dir.path());
+        logger.start();
+        QVERIFY(logger.running());
+        logger.stop();
+        QVERIFY(!logger.running());
+        QCOMPARE(texts(r.log).last(), QStringLiteral("Data Logging Session Has Stopped."));
+        r.session.close();
+    }
+
+    void loggingSettingsAreRemembered() {
+        Rig r;
+        {
+            DataLogger logger(&r.session, &r.sources, &r.log);
+            logger.setSet(4, QStringLiteral("enabled"), true);
+            logger.setSet(4, QStringLiteral("source"), 31);
+            logger.setInterval(2.5);
+            logger.setDuration(1, 2, 3);
+        }
+        DataLogger again(&r.session, &r.sources, &r.log);
+        QVERIFY(again.sets()[4].toMap().value(QStringLiteral("enabled")).toBool());
+        QCOMPARE(again.sets()[4].toMap().value(QStringLiteral("source")).toInt(), 31);
+        QCOMPARE(again.interval(), 2.5);
+        QCOMPARE(again.durationHours(), 1);
+        QCOMPARE(again.durationMinutes(), 2);
+        QCOMPARE(again.durationSeconds(), 3);
     }
 };
 
