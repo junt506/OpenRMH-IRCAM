@@ -73,6 +73,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("alarms"), QVariant::fromValue(&alarms_)},
         {QStringLiteral("periodic"), QVariant::fromValue(&periodic_)},
         {QStringLiteral("logger"), QVariant::fromValue(&logger_)},
+        {QStringLiteral("plots"), QVariant::fromValue(&plots_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;

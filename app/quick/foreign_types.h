@@ -16,6 +16,7 @@
 #include "captures_model.h"
 #include "alarms_model.h"
 #include "data_logger.h"
+#include "plot_model.h"
 #include "periodic_triggers.h"
 #include "source_catalog.h"
 #include "status_log.h"
@@ -97,6 +98,13 @@ struct DataLoggerForeign {
     Q_GADGET
     QML_FOREIGN(ircam::app::DataLogger)
     QML_NAMED_ELEMENT(DataLogger)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct PlotModelForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::PlotModel)
+    QML_NAMED_ELEMENT(PlotModel)
     QML_UNCREATABLE("provided by the application")
 };
 

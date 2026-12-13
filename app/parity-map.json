@@ -651,10 +651,14 @@
   "status": "pending"
  },
  "MainGUI::TempMeasMenuButton_Click@TempMeasMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "screen.plots",
+  "test": "plotsScreenShowsThePlot"
  },
  "MainGUI::TempMeasUndockButton_Click@TempMeasUndockButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.popOut",
+  "test": "plotsScreenShowsThePlot"
  },
  "MainGUI::ThermalCAMMenuButton_Click@ThermalCAMMenuButton.Click": {
   "element": "screen.settings",
@@ -811,25 +815,39 @@
   "test": "mAndNStartAndStopLogging"
  },
  "TempMeasGUI::TempMeasGUI_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.popOut",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::TempMeasGUI_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.view",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::clearPlotToolStripMenuItem_Click@clearPlotToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.clear",
+  "test": "plotsMenuLogsAndClears"
  },
  "TempMeasGUI::hIdeBoxToolStripMenuItem_Click@hIdeBoxToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.hideBox",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::hideGridToolStripMenuItem_Click@hideGridToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.hideGrid",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::showBoxToolStripMenuItem_Click@showBoxToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.showBox",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::showGridToolStripMenuItem_Click@showGridToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.showGrid",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::startDataLoggingToolStripMenuItem_Click@startDataLoggingToolStripMenuItem.Click": {
   "status": "ported",
@@ -842,37 +860,59 @@
   "test": "mAndNStartAndStopLogging"
  },
  "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem5.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.yTicks5",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem6.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.yTicks10",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem7.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.yTicks15",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem8.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.yTicks20",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem9.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.yTicks25",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem10.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.yTicks30",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::toolStripMenuItem2_Click@toolStripMenuItem2.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.xTicks5",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::toolStripMenuItem2_Click@toolStripMenuItem3.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.xTicks10",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::toolStripMenuItem2_Click@ticksToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.xTicks20",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::toolStripMenuItem2_Click@ticksToolStripMenuItem4.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.xTicks25",
+  "test": "plotsScreenShowsThePlot"
  },
  "TempMeasGUI::toolStripMenuItem2_Click@ticksToolStripMenuItem12.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "plots.xTicks50",
+  "test": "plotsScreenShowsThePlot"
  },
  "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm4TriggerEventResetButton.Click": {
   "status": "ported",
@@ -1016,34 +1056,54 @@
   "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet10ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet9.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet9ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet8.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet8ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet7.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet7ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet6.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet6ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet5.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet5ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet4.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet4ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet3.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet3ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet2.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet2ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet1.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet1ColorPanel.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet0.color",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet1ComboBox.SelectedIndexChanged": {
   "status": "ported",
@@ -1096,34 +1156,54 @@
   "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet10UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet9.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet9UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet8.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet8UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet7.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet7UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet6.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet6UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet5.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet5UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet4.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet4UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet3.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet3UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet2.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet2UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet1.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet1UpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet0.width",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DisconnectButton_Click@DisconnectButton.Click": {
   "status": "pending"
@@ -1375,7 +1455,9 @@
   "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempPlotDataSetSettingsMenuButton_Click@TempPlotDataSetSettingsMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logging",
+  "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::ThermalCameraGUI_FormClosing@direct": {
   "status": "pending"

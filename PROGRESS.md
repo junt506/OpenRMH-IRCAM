@@ -460,6 +460,16 @@ Design: `docs/superpowers/specs/2026-12-13-alarms-logging-design.md`. Plan:
 - **Next:** the Plots screen (the live 2D plot of the logged data sets), Emissivity, Statistics and the dialogs; the
   camera configuration and calibration (with HC-4).
 
+### Plots screen (2026-12-13, branch `port/plots`)
+Design: `docs/superpowers/specs/2026-12-13-plots-design.md`. Plan: `docs/superpowers/plans/2026-12-13-plots.md`.
+Decision: ADR-026.
+- **Rail → PLOTS:** the original's live 2D temperature plot of the ticked data sets, with its legend, cursor readout
+  (left click), logging label and context menu (X / Y ticks, box, grid, Clear Plot Data, Start / Stop logging).
+- **POP OUT:** the plot in its own window ("Temperature Measurements Plot"), fed while either is shown.
+- **Settings → DATA SETS AND LOGGING:** each set's colour and line width.
+- **Next:** Emissivity, Statistics and the dialogs; session presets; the camera configuration and calibration (with
+  HC-4); 3D Surface.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

@@ -427,3 +427,24 @@ logging (up to ten data sets). The core already held their state machines (`irca
 
 **Consequences.** 75 more legacy handlers are ported (172 of 370). The data sets' plot colours and line widths wait for
 the Plots screen.
+
+## ADR-026 — The Plots screen (2026-12-13)
+
+**Context.** The original's "Temperature Measurements Plot" window (TempMeasGUI, `RMH_OpenGL_2DPlot.h`) plots up to ten
+data sets live; the same ten rows (tick box, source, colour, width) drive data logging. The core already held the data
+handling (`core/plot2d`). Design: `docs/superpowers/specs/2026-12-13-plots-design.md`.
+
+**Decision.**
+- **`PlotModel`** (app) feeds `Plot2DModel` from `ReadingSources` on each processed frame while the Plots screen or
+  its window is shown, then reads the Y range and runs one plot pass (one sample revealed per frame).
+- **`PlotModel::paint`** draws with QPainter as the original's OpenGL: background (35,35,35), paddings 75/30/40/10,
+  title, axes, box, grid, Y labels in the unit, the logging label and the cursor readout. A segment with a non-finite
+  end (a flat range, a NaN source) is skipped; the original divided by zero there.
+- **`PlotView`** (QQuickPaintedItem) shows it; `PlotPanel.qml` adds the legend and the original's context menu;
+  `PlotsScreen.qml` docks it on the rail and opens it in its own window ("POP OUT", TempMeasUndockButton).
+- **Data set colours and widths** join `DataLogger`'s sets (one row per set, as the original); Settings shows a colour
+  swatch (colour dialog) and a width box (1-5) per set.
+- Ticks, box and grid are remembered in QSettings.
+
+**Consequences.** 41 more legacy handlers are ported (213 of 370). The original's session presets (which also held the
+colours) are still to come.

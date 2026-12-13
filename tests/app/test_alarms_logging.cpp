@@ -6,6 +6,7 @@
 #include <memory>
 
 #include <QRegularExpression>
+#include <QColor>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -387,6 +388,28 @@ private slots:
         alarms.set(0, QStringLiteral("enabled"), true);
         QCOMPARE(alarms.alarms()[0].toMap().value(QStringLiteral("status")).toString(), QStringLiteral("Normal"));
         QVERIFY(alarms.triggeredText().isEmpty());
+    }
+    void dataSetColoursAndWidths() {  // the plot's data set rows (ThermalCameraGUI DataSetNColorPanel / DataSetNUpDown)
+        Rig r;
+        {
+            DataLogger logger(&r.session, &r.sources, &r.log);
+            const QList<QColor> colours = {QColor(255, 0, 0),   QColor(0, 0, 255),     QColor(0, 255, 0),   QColor(255, 255, 0),
+                                           QColor(255, 128, 0), QColor(255, 0, 255),   QColor(0, 255, 255), QColor(255, 255, 255),
+                                           QColor(128, 128, 128), QColor(128, 255, 128)};
+            for (int i = 0; i < 10; i++) {
+                QCOMPARE(logger.sets()[i].toMap().value(QStringLiteral("color")).value<QColor>(), colours[i]);
+                QCOMPARE(logger.sets()[i].toMap().value(QStringLiteral("width")).toInt(), 1);
+            }
+            logger.setSet(0, QStringLiteral("width"), 9);
+            QCOMPARE(logger.sets()[0].toMap().value(QStringLiteral("width")).toInt(), 5);  // 1-5
+            logger.setSet(0, QStringLiteral("width"), 0);
+            QCOMPARE(logger.sets()[0].toMap().value(QStringLiteral("width")).toInt(), 1);
+            logger.setSet(1, QStringLiteral("width"), 3);
+            logger.setSet(1, QStringLiteral("color"), QColor(10, 20, 30));
+        }
+        DataLogger again(&r.session, &r.sources, &r.log);  // remembered
+        QCOMPARE(again.sets()[1].toMap().value(QStringLiteral("width")).toInt(), 3);
+        QCOMPARE(again.sets()[1].toMap().value(QStringLiteral("color")).value<QColor>(), QColor(10, 20, 30));
     }
 };
 

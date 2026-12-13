@@ -7,6 +7,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 add_library(ircam_quick STATIC
     temperature_tape_item.h temperature_tape_item.cpp
+    plot_view.h plot_view.cpp
     thermal_image_item.h thermal_image_item.cpp
     tracker_model.h tracker_model.cpp
     hotkey_filter.h hotkey_filter.cpp
@@ -61,6 +62,8 @@ qt_add_qml_module(ircam_quick
         qml/TrackingOverlay.qml
         qml/PlaybackBar.qml
         qml/CapturesScreen.qml
+        qml/PlotsScreen.qml
+        qml/PlotPanel.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

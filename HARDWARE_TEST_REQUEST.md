@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Camera check: snapshots, recording, playback, alarms, logging and Fit (≈ 17 min, no sudo)
+# Camera check: snapshots, recording, playback, alarms, logging, plots and Fit (≈ 19 min, no sudo)
 
 > The earlier cable check is no longer needed: the owner found a cable that works (2026-12-11). HC-0 and HC-1
 > passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`. The tracking check
@@ -71,6 +71,16 @@ Press **V**: Spectacle should open in "record a region" mode.
    - LOG 0:xx counts up;
    - after the duration (1 min by default), or after **N**, a `DataLogSession_….txt` file is on your Desktop.
 
+## 7. Plots (≈ 2 min)
+
+1. Choose **PLOTS** on the rail. Three lines move from the right: Maximum (red), Minimum (blue), Center (green), with
+   the legend below. Hold your hand in view: the red line rises.
+2. Left click the plot: "Temperature: …" follows the pointer. Right click: change the X / Y ticks, hide the grid,
+   Clear Plot Data.
+3. In Settings → DATA SETS AND LOGGING, click a data set's colour box and pick another colour, and set its width to 3:
+   the plot follows.
+4. **POP OUT** opens the plot in its own window; it keeps moving while you look at the live screen.
+
 ## What to tell me
 
 - Did every file save, and open?
@@ -78,6 +88,7 @@ Press **V**: Spectacle should open in "record a region" mode.
 - Fit: is the zoom box now exactly the palette box?
 - Playback: did the recording play, step and pause as expected?
 - Alarms, P and M/N: did they trigger and save as described?
+- Plots: do the lines move smoothly, and does it look like the original's plot window?
 
 **Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
 what you see.

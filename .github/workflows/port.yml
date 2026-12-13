@@ -66,6 +66,18 @@ jobs:
         # The GUI tests need OpenGL 3.3, which these runners lack; they run on Fedora under Xvfb. The session and
         # tracker-motion tests need no GL and run here too.
         run: ctest --preset windows-msvc-release --output-on-failure -E "^app[.](live_view|viewfinder)$"
+      - name: Plot tests, verbose (when the tests fail)
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          f=$(find build -name 'ircam_plots_tests.exe' | head -1)
+          echo "binary: $f"
+          QT_QPA_PLATFORM=windows "$f" -o plots-log.txt,txt -o -,txt > plots-stdout.txt 2>&1
+          echo "exit $?"
+          cat plots-log.txt; echo "--- stdout/stderr:"; tail -40 plots-stdout.txt
+          QT_QPA_PLATFORM=offscreen "$f" texts -o -,txt; echo "offscreen texts exit $?"
+          exit 0
 
   fuzz:
     # File-loader fuzz targets (tests/fuzz) under libFuzzer + ASan/UBSan, 60 s each from seeds the core writes.
