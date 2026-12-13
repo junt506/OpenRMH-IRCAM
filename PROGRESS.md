@@ -430,6 +430,20 @@ Decision: ADR-023. Also merged before it: the Fit fix (PR #42: the zoom box take
   - screen recorder.
 - **Next:** the Captures screen (play back and analyse recordings, VideoPlayBackTools).
 
+### Playback and the Captures screen (2026-12-13, branch `port/playback`)
+Design: `docs/superpowers/specs/2026-12-13-playback-design.md`. Plan: `docs/superpowers/plans/2026-12-13-playback.md`.
+Decision: ADR-024.
+- **A RAW recording opens paused on frame 0.** The playback bar offers:
+  - step back, Play / Stop, step forward and the frame slider;
+  - the frame, and elapsed / remaining time;
+  - ⓘ for the recording's settings, and PIN (keep it shown).
+- **The Captures screen:**
+  - lists everything saved, newest first;
+  - ANALYSE opens a RAW snapshot or recording live;
+  - OPEN uses the desktop's app; FOLDER shows the file in its folder.
+- **Next:** the Settings sections still pending (camera configuration, calibration, alarms, triggers, logging,
+  sessions), then Plots, Emissivity, Statistics and the dialogs, then 3D Surface.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
