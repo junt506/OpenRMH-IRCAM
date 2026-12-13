@@ -2403,6 +2403,34 @@ private slots:
         app.session().close();
     }
 
+    // The Live View Statistics window (statistics design 2026-12-13).
+    void statisticsToolOpensTheWindow() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QVERIFY(app.tools().ported(ircam::app::ToolController::Statistics));
+        app.tools().press(ircam::app::ToolController::Statistics);
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = find<QQuickWindow>(app, "statistics.window")) && w->isVisible());
+        QCOMPARE(w->title(), QStringLiteral("Live View Statistics:"));
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QTRY_VERIFY_WITH_TIMEOUT(app.statistics().maxPeak() > 0.0, 3000);
+        app.session().setRunning(false);
+        QTest::qWait(100);
+        auto* maxPeak = findItem(w->contentItem(), QStringLiteral("statistics.maxPeak"));  // a Repeater delegate
+        QVERIFY(maxPeak);
+        QTest::mouseClick(w, Qt::LeftButton, {}, maxPeak->mapToScene(QPointF(maxPeak->width() / 2, maxPeak->height() / 2)).toPoint());
+        QTRY_COMPARE(app.statistics().maxPeak(), 0.0);  // MaxPeakLabel_Click
+        auto* front = findItem(w->contentItem(), QStringLiteral("statistics.alwaysInFront"));
+        QVERIFY(front);
+        QVERIFY(QMetaObject::invokeMethod(front, "toggle"));
+        QVERIFY(QMetaObject::invokeMethod(front, "toggled"));
+        QVERIFY(app.statistics().alwaysInFront());
+        w->close();
+        QTRY_VERIFY(!app.statistics().shown());
+        app.session().close();
+    }
+
     void pTogglesPeriodicTriggers() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

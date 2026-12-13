@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "tool_controller.h"
 
+#include "statistics_model.h"
+
 #include "capture_controller.h"
 #include "data_logger.h"
 #include "periodic_triggers.h"
@@ -44,7 +46,7 @@ constexpr Spec kSpecs[ToolController::ToolCount] = {
     {"TempUnitKButton", "Change Temperature Unit: Kelvin\nHotKey: K", true},
     {"SaveTempFrameDataButton", "Save Full Frame \nTemperature Data\nTo CSV FIle.", true},
     {"TempUnitFButton", "Change Temperature Unit: Fahrenheit\nHotKey: F", true},
-    {"ShowLiveViewStatisticsButton", "Show Live View Statistics", false},
+    {"ShowLiveViewStatisticsButton", "Show Live View Statistics", true},
 };
 
 bool valid(int tool) { return tool >= 0 && tool < ToolController::ToolCount; }
@@ -63,13 +65,19 @@ bool ToolController::ported(int tool) const {
     if (!valid(tool) || !kSpecs[tool].ported) return false;
     const bool needsModel = tool == AddSpot || tool == AddLine || tool == AddRoi || tool == CursorTrack;
     const bool needsCaptures = tool == Snapshot || tool == ScreenCapture || tool == Recording || tool == SaveCsv;
-    return (!needsModel || measurements_ != nullptr) && (!needsCaptures || captures_ != nullptr) && (tool != PeriodicTrigger || periodic_ != nullptr);
+    return (!needsModel || measurements_ != nullptr) && (!needsCaptures || captures_ != nullptr) && (tool != PeriodicTrigger || periodic_ != nullptr) &&
+           (tool != Statistics || statistics_ != nullptr);
 }
 
 void ToolController::setCaptures(CaptureController* captures) {
     if (captures_) disconnect(captures_, nullptr, this, nullptr);
     captures_ = captures;
     if (captures_) connect(captures_, &CaptureController::recordingChanged, this, &ToolController::changed);
+    emit changed();
+}
+
+void ToolController::setStatistics(StatisticsModel* statistics) {
+    statistics_ = statistics;
     emit changed();
 }
 
@@ -155,6 +163,7 @@ void ToolController::press(int tool) {
         case Recording: captures_->toggleRecording(); break;       // RMH_ThermalViewer_StartStopVideoRecording
         case SaveCsv: captures_->saveTemperatures(); break;        // ..._SaveFullFrameTemperatureDataToCSVFile
         case PeriodicTrigger: periodic_->toggle(); break;          // PeriodicTimerTriggerButton_Click
+        case Statistics: statistics_->open(); break;               // ShowLiveViewStatisticsButton_Click
         default: break;
     }
     emit changed();

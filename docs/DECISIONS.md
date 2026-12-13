@@ -469,3 +469,17 @@ regenerates the thermographic table (`RMH_IRThermalCamera_GenerateThermoGrapicLo
 **Consequences.** 9 more legacy handlers are ported (222 of 370). Calibration (auto shutter, sensor drift) waits for
 the P2 vendor commands (HC-4).
 
+## ADR-028 — The Live View Statistics window (2026-12-13)
+
+**Context.** The original's Statistics tool opens a small window of camera constants and live figures
+(`StatisticsWindow.h`), computed only while it is shown. Design: `docs/superpowers/specs/2026-12-13-statistics-design.md`.
+
+**Decision.**
+- **`StatisticsModel`** (app) holds the window's rows with the original's labels and formats ("F3" temperatures, "F2"
+  rate and range usage, "F5" drift), the peaks (0 / 2000, reset by a click or a unit change) and the "Already Open"
+  message. The frame rate is the session's measured rate (D36). The drift reference is the detector temperature at
+  the last table regeneration (the port's calibrate sequence) until calibration is ported (HC-4).
+- **`LiveViewStatistics.qml`**: a top-level window, "Always In Front" as Qt.WindowStaysOnTopHint.
+
+**Consequences.** 4 more legacy handlers are ported (226 of 370).
+
