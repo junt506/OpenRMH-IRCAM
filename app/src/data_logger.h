@@ -13,7 +13,6 @@
 #include <memory>
 #include <vector>
 
-#include <QElapsedTimer>
 #include <QObject>
 #include <QStringList>
 #include <QTimer>

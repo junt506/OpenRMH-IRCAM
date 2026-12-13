@@ -94,7 +94,7 @@ private slots:
         QCOMPARE(r.sources.alarmValue(1), f.minimum);
         QCOMPARE(r.sources.alarmValue(2), f.average);
         QCOMPARE(r.sources.alarmValue(3), f.centre);
-        QVERIFY(std::isnan(r.sources.alarmValue(4)));  // no spot 1 yet
+        QCOMPARE(r.sources.alarmValue(4), 0.0);  // no spot 1 yet: 0, as the original's array
         QCOMPARE(r.model.add(0), 0);  // spot 1
         r.model.moveSpot(0, QPointF(50, 50));
         QCOMPARE(r.sources.alarmValue(4), r.model.spot(0).value(QStringLiteral("value")).toDouble());
@@ -108,10 +108,13 @@ private slots:
         const QVariantMap roi = r.model.roi(0);
         QCOMPARE(r.sources.alarmValue(25), roi.value(QStringLiteral("min")).toDouble());
         QCOMPARE(r.sources.logValue(31), roi.value(QStringLiteral("average")).toDouble());
-        QVERIFY(std::isnan(r.sources.alarmValue(44)));  // the cursor is off
+        QCOMPARE(r.sources.alarmValue(44), 0.0);  // the cursor is off and never read
         r.model.setCursorEnabled(true);
         r.model.setCursor(QPointF(60, 60));
-        QVERIFY(!std::isnan(r.sources.alarmValue(44)));
+        const double atCursor = r.sources.alarmValue(44);
+        QVERIFY(!std::isnan(atCursor) && atCursor != 0.0);
+        r.model.setCursorEnabled(false);
+        QCOMPARE(r.sources.alarmValue(44), atCursor);  // off again: the last reading stays
         QVERIFY(std::isnan(r.sources.logValue(60)));  // sensor drift: not available
         QVERIFY(std::isnan(r.sources.alarmValue(99)));
         r.session.close();
@@ -246,6 +249,20 @@ private slots:
         QVERIFY(texts(r.log).contains(QStringLiteral("No Periodic Trigger Events Are Enabled...")));
         r.session.close();
     }
+
+    void periodicTicksDoNotRewriteTheSettings() {  // final review: the settings were written every second
+        Rig r;
+        QVERIFY(r.start(true));
+        PeriodicTriggers p(&r.session, &r.log);
+        p.set(0, QStringLiteral("interval"), 60);
+        p.set(0, QStringLiteral("enabled"), true);
+        p.toggle();
+        QSettings().setValue(QStringLiteral("periodic/0/interval"), 7);  // a marker a needless save would overwrite
+        QTest::qWait(1300);  // one tick, nothing due
+        QCOMPARE(QSettings().value(QStringLiteral("periodic/0/interval")).toInt(), 7);
+        p.toggle();
+        r.session.close();
+    }
     // Data logging (RMH_ThermalViewer_StartDataLogging, _StopDataLogging, _DataLoggingThreadProcess).
     void loggingDefaults() {
         Rig r;
@@ -256,7 +273,8 @@ private slots:
         QCOMPARE(logger.durationSeconds(), 0);
         QCOMPARE(logger.folder(), QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
         QCOMPARE(logger.sets().size(), 10);
-        QVERIFY(!logger.sets().first().toMap().value(QStringLiteral("enabled")).toBool());
+        QVERIFY(logger.sets().first().toMap().value(QStringLiteral("enabled")).toBool());  // sets 1-3 ticked
+        QVERIFY(!logger.sets()[3].toMap().value(QStringLiteral("enabled")).toBool());
     }
 
     void loggingWritesAFileAndEnds() {
@@ -270,6 +288,7 @@ private slots:
         logger.setSet(0, QStringLiteral("source"), 0);  // Maximum Temp
         logger.setSet(1, QStringLiteral("enabled"), true);
         logger.setSet(1, QStringLiteral("source"), 3);  // Center Temp
+        logger.setSet(2, QStringLiteral("enabled"), false);  // ticked by default
         logger.setCsvDelimiter(1);  // ";"
         logger.setInterval(0.1);
         logger.setDuration(0, 0, 1);  // 1 s
@@ -330,6 +349,44 @@ private slots:
         QCOMPARE(again.durationHours(), 1);
         QCOMPARE(again.durationMinutes(), 2);
         QCOMPARE(again.durationSeconds(), 3);
+    }
+    // Final review fixes (2026-12-13).
+    void defaultsAsTheOriginal() {  // ThermalCameraGUI.h: alarm sources Max, Min, Center, TP1, TP2; data sets 1-3 ticked
+        Rig r;
+        AlarmsModel alarms(&r.session, &r.sources, &r.log);
+        const QList<int> alarmSources = {0, 1, 3, 4, 5};
+        for (int i = 0; i < 5; i++) QCOMPARE(alarms.alarms()[i].toMap().value(QStringLiteral("source")).toInt(), alarmSources[i]);
+        QCOMPARE(alarms.alarms()[0].toMap().value(QStringLiteral("status")).toString(), QStringLiteral("Normal"));  // disabled: "Normal"
+        DataLogger logger(&r.session, &r.sources, &r.log);
+        const QList<int> setSources = {0, 1, 3, 4, 5, 14, 15, 29, 30, 59};
+        for (int i = 0; i < 10; i++) {
+            QCOMPARE(logger.sets()[i].toMap().value(QStringLiteral("source")).toInt(), setSources[i]);
+            QCOMPARE(logger.sets()[i].toMap().value(QStringLiteral("enabled")).toBool(), i < 3);
+        }
+    }
+
+    void absentElementsReadAsTheOriginal() {  // 0 before an element exists, its last value after it is removed
+        Rig r;
+        QVERIFY(r.start());
+        QCOMPARE(r.sources.alarmValue(4), 0.0);  // spot 1 never placed
+        QCOMPARE(r.sources.logValue(16), 0.0);   // line 1 average
+        QCOMPARE(r.model.add(0), 0);
+        r.model.moveSpot(0, QPointF(80, 60));
+        const double v = r.sources.alarmValue(4);
+        QVERIFY(v != 0.0);
+        r.model.remove(0, 0);
+        QCOMPARE(r.sources.alarmValue(4), v);  // the last value stays (the original's arrays are never cleared)
+        QCOMPARE(r.sources.logValue(2), r.session.lastFrame()->average);  // "Average Temp" is the average (D34)
+        r.session.close();
+    }
+
+    void alarmChangesWaitForTheNextFrame() {  // the original's change handlers reset the status to "Normal"
+        Rig r;
+        AlarmsModel alarms(&r.session, &r.sources, &r.log);  // no camera: no frame
+        alarms.set(0, QStringLiteral("type"), 2);  // Window: 0 is outside 10..60
+        alarms.set(0, QStringLiteral("enabled"), true);
+        QCOMPARE(alarms.alarms()[0].toMap().value(QStringLiteral("status")).toString(), QStringLiteral("Normal"));
+        QVERIFY(alarms.triggeredText().isEmpty());
     }
 };
 

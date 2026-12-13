@@ -20,6 +20,10 @@
 namespace ircam::app {
 namespace {
 
+// ThermalCameraGUI.h's designer defaults: data sets 1-3 ticked; Max, Min, Center, TP1, TP2, Line 1 Max/Min, ROI 1 Max/Min,
+// Mouse Position.
+constexpr int kDefaultSources[10] = {0, 1, 3, 4, 5, 14, 15, 29, 30, 59};
+
 std::filesystem::path toPath(const QString& s) {
 #ifdef Q_OS_WIN
     return std::filesystem::path(s.toStdWString());  // a std::string path is read in the ANSI code page there
@@ -42,8 +46,9 @@ DataLogger::DataLogger(LiveSession* session, ReadingSources* sources, StatusLog*
     minutes_ = std::clamp(s.value(QStringLiteral("logging/minutes"), 1).toInt(), 0, 59);
     seconds_ = std::clamp(s.value(QStringLiteral("logging/seconds"), 0).toInt(), 0, 59);
     for (int i = 0; i < kSets; i++) {
-        sets_[std::size_t(i)].enabled = s.value(key(i, "enabled"), false).toBool();
-        sets_[std::size_t(i)].source = std::clamp(s.value(key(i, "source"), 0).toInt(), 0, int(ReadingSources::logSourceNames().size()) - 1);
+        sets_[std::size_t(i)].enabled = s.value(key(i, "enabled"), i < 3).toBool();
+        sets_[std::size_t(i)].source =
+            std::clamp(s.value(key(i, "source"), kDefaultSources[i]).toInt(), 0, int(ReadingSources::logSourceNames().size()) - 1);
     }
     timer_.setTimerType(Qt::PreciseTimer);
     connect(&timer_, &QTimer::timeout, this, &DataLogger::tick);

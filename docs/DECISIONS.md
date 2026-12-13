@@ -404,7 +404,9 @@ logging (up to ten data sets). The core already held their state machines (`irca
 
 **Decision.**
 - **`ReadingSources`** gives the value of each of the original's sources: 45 for alarms, 61 for data logging, in the
-  selected unit. An absent element is NaN. "Thermal Sensor Drift" is NaN until the drift calibration is ported.
+  selected unit. As the original's arrays, which removing an element never cleared, an element reads 0 before it
+  first exists and its last value after it is removed (the cursor too). "Average Temp" logs the average (D34).
+  "Thermal Sensor Drift" is NaN until the drift calibration is ported.
 - **`AlarmsModel`:**
   - checks every frame (Above, Below, Window);
   - a trigger-event timer performs each triggered alarm's action once until its RESET;
@@ -418,6 +420,10 @@ logging (up to ten data sets). The core already held their state machines (`irca
 - **Remembered** in QSettings (the original used session presets). The original's lists, defaults, ranges and messages
   are kept. New messages appear only where the original was silent (a folder that cannot be written).
 - **The live screen:** a red ALARM n chip and a LOG m:ss chip in the status pill.
+- **Snapshots off the live screen:** an alarm or a periodic trigger that fires while another screen is open saves the
+  clean picture (256×192), since there is no panel to grab.
+- **Typed values:** the Settings number boxes take decimals ("36.5", or "36,5") and commit on Enter or when the focus
+  leaves; KDE's control style, which this app follows on KDE, otherwise applied every keystroke.
 
 **Consequences.** 75 more legacy handlers are ported (172 of 370). The data sets' plot colours and line widths wait for
 the Plots screen.

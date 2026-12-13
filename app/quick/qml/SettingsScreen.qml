@@ -384,15 +384,43 @@ Rectangle {
                 font.family: Theme.numberFont
                 font.pixelSize: 12
             }
-            // Temperatures with two decimals in an integer SpinBox (value x 100), as the original's NumericUpDowns.
-            component TempSpin: SpinBox {
+            // Two decimals in an integer SpinBox (value x 100), as the original's NumericUpDowns. The text takes a '.' or
+            // a ',' and an optional unit suffix (the default integer validator refused the '.': "36.5" became 365).
+            // What is typed stays as typed while the field has focus, and is committed (committed()) on Enter or when
+            // the focus leaves; the arrows and the wheel commit at once. KDE's desktop style sets the value on every
+            // keystroke and would otherwise turn "3" into "3.00" before the "6" (and set the alarm to 3 meanwhile).
+            component DecimalSpin: SpinBox {
+                id: decimal
+                property string suffix: ""
+                signal committed(real v)
+                readonly property bool typing: contentItem ? contentItem.activeFocus : false
+                function parse(t) {
+                    const n = parseFloat(String(t).replace(",", ".").replace(/[^0-9.\-]/g, ""))
+                    return isNaN(n) ? NaN : Math.round(n * 100)
+                }
+                readonly property var formatted: (v, locale) => (v / 100).toFixed(2) + suffix
+                readonly property var keepTyped: (v, locale) => decimal.parse(contentItem.text) === v ? contentItem.text : formatted(v, locale)
+                editable: true
+                validator: RegularExpressionValidator { regularExpression: /^\s*-?\d*([.,]\d{0,2})?\s*s?\s*$/ }
+                textFromValue: typing ? keepTyped : formatted
+                valueFromText: (t, locale) => {
+                    const n = decimal.parse(t)
+                    return isNaN(n) ? value : n
+                }
+                onValueModified: if (!typing || contentItem.text === formatted(value, locale)) committed(value / 100)
+                Connections {
+                    target: decimal.contentItem
+                    function onEditingFinished() {
+                        const n = decimal.parse(decimal.contentItem.text)
+                        if (!isNaN(n)) decimal.committed(Math.min(Math.max(n, decimal.from), decimal.to) / 100)
+                    }
+                }
+            }
+            component TempSpin: DecimalSpin {
                 from: -20000
                 to: 100000
-                stepSize: 100
-                editable: true
+                stepSize: 10
                 width: 120
-                textFromValue: (v, locale) => (v / 100).toFixed(2)
-                valueFromText: (t, locale) => Math.round(parseFloat(t) * 100)
             }
             Heading { objectName: "settings.alarms"; text: "TEMPERATURE ALARMS" }
             Repeater {
@@ -428,13 +456,13 @@ Rectangle {
                     TempSpin {
                         objectName: "settings.alarm" + alarmRow.index + ".low"
                         value: Math.round((alarmRow.a.low !== undefined ? alarmRow.a.low : 10) * 100)
-                        onValueModified: settings.alarms.set(alarmRow.index, "low", value / 100)
+                        onCommitted: (v) => settings.alarms.set(alarmRow.index, "low", v)
                     }
                     Small { text: "High" }
                     TempSpin {
                         objectName: "settings.alarm" + alarmRow.index + ".high"
                         value: Math.round((alarmRow.a.high !== undefined ? alarmRow.a.high : 60) * 100)
-                        onValueModified: settings.alarms.set(alarmRow.index, "high", value / 100)
+                        onCommitted: (v) => settings.alarms.set(alarmRow.index, "high", v)
                     }
                     ComboBox {
                         objectName: "settings.alarm" + alarmRow.index + ".action"
@@ -476,16 +504,14 @@ Rectangle {
                     font.family: Theme.numberFont
                     font.pixelSize: 12
                 }
-                SpinBox {
+                DecimalSpin {
                     objectName: "settings.alarmTriggerInterval"
                     from: 10
                     to: 720000
                     stepSize: 10
-                    editable: true
-                    textFromValue: (v, locale) => (v / 100).toFixed(2) + " s"
-                    valueFromText: (t, locale) => Math.round(parseFloat(t) * 100)
+                    suffix: " s"
                     value: settings.alarms ? Math.round(settings.alarms.triggerInterval * 100) : 100
-                    onValueModified: settings.alarms.triggerInterval = value / 100
+                    onCommitted: (v) => settings.alarms.triggerInterval = v
                 }
             }
 
@@ -565,15 +591,13 @@ Rectangle {
             Row {
                 spacing: 8
                 Small { text: "Interval" }
-                SpinBox {
+                DecimalSpin {
                     objectName: "settings.logInterval"
                     from: 4
                     to: 720000
-                    editable: true
-                    textFromValue: (v, locale) => (v / 100).toFixed(2) + " s"
-                    valueFromText: (t, locale) => Math.round(parseFloat(t) * 100)
+                    suffix: " s"
                     value: settings.logger ? Math.round(settings.logger.interval * 100) : 4
-                    onValueModified: settings.logger.interval = value / 100
+                    onCommitted: (v) => settings.logger.interval = v
                 }
                 Small { text: "Duration" }
                 SpinBox {

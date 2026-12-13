@@ -125,6 +125,11 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);  // settings written by the tests never touch the user's
     }
 
+    void init() {  // what one test turns on (an alarm, a logging set, RAW recording) must not run in the next
+        QSettings s;
+        for (const char* group : {"alarms", "periodic", "logging", "captures"}) s.remove(QLatin1String(group));
+    }
+
     void fitImageMatchesLiveView() {
         using ircam::app::fitImage;
         QCOMPARE(fitImage({800, 300}, {256, 192}, true), QRect(200, 0, 400, 300));
@@ -2274,10 +2279,25 @@ private slots:
         auto* src = find<QObject>(app, "settings.logSet9.source");
         QVERIFY(QMetaObject::invokeMethod(src, "activated", Q_ARG(int, 59)));
         QCOMPARE(app.logger().sets()[9].toMap().value(QStringLiteral("source")).toInt(), 59);
-        auto* high = find<QObject>(app, "settings.alarm0.high");
+        auto* high = find<QQuickItem>(app, "settings.alarm0.high");
         high->setProperty("value", 4250);  // x 100: 42.5
         QVERIFY(QMetaObject::invokeMethod(high, "valueModified"));
         QCOMPARE(app.alarms().alarms()[0].toMap().value(QStringLiteral("high")).toDouble(), 42.5);
+        QCOMPARE(high->property("stepSize").toInt(), 10);  // 0.1 per step, as the original's NumericUpDown
+        // Typing a decimal value (final review: the default integer validator dropped the '.').
+        auto* input = high->property("contentItem").value<QQuickItem*>();
+        QVERIFY(input);
+        input->setProperty("text", QStringLiteral(""));
+        input->forceActiveFocus();
+        for (const char c : {'3', '6', '.', '5'}) {
+            QTest::keyClick(app.window(), c);
+            QCOMPARE(app.alarms().alarms()[0].toMap().value(QStringLiteral("high")).toDouble(), 42.5);  // not while typing
+        }
+        QCOMPARE(input->property("text").toString(), QStringLiteral("36.5"));
+        QTest::keyClick(app.window(), Qt::Key_Return);
+        QTRY_COMPARE(app.alarms().alarms()[0].toMap().value(QStringLiteral("high")).toDouble(), 36.5);
+        QTest::keyClick(app.window(), Qt::Key_Up);  // the arrows still apply at once: + 0.1
+        QTRY_COMPARE(app.alarms().alarms()[0].toMap().value(QStringLiteral("high")).toFloat(), 36.6f);  // a float, as the original
         QSettings().remove(QStringLiteral("alarms"));
         QSettings().remove(QStringLiteral("logging"));
     }

@@ -662,6 +662,22 @@ private slots:
         session.close();
         QSettings().clear();
     }
+
+    void snapshotOffTheLiveScreen() {  // an alarm or a periodic trigger fires while Settings is open
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseSnapshotFolder(dir.path());
+        c.setGrabber([](CaptureController::GrabArea, bool, std::function<void(const QImage&)> done) { done(QImage()); });
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.snapshot();
+        QTRY_COMPARE(filesLike(dir.path(), QStringLiteral("SnapShot_*.png")).size(), 1);
+        QCOMPARE(QImage(dir.filePath(filesLike(dir.path(), QStringLiteral("SnapShot_*.png")).first())).size(), QSize(256, 192));  // the picture
+        QVERIFY(texts(log).contains(QStringLiteral("Snapshot Has Been Saved To Path Location.")));
+        session.close();
+    }
 };
 
 QTEST_MAIN(TestCaptures)

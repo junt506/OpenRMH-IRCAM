@@ -77,6 +77,8 @@ void PeriodicTriggers::toggle() {
 QStringList PeriodicTriggers::functionNames() { return AlarmsModel::actionNames(); }  // PeriodicTriggerEventFuncStrings: the same list
 
 void PeriodicTriggers::tick() {
+    std::array<bool, kPeriodicTriggerCount> wasEnabled{};
+    for (int i = 0; i < kPeriodicTriggerCount; i++) wasEnabled[std::size_t(i)] = events_[std::size_t(i)].enabled;
     const PeriodicTick t = periodicTriggerTick(events_);
     for (const auto& [index, action] : t.fired)
         if (act_) act_(action);
@@ -84,7 +86,12 @@ void PeriodicTriggers::tick() {
         timer_.stop();
         if (log_) log_->writeLine("No Periodic Trigger Events Are Enabled...", StatusType::Warning);
     }
-    save();
+    // Only an event that disabled itself changes what is remembered; the countdowns are not saved.
+    for (int i = 0; i < kPeriodicTriggerCount; i++)
+        if (wasEnabled[std::size_t(i)] != events_[std::size_t(i)].enabled) {
+            save();
+            break;
+        }
     emit changed();
 }
 

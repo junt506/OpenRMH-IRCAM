@@ -74,13 +74,14 @@ stopped, and switches itself off when no event is enabled. Message: "No Periodic
 
 - The Plots screen (the live 2D plot, the data sets' colours and line widths): a later plan.
 - "Thermal Sensor Drift" needs the camera's drift calibration, which is not ported. Until it is, that source logs
-  "N/A".
+  "NaN".
 
 ## Decided
 
 - **`ReadingSources` (app):** the value of an alarm source or a data-log source, read from the last frame
-  (max/min/avg/centre) and from `MeasurementModel` (spots, lines, ROIs, the cursor). An absent element is NaN, which
-  triggers a Window alarm, as the original's zeroed arrays would; it is written as "NaN" in the log.
+  (max/min/avg/centre) and from `MeasurementModel` (spots, lines, ROIs, the cursor). As the original's arrays (never
+  cleared), an element reads 0 before it first exists and its last value after it is removed; the cursor likewise
+  (final review, 2026-12-13).
 - **`AlarmsModel`:** the five alarms, sound and trigger events, built on the core state machines.
 - **`PeriodicTriggers`:** the five events, built on `periodicTriggerTick`.
 - **`DataLogger`:** a `QTimer` (`Qt::PreciseTimer`) at the interval runs the core `DataLogSession`; rows are appended to

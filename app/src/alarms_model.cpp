@@ -3,10 +3,19 @@
 #include "alarms_model.h"
 
 #include <algorithm>
-#include <cmath>
 
 #include <QApplication>
 #include <QSettings>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 #include "live_session.h"
 #include "reading_sources.h"
@@ -14,6 +23,9 @@
 
 namespace ircam::app {
 namespace {
+
+// ThermalCameraGUI.h's designer defaults: Maximum Temp, Minimum Temp, Center Temp, Temp Point 1, Temp Point 2.
+constexpr int kDefaultSources[5] = {0, 1, 3, 4, 5};
 
 QString key(int alarm, const char* field) { return QStringLiteral("alarms/%1/%2").arg(alarm).arg(QLatin1String(field)); }
 
@@ -25,7 +37,7 @@ AlarmsModel::AlarmsModel(LiveSession* session, ReadingSources* sources, StatusLo
     for (int i = 0; i < kAlarmCount; i++) {
         TemperatureAlarm& a = alarms_[std::size_t(i)];
         a.enabled = s.value(key(i, "enabled"), false).toBool();
-        a.source = std::uint8_t(std::clamp(s.value(key(i, "source"), 0).toInt(), 0, kAlarmSourceCount - 1));
+        a.source = std::uint8_t(std::clamp(s.value(key(i, "source"), kDefaultSources[i]).toInt(), 0, kAlarmSourceCount - 1));
         a.type = std::uint8_t(std::clamp(s.value(key(i, "type"), int(AlarmAbove)).toInt(), 0, 2));
         a.low = s.value(key(i, "low"), 10.0).toFloat();
         a.high = s.value(key(i, "high"), 60.0).toFloat();
@@ -34,8 +46,13 @@ AlarmsModel::AlarmsModel(LiveSession* session, ReadingSources* sources, StatusLo
     sound_ = s.value(QStringLiteral("alarms/sound"), false).toBool();
     triggerEvents_ = s.value(QStringLiteral("alarms/triggerEvents"), false).toBool();
     triggerInterval_ = std::clamp(s.value(QStringLiteral("alarms/triggerInterval"), 1.0).toDouble(), 0.1, 7200.0);
-    // The platform alert (System::Media::SystemSounds::Hand in the original).
+    // The platform alert: System::Media::SystemSounds::Hand in the original (MessageBeep(MB_ICONHAND) on Windows);
+    // elsewhere the desktop's bell, which some Wayland desktops leave silent.
+#ifdef _WIN32
+    beep_ = [] { MessageBeep(MB_ICONHAND); };
+#else
     beep_ = [] { QApplication::beep(); };
+#endif
     connect(session_, &LiveSession::frameProcessed, this, &AlarmsModel::update);  // RMH_ThermalViewer_MonitorEnabledTempAlarmsStatus
     connect(&triggerTimer_, &QTimer::timeout, this, &AlarmsModel::fire);
     soundTimer_.setInterval(2000);  // AlarmSoundTimer
@@ -58,7 +75,7 @@ QVariantList AlarmsModel::alarms() const {
                            {QStringLiteral("triggered"), a.enabled && a.triggered},
                            {QStringLiteral("executed"), a.actionExecuted},
                            // RMH_ThermalViewer_UpdateTempAlarmsStatusLabels ("Triggered!" red, "Normal" white).
-                           {QStringLiteral("status"), !a.enabled ? QString() : a.triggered ? QStringLiteral("Triggered!") : QStringLiteral("Normal")}};
+                           {QStringLiteral("status"), a.enabled && a.triggered ? QStringLiteral("Triggered!") : QStringLiteral("Normal")}};
     return out;
 }
 
@@ -81,8 +98,8 @@ void AlarmsModel::set(int alarm, const QString& field, const QVariant& value) {
     } else {
         return;
     }
+    a.triggered = false;  // the original's change handlers: "Normal" until the next frame is evaluated
     save();
-    update();
     emit changed();
 }
 

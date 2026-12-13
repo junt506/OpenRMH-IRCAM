@@ -66,7 +66,8 @@ Press **V**: Spectacle should open in "record a region" mode.
    With the action "Save Snapshot" and "Run the alarms' actions" on, one snapshot is saved; RESET allows another.
 2. **Periodic trigger:** enable Event 1 with "Save Snapshot" every 5 s and press **P** on the live screen. A snapshot
    is saved every 5 s; press P again to stop.
-3. **Data logging:** in Settings → DATA LOGGING, tick Data set 1 (Maximum Temp), then press **M** on the live screen.
+3. **Data logging:** Data sets 1–3 (Maximum, Minimum, Center Temp) are ticked by default, as in the original. Press
+   **M** on the live screen.
    - LOG 0:xx counts up;
    - after the duration (1 min by default), or after **N**, a `DataLogSession_….txt` file is on your Desktop.
 

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 #include "reading_sources.h"
 
+#include <cmath>
 #include <limits>
 
 #include "ircam/live_pipeline.h"
@@ -140,14 +141,27 @@ double ReadingSources::frameValue(int which) const {
     }
 }
 
-double ReadingSources::element(int kind, int index, const char* key) const {
-    if (!measurements_) return kNaN;
-    const QVariantMap e = kind == 0 ? measurements_->spot(index) : kind == 1 ? measurements_->line(index) : measurements_->roi(index);
-    if (!e.value(QStringLiteral("active")).toBool()) return kNaN;
-    return e.value(QLatin1String(key)).toDouble();
+double ReadingSources::held(int slot, double now) const {
+    if (!std::isnan(now)) {
+        last_[slot] = now;
+        return now;
+    }
+    return last_.value(slot, 0.0);
 }
 
-double ReadingSources::cursor() const { return measurements_ ? measurements_->cursorValue() : kNaN; }
+// The original read its TempPointsTemperatures / line / ROI arrays, which removing an element never cleared.
+double ReadingSources::element(int kind, int index, const char* key) const {
+    const int stat = key[0] == 'v' ? 0 : key[1] == 'a' ? 1 : key[1] == 'i' ? 2 : 3;  // value, max, min, average
+    const int slot = (kind * 16 + index) * 4 + stat;
+    double now = kNaN;
+    if (measurements_) {
+        const QVariantMap e = kind == 0 ? measurements_->spot(index) : kind == 1 ? measurements_->line(index) : measurements_->roi(index);
+        if (e.value(QStringLiteral("active")).toBool()) now = e.value(QLatin1String(key)).toDouble();
+    }
+    return held(slot, now);
+}
+
+double ReadingSources::cursor() const { return held(-1, measurements_ ? measurements_->cursorValue() : kNaN); }
 
 // 0-3 frame, 4-13 spots 1-10, 14-23 line 1-5 max/min, 24-43 ROI 1-10 max/min, 44 mouse position.
 double ReadingSources::alarmValue(int s) const {

@@ -262,7 +262,10 @@ std::vector<std::uint8_t> CaptureController::legacyFrameBuffer() const {
 void CaptureController::snapshot() {
     const QDateTime now = QDateTime::currentDateTime();
     const QString folder = snapshotFolder_;
-    auto savePanel = [this, now, folder](const QImage& image) {
+    auto savePanel = [this, now, folder](const QImage& grabbed) {
+        // Off the live screen (an alarm or a periodic trigger while Settings is open) there is no panel to grab: the
+        // clean picture is saved instead, as the original's snapshot never depended on what the window showed.
+        const QImage image = grabbed.isNull() ? cleanPicture() : grabbed;
         const QString path = QDir(folder).filePath(QStringLiteral("SnapShot_%1.png").arg(QString::fromStdString(formatFileTimestamp(toLocal(now)))));
         const bool ok = !image.isNull() && image.save(path, "PNG");
         writeLine(ok ? QStringLiteral("Snapshot Has Been Saved To Path Location.") : QStringLiteral("Could Not Save The Snapshot To Path Location!"),
@@ -366,14 +369,20 @@ void CaptureController::onFrame() {
         });
         return;
     }
-    // Clean: the original's ProcessedThermalImage (its CPU palette lookup, the dual box included) at the sensor size.
+    const QImage image = cleanPicture();
+    if (!image.isNull()) writeVideoFrame(image);
+}
+
+// The original's ProcessedThermalImage (its CPU palette lookup, the dual box included) at the sensor size.
+QImage CaptureController::cleanPicture() const {
+    LivePipeline* pipe = session_->pipeline();
+    if (!pipe) return {};
     const LiveFrame& f = pipe->frame();
-    QRectF box = session_->dualBox();
+    const QRectF box = session_->dualBox();
     const auto rgb = toEightBit(pipe->mapCpu(unsigned(std::lround(box.x())), unsigned(std::lround(box.y())), unsigned(std::lround(box.width())),
                                              unsigned(std::lround(box.height()))));
-    if (rgb.size() != std::size_t(f.width) * f.height * 3) return;
-    const QImage image(rgb.data(), int(f.width), int(f.height), int(f.width) * 3, QImage::Format_RGB888);
-    writeVideoFrame(image.copy());
+    if (f.width == 0 || rgb.size() != std::size_t(f.width) * f.height * 3) return {};
+    return QImage(rgb.data(), int(f.width), int(f.height), int(f.width) * 3, QImage::Format_RGB888).copy();
 }
 
 // RMH_ThermalViewer_StartStopVideoRecording (RecordingButton): start opens "Recording_HHmmssddMMyyyy.avi" (MJPG)
