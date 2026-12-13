@@ -92,6 +92,7 @@ bool LiveSession::open(std::unique_ptr<cam::ICameraBackend> backend, const cam::
     timer_.start();
     emit stateChanged();
     emit statsChanged();
+    emit opened();  // everything in place (the backend too): a camera or a RAW file is open
     return true;
 }
 
@@ -305,6 +306,27 @@ void LiveSession::tick() {
         emit statsChanged();
     }
     if (processPendingFrame()) emit frameProcessed();
+}
+
+CameraConfig LiveSession::cameraConfig() const {
+    if (!camera_) return {};
+    return CameraConfig{camera_->TemperatureCorrectionSetting, camera_->AmbientTemperatureSetting, camera_->ReflectedTemperatureSetting,
+                        camera_->HumiditySetting,              camera_->EmissivitySetting,         camera_->DistanceSetting};
+}
+
+bool LiveSession::applyCameraConfig(const CameraConfig& c) {
+    if (!camera_ || !pipeline_) return false;
+    camera_->TemperatureCorrectionSetting = c.correction;
+    camera_->AmbientTemperatureSetting = c.ambientC;
+    camera_->ReflectedTemperatureSetting = c.reflectedC;
+    camera_->HumiditySetting = c.humidity;
+    camera_->EmissivitySetting = c.emissivity;
+    camera_->DistanceSetting = c.distance;
+    // RMH_IRThermalCamera_SaveConfigParametersToCamera writes nothing for pools 2 and 4 (the P2); then
+    // RMH_IRThermalCamera_GenerateThermoGrapicLookUpTable, here with the next frame (its calibration metadata).
+    lutPending_ = true;
+    emit cameraConfigChanged();
+    return true;
 }
 
 QString LiveSession::statusText() const {

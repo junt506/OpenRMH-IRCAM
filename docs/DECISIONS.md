@@ -448,3 +448,24 @@ handling (`core/plot2d`). Design: `docs/superpowers/specs/2026-12-13-plots-desig
 
 **Consequences.** 41 more legacy handlers are ported (213 of 370). The original's session presets (which also held the
 colours) are still to come.
+
+## ADR-027 — Camera configuration and the Emissivity table (2026-12-13)
+
+**Context.** The original's Thermal Camera Configuration (six values; READ, SET, RECOVER DEFAULT) and its Emissivity
+table set the values its temperature calculation uses. For the P2 (pool 4) nothing is written to the camera: SET only
+regenerates the thermographic table (`RMH_IRThermalCamera_GenerateThermoGrapicLookUpTable`). Design:
+`docs/superpowers/specs/2026-12-13-camera-config-design.md`.
+
+**Decision.**
+- **`LiveSession::applyCameraConfig`** writes the six settings into the camera and regenerates the table with the next
+  frame (its calibration metadata), so a single trigger while stopped already uses it.
+- **`CameraConfigModel`** holds the boxes as the user sees them (ambient / reflected in the unit, the original's
+  conversions back, 0.55556 for °F), with the original's ranges, defaults and messages; enabled while a camera is open.
+  READ shows what the camera reports (the P2: the defaults) and applies nothing until SET. D35 fixed.
+- **Settings → THERMAL CAMERA CONFIGURATION** and **Rail → EMISSIVITY** (77 materials, a search field, POP OUT).
+- The P2's emissivity correction stays the original's (linear in °C); its direction is an open question for the owner
+  (PROGRESS, open question 3).
+
+**Consequences.** 9 more legacy handlers are ported (222 of 370). Calibration (auto shutter, sensor drift) waits for
+the P2 vendor commands (HC-4).
+

@@ -26,6 +26,17 @@
 
 namespace ircam::app {
 
+// The Thermal Camera Configuration (CameraConfigNumericUpDowns, IRCamera's settings): temperatures in °C.
+// Defaults: _IRThermalCameraDefault_* (RMH_SupportedIRCameras_Resources.h).
+struct CameraConfig {
+    float correction = 0.0f;
+    float ambientC = 25.1f;
+    float reflectedC = 25.1f;
+    float humidity = 0.45f;
+    float emissivity = 0.98f;
+    float distance = 1.0f;
+};
+
 class LiveSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString statusText READ statusText NOTIFY statsChanged)
@@ -71,6 +82,11 @@ public:
     void setRunning(bool run);  // Run/Stop: when stopped, frames are dropped and the last one stays
     void triggerSingleFrame();  // RMH_ThermalViewer_TriggerLiveViewSingleFrameCapture: stop after the next frame
     bool singleFramePending() const { return singleTrigger_; }
+
+    // The camera's configuration (defaults without a camera), and SET (RMH_ThermalViewer_SetCameraConfigParameters):
+    // the settings, then the thermographic look-up table regenerated with the next frame. False without a camera.
+    CameraConfig cameraConfig() const;
+    bool applyCameraConfig(const CameraConfig& config);
 
     LiveViewSettings& settings() { return settings_; }
     const LiveViewSettings& settings() const { return settings_; }
@@ -175,6 +191,8 @@ signals:
     void cameraError(const QString& message);             // "Connection To The Thermal Camera Was Lost!"
     void stateChanged();                                  // running, single trigger or unit changed
     void statsChanged();                                  // fps / lost updated (twice a second)
+    void cameraConfigChanged();
+    void opened();  // at the end of open(), the backend in place
 
 private:
     void tick();
