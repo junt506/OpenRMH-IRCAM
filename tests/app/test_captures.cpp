@@ -57,6 +57,25 @@ CaptureController::Grabber fakeGrabber(int* calls = nullptr, bool* lastWithBar =
     };
 }
 
+struct VideoInfo {
+    std::uint64_t frames = 0;
+    std::uint32_t compression = 0;
+    QSize firstSize, lastSize;
+};
+
+VideoInfo readVideo(const QString& path) {
+    VideoInfo v;
+    ircam::avi::Reader r;
+    if (!r.open(path.toStdString())) return v;
+    v.frames = r.frameCount();
+    v.compression = r.format().compression;
+    std::vector<std::uint8_t> bytes;
+    if (v.frames > 0 && r.readFrame(0, bytes)) v.firstSize = QImage::fromData(QByteArray(reinterpret_cast<const char*>(bytes.data()), qsizetype(bytes.size())), "JPG").size();
+    if (v.frames > 0 && r.readFrame(v.frames - 1, bytes))
+        v.lastSize = QImage::fromData(QByteArray(reinterpret_cast<const char*>(bytes.data()), qsizetype(bytes.size())), "JPG").size();
+    return v;
+}
+
 }  // namespace
 
 class TestCaptures : public QObject {
@@ -218,6 +237,129 @@ private slots:
         }
         QVERIFY(texts(log).contains(QStringLiteral("Full Frame Temperature Data CSV, Has Been Saved To Path.")));
         QTRY_VERIFY(session.running());  // the live view runs again afterwards, as the original's
+        session.close();
+        QSettings().clear();
+    }
+    void recordingWritesBothFiles() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        QSignalSpy changed(&c, &CaptureController::recordingChanged);
+        c.toggleRecording();
+        QVERIFY(c.recording());
+        QCOMPARE(changed.size(), 1);
+        QVERIFY(texts(log).contains(QStringLiteral("Video Recording Has Started.")));
+        QTest::qWait(2000);
+        QVERIFY(c.recordedFrames() > 20);
+        QVERIFY(c.recordingSeconds() > 1.5);
+        c.toggleRecording();
+        QVERIFY(!c.recording());
+        QVERIFY(texts(log).contains(QStringLiteral("Video Recording Has Stopped.")));
+        const QStringList videos = filesLike(dir.path(), QStringLiteral("Recording_*.avi"));
+        QCOMPARE(videos.size(), 1);
+        QVERIFY2(QRegularExpression(QStringLiteral("^Recording_\\d{14}\\.avi$")).match(videos.first()).hasMatch(), qPrintable(videos.first()));
+        const VideoInfo v = readVideo(dir.filePath(videos.first()));
+        QCOMPARE(v.compression, ircam::avi::fourcc('M', 'J', 'P', 'G'));
+        QVERIFY2(v.frames >= 30 && v.frames <= 60, qPrintable(QString::number(v.frames)));
+        QCOMPARE(v.firstSize, QSize(256, 192));  // the clean picture, at the sensor size
+        const QStringList raws = filesLike(dir.path(), QStringLiteral("RAWRecording_*.avi"));
+        QCOMPARE(raws.size(), 1);
+        ircam::RawRecordingReader reader;
+        const auto analysis = ircam::openRecordingFile(reader, dir.filePath(raws.first()).toStdString());
+        QVERIFY(analysis.has_value());  // opens for analysis
+        QCOMPARE(std::uint64_t(analysis->info.NumberOfFrames), v.frames);
+        session.close();
+        QSettings().clear();
+    }
+
+    void recordingDecimates() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        c.setRecordingFps(5);  // every fifth frame of a 25 fps camera
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        const auto before = session.framesProcessed();
+        c.toggleRecording();
+        QTest::qWait(2000);
+        c.toggleRecording();
+        const auto seen = session.framesProcessed() - before;
+        const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).first()));
+        QVERIFY2(std::abs(double(v.frames) - double(seen) / 5.0) <= 2.0, qPrintable(QStringLiteral("%1 of %2").arg(v.frames).arg(seen)));
+        session.close();
+        QSettings().clear();
+    }
+
+    void recordingWithoutRaw() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        c.setRawRecording(false);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.toggleRecording();
+        c.setRawRecording(true);  // ignored while recording
+        QVERIFY(!c.rawRecording());
+        QTest::qWait(300);
+        c.toggleRecording();
+        QCOMPARE(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).size(), 1);
+        QVERIFY(filesLike(dir.path(), QStringLiteral("RAWRecording_*.avi")).isEmpty());
+        session.close();
+        QSettings().clear();
+    }
+
+    void asSeenUsesTheGrabberAtOneSize() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        c.setRecordedView(CaptureController::AsSeen);
+        int calls = 0;
+        c.setGrabber([&calls](bool, std::function<void(const QImage&)> done) {  // the window resized half way through
+            QImage img(calls++ < 10 ? QSize(40, 30) : QSize(80, 64), QImage::Format_RGB888);
+            img.fill(Qt::green);
+            done(img);
+        });
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.toggleRecording();
+        QTest::qWait(1500);
+        c.toggleRecording();
+        QVERIFY(calls > 10);
+        const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).first()));
+        QVERIFY(v.frames > 10);
+        QCOMPARE(v.firstSize, QSize(40, 30));
+        QCOMPARE(v.lastSize, QSize(40, 30));  // one frame size for the whole file
+        session.close();
+        QSettings().clear();
+    }
+
+    void cameraLossClosesTheFiles() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.toggleRecording();
+        QTest::qWait(400);
+        QVERIFY(QMetaObject::invokeMethod(&session, "cameraError", Q_ARG(QString, QStringLiteral("Connection To The Thermal Camera Was Lost!"))));
+        QVERIFY(!c.recording());
+        const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).first()));
+        QVERIFY(v.frames > 0);  // closed and readable
+        c.toggleRecording();    // and a new recording can start
+        QVERIFY(c.recording());
+        c.toggleRecording();
         session.close();
         QSettings().clear();
     }

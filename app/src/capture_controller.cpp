@@ -3,7 +3,9 @@
 #include "capture_controller.h"
 
 #include <algorithm>
+#include <cmath>
 #include <ctime>
+#include <filesystem>
 
 #include <QBuffer>
 #include <QDateTime>
@@ -66,9 +68,18 @@ CaptureController::CaptureController(LiveSession* session, StatusLog* log, QObje
     csvDelimiter_ = std::clamp(s.value(QStringLiteral("captures/csvDelimiter"), 0).toInt(), 0, 4);
     recordedView_ = std::clamp(s.value(QStringLiteral("captures/recordedView"), int(Clean)).toInt(), int(Clean), int(AsSeen));
     connect(session_, &LiveSession::frameProcessed, this, &CaptureController::onFrame);
+    // The recording ends (its files closed and playable) when the camera is lost, changed or closed.
+    connect(session_, &LiveSession::cameraError, this, &CaptureController::stopRecording);
+    connect(session_, &LiveSession::pipelineChanged, this, &CaptureController::stopRecording);
+    connect(session_, &LiveSession::stateChanged, this, [this] {
+        if (recording_ && !session_->isOpen()) stopRecording();
+    });
 }
 
-CaptureController::~CaptureController() = default;
+CaptureController::~CaptureController() {
+    if (video_) video_->close();
+    if (raw_) raw_->close();
+}
 
 void CaptureController::save() const {
     QSettings s;
@@ -244,12 +255,120 @@ void CaptureController::writeTemperatures() {
 
 void CaptureController::onFrame() {
     if (temperaturesPending_) writeTemperatures();
+    if (!recording_) return;
+    // RMH_ThermalViewer_WriteDataToVideoRecordingFilesSequence: every (FrameRate / RecordingFrameRateSetValue)-th frame
+    // (unsigned division, as the original's counter).
+    LivePipeline* pipe = session_->pipeline();
+    if (!pipe) return;
+    const unsigned every = unsigned(pipe->camera()->FrameRate) / unsigned(recordingFps_);
+    if (unsigned(++frameCounter_) < every) return;
+    frameCounter_ = 0;
+    if (raw_ && raw_->isOpen()) raw_->write(legacyFrameBuffer());
+    if (recordedView_ == AsSeen && grabber_) {
+        if (grabInFlight_) return;  // at most one grab at a time: a slow grab drops frames, never queues them
+        grabInFlight_ = true;
+        grabber_(includeColourBar_, [this](const QImage& image) {
+            grabInFlight_ = false;
+            if (recording_ && !image.isNull()) writeVideoFrame(image);
+        });
+        return;
+    }
+    // Clean: the original's ProcessedThermalImage (its CPU palette lookup, the dual box included) at the sensor size.
+    const LiveFrame& f = pipe->frame();
+    QRectF box = session_->dualBox();
+    const auto rgb = toEightBit(pipe->mapCpu(unsigned(std::lround(box.x())), unsigned(std::lround(box.y())), unsigned(std::lround(box.width())),
+                                             unsigned(std::lround(box.height()))));
+    if (rgb.size() != std::size_t(f.width) * f.height * 3) return;
+    const QImage image(rgb.data(), int(f.width), int(f.height), int(f.width) * 3, QImage::Format_RGB888);
+    writeVideoFrame(image.copy());
 }
 
-void CaptureController::toggleRecording() {}
-void CaptureController::startRecording() {}
-void CaptureController::stopRecording() {}
-void CaptureController::writeVideoFrame(const QImage&) {}
+// RMH_ThermalViewer_StartStopVideoRecording (RecordingButton): start opens "Recording_HHmmssddMMyyyy.avi" (MJPG)
+// and, when on, "RAWRecording_HHmmssddMMyyyy.avi"; stop closes them.
+void CaptureController::toggleRecording() {
+    if (recording_) stopRecording();
+    else startRecording();
+}
+
+void CaptureController::startRecording() {
+    LivePipeline* pipe = session_->pipeline();
+    if (!pipe) return;
+    const QDateTime now = QDateTime::currentDateTime();
+    const LocalTime t = toLocal(now);
+    const std::string stamp = formatFileTimestamp(t);  // HHmmssfffddMMyyyy; the recordings drop the milliseconds
+    const QString name = QString::fromStdString(stamp.substr(0, 6) + stamp.substr(9));
+    videoPath_ = QDir(recordingFolder_).filePath(QStringLiteral("Recording_%1.avi").arg(name));
+    videoSize_ = QSize();
+    video_.reset();
+    raw_.reset();
+    if (rawRecording_) {
+        auto& cam = *pipe->camera();
+        raw_ = std::make_unique<RawRecordingWriter>();
+        const auto rawPath = std::filesystem::path(recordingFolder_.toStdString()) / rawRecordingFileName(t);
+        if (!raw_->open(rawPath, cam.FrameWidth, cam.FrameHeight, std::uint32_t(recordingFps_))) raw_.reset();
+    }
+    // The video file opens with its first frame (its size: the sensor's, or the first grab's).
+    if (!QDir(recordingFolder_).exists() || (rawRecording_ && !raw_)) {
+        raw_.reset();
+        writeLine(QStringLiteral("Could Not Start The Video Recording In The Recording Path Location!"), kError);
+        return;
+    }
+    recording_ = true;
+    rawOpen_ = raw_ != nullptr;
+    frameCounter_ = 0;
+    recordedFrames_ = 0;
+    grabInFlight_ = false;
+    clock_.start();
+    writeLine(QStringLiteral("Video Recording Has Started."), kSuccess);
+    emit recordingChanged();
+    emit recordingProgress();
+}
+
+void CaptureController::stopRecording() {
+    if (!recording_) return;
+    recording_ = false;
+    if (video_) video_->close();
+    if (raw_) raw_->close();
+    video_.reset();
+    raw_.reset();
+    rawOpen_ = false;
+    writeLine(QStringLiteral("Video Recording Has Stopped."), kWarning);
+    emit recordingChanged();
+    emit recordingProgress();
+}
+
+// One MJPG frame (JPEG quality 90), at the first frame's size for the whole file.
+void CaptureController::writeVideoFrame(const QImage& image) {
+    if (!video_) {
+        videoSize_ = QSize(image.width() & ~1, image.height() & ~1);  // even sizes, as video players like
+        if (videoSize_.isEmpty()) return;
+        avi::VideoFormat fmt;
+        fmt.width = std::uint32_t(videoSize_.width());
+        fmt.height = std::uint32_t(videoSize_.height());
+        fmt.rate = std::uint32_t(recordingFps_);
+        fmt.handler = fmt.compression = avi::fourcc('M', 'J', 'P', 'G');
+        fmt.bitCount = 24;
+        fmt.frameBytes = fmt.width * fmt.height * 3;
+        video_ = std::make_unique<avi::Writer>();
+        avi::Writer::Options options;
+        options.software = "IRCAM Thermal Viewer";
+        if (!video_->open(videoPath_.toStdString(), fmt, options)) {
+            video_.reset();
+            writeLine(QStringLiteral("Could Not Start The Video Recording In The Recording Path Location!"), kError);
+            stopRecording();
+            return;
+        }
+    }
+    const QImage frame = image.size() == videoSize_ ? image : image.scaled(videoSize_, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    QByteArray jpeg;
+    QBuffer buffer(&jpeg);
+    buffer.open(QIODevice::WriteOnly);
+    if (!frame.convertToFormat(QImage::Format_RGB888).save(&buffer, "JPG", 90)) return;
+    if (video_->writeFrame(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(jpeg.constData()), std::size_t(jpeg.size())))) {
+        recordedFrames_++;
+        emit recordingProgress();
+    }
+}
 void CaptureController::openScreenRecorder() {}
 
 }  // namespace ircam::app
