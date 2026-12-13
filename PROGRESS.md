@@ -445,6 +445,21 @@ Decision: ADR-024.
 - **Next:** the Settings sections still pending (camera configuration, calibration, alarms, triggers, logging,
   sessions), then Plots, Emissivity, Statistics and the dialogs, then 3D Surface.
 
+### Alarms, periodic triggers and data logging (2026-12-13, branch `port/alarms-logging`)
+Design: `docs/superpowers/specs/2026-12-13-alarms-logging-design.md`. Plan:
+`docs/superpowers/plans/2026-12-13-alarms-logging.md`. Decision: ADR-025.
+- **Settings → TEMPERATURE ALARMS:**
+  - five alarms, each with a source, a type (Above, Below, Window), low and high thresholds, an action, a status and
+    RESET;
+  - sound;
+  - run the actions every n seconds.
+- **Settings → PERIODIC TRIGGERS:** five events, each with a function, an interval and "disable after"; P starts the
+  timer.
+- **Settings → DATA LOGGING:** folder, interval, duration, separator, ten data sets, and Start (M) / Stop (N).
+- **The live screen:** a red ALARM chip and a LOG time chip in the status pill.
+- **Next:** the Plots screen (the live 2D plot of the logged data sets), Emissivity, Statistics and the dialogs; the
+  camera configuration and calibration (with HC-4).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

@@ -16,6 +16,8 @@ namespace ircam::app {
 class LiveSession;
 class MeasurementModel;
 class CaptureController;
+class PeriodicTriggers;
+class DataLogger;
 class StatusLog;
 
 class ToolController : public QObject {
@@ -45,6 +47,7 @@ public:
     // The spots/lines/ROIs/cursor the add tools act on (4, 5, 7, 8). Without one those tools count as not ported.
     void setMeasurements(MeasurementModel* measurements);
     void setCaptures(CaptureController* captures);  // the snapshot, recording, CSV and capture-tool buttons
+    void setAutomation(PeriodicTriggers* periodic, DataLogger* logger);  // P (the periodic trigger timer), M / N (logging)
 
 signals:
     void changed();
@@ -56,6 +59,8 @@ private:
     LiveSession* session_;
     MeasurementModel* measurements_ = nullptr;
     CaptureController* captures_ = nullptr;
+    PeriodicTriggers* periodic_ = nullptr;
+    DataLogger* logger_ = nullptr;
     StatusLog* log_;
     Unit unit_ = Unit::Celsius;
     bool single_ = false;

@@ -17,6 +17,10 @@
 #include "capture_controller.h"
 #include "playback_model.h"
 #include "captures_model.h"
+#include "alarms_model.h"
+#include "data_logger.h"
+#include "periodic_triggers.h"
+#include "reading_sources.h"
 #include "source_catalog.h"
 #include "status_log.h"
 #include "tool_controller.h"
@@ -51,6 +55,9 @@ public:
     CaptureController& captures() { return captures_; }
     PlaybackModel& playback() { return playback_; }
     CapturesModel& captureFiles() { return captureFiles_; }
+    AlarmsModel& alarms() { return alarms_; }
+    PeriodicTriggers& periodic() { return periodic_; }
+    DataLogger& logger() { return logger_; }
 
 private:
     LiveSession session_;
@@ -64,6 +71,11 @@ private:
     CaptureController captures_{&session_, &log_};
     PlaybackModel playback_{&session_};
     CapturesModel captureFiles_{&captures_};
+    ReadingSources readings_{&session_, &measurements_};
+    AlarmsModel alarms_{&session_, &readings_, &log_};
+    PeriodicTriggers periodic_{&session_, &log_};
+    DataLogger logger_{&session_, &readings_, &log_};
+    void performAction(int action);  // an alarm's or a periodic event's action (RMH_ThermalViewer_ExecuteTriggerEventIndex)
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;
     QObject* hotkeys_ = nullptr;

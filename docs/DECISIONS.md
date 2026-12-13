@@ -395,3 +395,35 @@ window to the Captures screen ("open, play back, analyse"). Design: `docs/superp
 
 **Consequences.** Recordings can be played back, stepped and measured frame by frame, as in the original. 8 more legacy
 handlers are ported (97 of 370).
+
+## ADR-025 — Temperature alarms, periodic triggers and data logging (2026-12-13)
+
+**Context.** The original's settings window has five temperature alarms, five periodic trigger events and data
+logging (up to ten data sets). The core already held their state machines (`ircam/alarms.h`,
+`ircam/data_logging.h`). Design: `docs/superpowers/specs/2026-12-13-alarms-logging-design.md`.
+
+**Decision.**
+- **`ReadingSources`** gives the value of each of the original's sources: 45 for alarms, 61 for data logging, in the
+  selected unit. As the original's arrays, which removing an element never cleared, an element reads 0 before it
+  first exists and its last value after it is removed (the cursor too). "Average Temp" logs the average (D34).
+  "Thermal Sensor Drift" is NaN until the drift calibration is ported.
+- **`AlarmsModel`:**
+  - checks every frame (Above, Below, Window);
+  - a trigger-event timer performs each triggered alarm's action once until its RESET;
+  - a 2-second sound timer uses the platform beep.
+- **`PeriodicTriggers`:** a 1-second timer, the P tool. An event's controls are locked while it is enabled. The timer
+  cannot start while live view is stopped, and stops when no event is left.
+- **`DataLogger`:** a precise timer at the interval appends a row to `DataLogSession_HHmmssfffddMMyyyy.txt` until the
+  duration (plus one interval) has passed, then ends silently, as the original. M starts it and N stops it.
+- **Actions:** start / stop logging, start / stop recording (nothing when already in that state), snapshot and the
+  temperature file.
+- **Remembered** in QSettings (the original used session presets). The original's lists, defaults, ranges and messages
+  are kept. New messages appear only where the original was silent (a folder that cannot be written).
+- **The live screen:** a red ALARM n chip and a LOG m:ss chip in the status pill.
+- **Snapshots off the live screen:** an alarm or a periodic trigger that fires while another screen is open saves the
+  clean picture (256×192), since there is no panel to grab.
+- **Typed values:** the Settings number boxes take decimals ("36.5", or "36,5") and commit on Enter or when the focus
+  leaves; KDE's control style, which this app follows on KDE, otherwise applied every keystroke.
+
+**Consequences.** 75 more legacy handlers are ported (172 of 370). The data sets' plot colours and line widths wait for
+the Plots screen.

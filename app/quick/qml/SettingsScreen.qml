@@ -12,6 +12,9 @@ Rectangle {
     property LiveSession session
     property TrackingModel tracking
     property CaptureController captures
+    property AlarmsModel alarms
+    property PeriodicTriggers periodic
+    property DataLogger logger
     property StatusLog statusLog
     property SourceCatalog sources
     property TrackerModel trackers
@@ -370,6 +373,311 @@ Rectangle {
                     model: settings.captures ? settings.captures.screenRecorders : []
                     currentIndex: settings.captures ? settings.captures.screenRecorder : 0
                     onActivated: (index) => settings.captures.screenRecorder = index
+                }
+            }
+
+            // Temperature alarms, periodic triggers and data logging (the original's ThermalCameraGUI sub-menus;
+            // alarms-logging design 2026-12-13).
+            component Small: Text {
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.text
+                font.family: Theme.numberFont
+                font.pixelSize: 12
+            }
+            // Two decimals in an integer SpinBox (value x 100), as the original's NumericUpDowns. The text takes a '.' or
+            // a ',' and an optional unit suffix (the default integer validator refused the '.': "36.5" became 365).
+            // What is typed stays as typed while the field has focus, and is committed (committed()) on Enter or when
+            // the focus leaves; the arrows and the wheel commit at once. KDE's desktop style sets the value on every
+            // keystroke and would otherwise turn "3" into "3.00" before the "6" (and set the alarm to 3 meanwhile).
+            component DecimalSpin: SpinBox {
+                id: decimal
+                property string suffix: ""
+                signal committed(real v)
+                readonly property bool typing: contentItem ? contentItem.activeFocus : false
+                function parse(t) {
+                    const n = parseFloat(String(t).replace(",", ".").replace(/[^0-9.\-]/g, ""))
+                    return isNaN(n) ? NaN : Math.round(n * 100)
+                }
+                readonly property var formatted: (v, locale) => (v / 100).toFixed(2) + suffix
+                readonly property var keepTyped: (v, locale) => decimal.parse(contentItem.text) === v ? contentItem.text : formatted(v, locale)
+                editable: true
+                validator: RegularExpressionValidator { regularExpression: /^\s*-?\d*([.,]\d{0,2})?\s*s?\s*$/ }
+                textFromValue: typing ? keepTyped : formatted
+                valueFromText: (t, locale) => {
+                    const n = decimal.parse(t)
+                    return isNaN(n) ? value : n
+                }
+                onValueModified: if (!typing || contentItem.text === formatted(value, locale)) committed(value / 100)
+                Connections {
+                    target: decimal.contentItem
+                    function onEditingFinished() {
+                        const n = decimal.parse(decimal.contentItem.text)
+                        if (!isNaN(n)) decimal.committed(Math.min(Math.max(n, decimal.from), decimal.to) / 100)
+                    }
+                }
+            }
+            component TempSpin: DecimalSpin {
+                from: -20000
+                to: 100000
+                stepSize: 10
+                width: 120
+            }
+            Heading { objectName: "settings.alarms"; text: "TEMPERATURE ALARMS" }
+            Repeater {
+                model: 5
+                Row {
+                    id: alarmRow
+                    required property int index
+                    readonly property var a: settings.alarms ? settings.alarms.alarms[index] : ({})
+                    spacing: 8
+                    CheckBox {
+                        objectName: "settings.alarm" + alarmRow.index + ".enabled"
+                        text: "Alarm " + (alarmRow.index + 1)
+                        checked: alarmRow.a.enabled === true
+                        onToggled: settings.alarms.set(alarmRow.index, "enabled", checked)
+                        font.family: Theme.numberFont
+                        font.pixelSize: 12
+                    }
+                    ComboBox {
+                        objectName: "settings.alarm" + alarmRow.index + ".source"
+                        width: 170
+                        model: settings.alarms ? settings.alarms.sourceNames : []
+                        currentIndex: alarmRow.a.source !== undefined ? alarmRow.a.source : 0
+                        onActivated: (i) => settings.alarms.set(alarmRow.index, "source", i)
+                    }
+                    ComboBox {
+                        objectName: "settings.alarm" + alarmRow.index + ".type"
+                        width: 100
+                        model: settings.alarms ? settings.alarms.typeNames : []
+                        currentIndex: alarmRow.a.type !== undefined ? alarmRow.a.type : 0
+                        onActivated: (i) => settings.alarms.set(alarmRow.index, "type", i)
+                    }
+                    Small { text: "Low" }
+                    TempSpin {
+                        objectName: "settings.alarm" + alarmRow.index + ".low"
+                        value: Math.round((alarmRow.a.low !== undefined ? alarmRow.a.low : 10) * 100)
+                        onCommitted: (v) => settings.alarms.set(alarmRow.index, "low", v)
+                    }
+                    Small { text: "High" }
+                    TempSpin {
+                        objectName: "settings.alarm" + alarmRow.index + ".high"
+                        value: Math.round((alarmRow.a.high !== undefined ? alarmRow.a.high : 60) * 100)
+                        onCommitted: (v) => settings.alarms.set(alarmRow.index, "high", v)
+                    }
+                    ComboBox {
+                        objectName: "settings.alarm" + alarmRow.index + ".action"
+                        width: 190
+                        model: settings.alarms ? settings.alarms.actionNames : []
+                        currentIndex: alarmRow.a.action !== undefined ? alarmRow.a.action : 0
+                        onActivated: (i) => settings.alarms.set(alarmRow.index, "action", i)
+                    }
+                    Small {
+                        objectName: "settings.alarm" + alarmRow.index + ".status"
+                        width: 80
+                        text: alarmRow.a.status || ""
+                        color: alarmRow.a.triggered ? "#ff3030" : Theme.text
+                    }
+                    Button2 {
+                        objectName: "settings.alarm" + alarmRow.index + ".reset"
+                        text: "RESET"
+                        // Lit while its action has run (the original's lime border): RESET lets it run again.
+                        highlighted: alarmRow.a.executed === true
+                        onClicked: settings.alarms.reset(alarmRow.index)
+                    }
+                }
+            }
+            Row {
+                spacing: 14
+                CheckBox {
+                    objectName: "settings.alarmSound"
+                    text: "Sound while an alarm is triggered"
+                    checked: settings.alarms ? settings.alarms.sound : false
+                    onToggled: settings.alarms.sound = checked
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                CheckBox {
+                    objectName: "settings.alarmTriggerEvents"
+                    text: "Run the alarms' actions, every"
+                    checked: settings.alarms ? settings.alarms.triggerEvents : false
+                    onToggled: settings.alarms.triggerEvents = checked
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                DecimalSpin {
+                    objectName: "settings.alarmTriggerInterval"
+                    from: 10
+                    to: 720000
+                    stepSize: 10
+                    suffix: " s"
+                    value: settings.alarms ? Math.round(settings.alarms.triggerInterval * 100) : 100
+                    onCommitted: (v) => settings.alarms.triggerInterval = v
+                }
+            }
+
+            Heading { objectName: "settings.periodic"; text: "PERIODIC TRIGGERS (P)" }
+            Repeater {
+                model: 5
+                Row {
+                    id: periodicRow
+                    required property int index
+                    readonly property var e: settings.periodic ? settings.periodic.events[index] : ({})
+                    spacing: 8
+                    CheckBox {
+                        objectName: "settings.periodic" + periodicRow.index + ".enabled"
+                        text: "Event " + (periodicRow.index + 1)
+                        checked: periodicRow.e.enabled === true
+                        onToggled: settings.periodic.set(periodicRow.index, "enabled", checked)
+                        font.family: Theme.numberFont
+                        font.pixelSize: 12
+                    }
+                    ComboBox {
+                        objectName: "settings.periodic" + periodicRow.index + ".function"
+                        width: 190
+                        enabled: periodicRow.e.enabled !== true  // locked while enabled, as the original
+                        model: settings.periodic ? settings.periodic.functionNames : []
+                        currentIndex: periodicRow.e.function !== undefined ? periodicRow.e.function : 0
+                        onActivated: (i) => settings.periodic.set(periodicRow.index, "function", i)
+                    }
+                    Small { text: "every" }
+                    SpinBox {
+                        objectName: "settings.periodic" + periodicRow.index + ".interval"
+                        enabled: periodicRow.e.enabled !== true
+                        from: 1
+                        to: 100000
+                        editable: true
+                        value: periodicRow.e.interval !== undefined ? periodicRow.e.interval : 5
+                        onValueModified: settings.periodic.set(periodicRow.index, "interval", value)
+                    }
+                    Small { text: "s" }
+                    CheckBox {
+                        objectName: "settings.periodic" + periodicRow.index + ".disableAfter"
+                        enabled: periodicRow.e.enabled !== true
+                        text: "Disable after triggering"
+                        checked: periodicRow.e.disableAfter === true
+                        onToggled: settings.periodic.set(periodicRow.index, "disableAfter", checked)
+                        font.family: Theme.numberFont
+                        font.pixelSize: 12
+                    }
+                }
+            }
+            Small {
+                anchors.verticalCenter: undefined
+                text: settings.periodic && settings.periodic.running ? "The periodic trigger timer is running (P to stop)."
+                                                                      : "Start the timer with P or the Periodic Trigger tool (live view running)."
+                color: Theme.dim
+            }
+
+            Heading { objectName: "settings.logging"; text: "DATA LOGGING (M start, N stop)" }
+            Row {
+                spacing: 10
+                Small {
+                    objectName: "settings.logFolder"
+                    text: "Data logging files: " + (settings.logger ? settings.logger.folder : "-")
+                }
+                Button2 {
+                    objectName: "settings.chooseLogFolder"
+                    text: "CHANGE"
+                    onClicked: logDialog.open()
+                }
+            }
+            FolderDialog {
+                id: logDialog
+                title: "Data logging folder"
+                currentFolder: settings.logger && settings.captures ? settings.captures.folderUrl(settings.logger.folder) : ""
+                onAccepted: settings.logger.chooseFolder(settings.captures.localPath(selectedFolder))
+                onRejected: settings.logger.chooseFolder("")
+            }
+            Row {
+                spacing: 8
+                Small { text: "Interval" }
+                DecimalSpin {
+                    objectName: "settings.logInterval"
+                    from: 4
+                    to: 720000
+                    suffix: " s"
+                    value: settings.logger ? Math.round(settings.logger.interval * 100) : 4
+                    onCommitted: (v) => settings.logger.interval = v
+                }
+                Small { text: "Duration" }
+                SpinBox {
+                    objectName: "settings.logHours"
+                    from: 0
+                    to: 719
+                    editable: true
+                    value: settings.logger ? settings.logger.durationHours : 0
+                    onValueModified: settings.logger.setDuration(value, settings.logger.durationMinutes, settings.logger.durationSeconds)
+                }
+                Small { text: "h" }
+                SpinBox {
+                    objectName: "settings.logMinutes"
+                    from: 0
+                    to: 59
+                    editable: true
+                    value: settings.logger ? settings.logger.durationMinutes : 1
+                    onValueModified: settings.logger.setDuration(settings.logger.durationHours, value, settings.logger.durationSeconds)
+                }
+                Small { text: "m" }
+                SpinBox {
+                    objectName: "settings.logSeconds"
+                    from: 0
+                    to: 59
+                    editable: true
+                    value: settings.logger ? settings.logger.durationSeconds : 0
+                    onValueModified: settings.logger.setDuration(settings.logger.durationHours, settings.logger.durationMinutes, value)
+                }
+                Small { text: "s     Separator" }
+                ComboBox {
+                    objectName: "settings.logDelimiter"
+                    model: settings.captures ? settings.captures.csvDelimiterNames : []
+                    currentIndex: settings.logger ? settings.logger.csvDelimiter : 0
+                    onActivated: (i) => settings.logger.csvDelimiter = i
+                }
+            }
+            Grid {
+                columns: 2
+                columnSpacing: 24
+                rowSpacing: 4
+                Repeater {
+                    model: 10
+                    Row {
+                        id: setRow
+                        required property int index
+                        readonly property var d: settings.logger ? settings.logger.sets[index] : ({})
+                        spacing: 8
+                        CheckBox {
+                            objectName: "settings.logSet" + setRow.index + ".enabled"
+                            text: "Data set " + (setRow.index + 1)
+                            checked: setRow.d.enabled === true
+                            onToggled: settings.logger.setSet(setRow.index, "enabled", checked)
+                            font.family: Theme.numberFont
+                            font.pixelSize: 12
+                        }
+                        ComboBox {
+                            objectName: "settings.logSet" + setRow.index + ".source"
+                            width: 190
+                            model: settings.logger ? settings.logger.sourceNames : []
+                            currentIndex: setRow.d.source !== undefined ? setRow.d.source : 0
+                            onActivated: (i) => settings.logger.setSet(setRow.index, "source", i)
+                        }
+                    }
+                }
+            }
+            Row {
+                spacing: 10
+                Button2 {
+                    objectName: "settings.logStart"
+                    text: "START LOGGING"
+                    onClicked: settings.logger.start()
+                }
+                Button2 {
+                    objectName: "settings.logStop"
+                    text: "STOP"
+                    onClicked: settings.logger.stop()
+                }
+                Small {
+                    text: settings.logger && settings.logger.running ? "Logging: " + settings.logger.elapsedSeconds.toFixed(1) + " s" : ""
+                    color: Theme.lime
                 }
             }
 

@@ -120,6 +120,7 @@ public:
     Q_INVOKABLE void clearCursor();
     QString cursorLabel() const { return cursorEnabled_ && cursorValid_ ? cursorLabel_ : QString(); }
     QPointF cursorPos() const { return cursorPos_; }
+    double cursorValue() const;  // the cursor's reading in the selected unit; NaN while it shows none
 
     bool labelBackground() const { return labelBackground_; }
     void setLabelBackground(bool on);
@@ -167,6 +168,7 @@ private:
     std::array<bool, 3> refused_{};
     std::array<int, 3> selected_{{-1, -1, -1}};
     bool cursorEnabled_ = false, cursorValid_ = false, labelBackground_ = true;
+    double cursorValue_ = 0.0;
     QPointF cursorPos_;
     QString cursorLabel_;
     int revision_ = 0;

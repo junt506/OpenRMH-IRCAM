@@ -105,6 +105,7 @@ private:
     void save() const;
     void writeLine(const QString& text, int type);
     void saveRawSnapshot();
+    QImage cleanPicture() const;  // the clean picture at the sensor size; null without a frame
     void writeTemperatures();
     void startRecording();
     void stopRecording();

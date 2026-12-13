@@ -13,6 +13,8 @@ Item {
     property TrackingModel tracking
     property CaptureController captures
     property PlaybackModel playback
+    property AlarmsModel alarms
+    property DataLogger logger
     property alias image: image
 
     // The split view (LiveViewSplitContainer): the live view, and the zoom window beside it while split view is on,
@@ -220,7 +222,9 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: 14
-                width: Math.min(statusLine.implicitWidth + 28 + (recIndicator.visible ? recIndicator.width + 8 : 0), parent.width / 2 - 20)
+                readonly property real chipsWidth: (recIndicator.visible ? recIndicator.width + 8 : 0) + (alarmChip.visible ? alarmChip.width + 8 : 0) +
+                                                   (logChip.visible ? logChip.width + 8 : 0)
+                width: Math.min(statusLine.implicitWidth + 28 + chipsWidth, parent.width / 2 - 20)
                 height: statusLine.implicitHeight + 12
                 radius: height / 2
                 color: Qt.rgba(0.078, 0.082, 0.075, 0.82)
@@ -256,11 +260,47 @@ Item {
                         font.letterSpacing: 1.2
                     }
                 }
+                // A triggered alarm (red) and a running data-logging session (alarms-logging design 2026-12-13).
+                Row {
+                    anchors.left: recIndicator.visible ? recIndicator.right : parent.left
+                    anchors.leftMargin: recIndicator.visible ? 8 : 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 8
+                    Rectangle {
+                        id: alarmChip
+                        objectName: "alarmChip"
+                        visible: viewfinder.alarms !== null && viewfinder.alarms.triggeredText !== ""
+                        width: alarmText.implicitWidth + 12
+                        height: alarmText.implicitHeight + 4
+                        radius: 4
+                        color: "#ff3030"
+                        Text {
+                            id: alarmText
+                            anchors.centerIn: parent
+                            text: viewfinder.alarms ? viewfinder.alarms.triggeredText : ""
+                            color: "white"
+                            font.family: Theme.numberFont
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                    }
+                    Text {
+                        id: logChip
+                        objectName: "logChip"
+                        visible: viewfinder.logger !== null && viewfinder.logger.running
+                        readonly property int seconds: viewfinder.logger ? Math.floor(viewfinder.logger.elapsedSeconds) : 0
+                        text: "LOG " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+                        color: Theme.lime
+                        font.family: Theme.numberFont
+                        font.pixelSize: 12
+                        font.letterSpacing: 1.2
+                    }
+                }
                 StatusLine {
                     id: statusLine
                     anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: recIndicator.visible ? (recIndicator.width + 8) / 2 : 0
-                    width: parent.width - 28 - (recIndicator.visible ? recIndicator.width + 8 : 0)
+                    anchors.horizontalCenterOffset: statusPill.chipsWidth / 2
+                    width: parent.width - 28 - statusPill.chipsWidth
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideMiddle
                     session: viewfinder.session

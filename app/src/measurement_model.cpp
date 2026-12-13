@@ -323,8 +323,10 @@ void MeasurementModel::refresh() {
         // "Temp: 23.456 °C: X: 100 Y: 80", as RMH_OpenGL_RenderStringOnTexture draws the cursor label.
         cursorLabel_ = LiveView::temperatureLabel("Temp", t, unit) +
                        QStringLiteral(": X: %1 Y: %2").arg(int(cursorPos_.x())).arg(int(cursorPos_.y()));
+        cursorValue_ = t;
     } else {
         cursorLabel_.clear();
+        cursorValue_ = std::numeric_limits<double>::quiet_NaN();
     }
     touched();
 }
@@ -340,6 +342,10 @@ QColor MeasurementModel::distinctColour(int index) {
                                               QColor(0xff, 0x7a, 0xa8), QColor(0x6a, 0xb8, 0xff), QColor(0x6a, 0xff, 0xb8),
                                               QColor(0xb4, 0x8c, 0xff)};
     return colours[((index % kMaxSpots) + kMaxSpots) % kMaxSpots];
+}
+
+double MeasurementModel::cursorValue() const {
+    return cursorEnabled_ && cursorValid_ ? cursorValue_ : std::numeric_limits<double>::quiet_NaN();
 }
 
 QVariantMap MeasurementModel::spot(int index) const {

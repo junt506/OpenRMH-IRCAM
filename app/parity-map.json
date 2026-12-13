@@ -561,7 +561,9 @@
   "test": "viewfinderToolButtonsToggleTheirFeatures"
  },
  "LiveViewTools::PeriodicTimerTriggerButton_Click@PeriodicTimerTriggerButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.PeriodicTimerTriggerButton",
+  "test": "pTogglesPeriodicTriggers"
  },
  "LiveViewTools::RecordButton_Click@RecordButton.Click": {
   "status": "ported",
@@ -804,7 +806,9 @@
   "status": "pending"
  },
  "TempMeasGUI::DataLoggingThread_DoWork@DataLoggingThread.DoWork": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logStart",
+  "test": "mAndNStartAndStopLogging"
  },
  "TempMeasGUI::TempMeasGUI_FormClosing@direct": {
   "status": "pending"
@@ -828,10 +832,14 @@
   "status": "pending"
  },
  "TempMeasGUI::startDataLoggingToolStripMenuItem_Click@startDataLoggingToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logStart",
+  "test": "mAndNStartAndStopLogging"
  },
  "TempMeasGUI::stopDataLoggingToolStripMenuItem_Click@stopDataLoggingToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logStop",
+  "test": "mAndNStartAndStopLogging"
  },
  "TempMeasGUI::ticksToolStripMenuItem5_Click@ticksToolStripMenuItem5.Click": {
   "status": "pending"
@@ -867,28 +875,44 @@
   "status": "pending"
  },
  "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm4TriggerEventResetButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm3.reset",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm5TriggerEventResetButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm4.reset",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm3TriggerEventResetButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm2.reset",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm1TriggerEventResetButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm0.reset",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::Alarm1TriggerEventResetButton_Click@Alarm2TriggerEventResetButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm1.reset",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::AlarmSoundTimer_Tick@AlarmSoundTimer.Tick": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarmSound",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::AlarmTriggerEventTimer_Tick@AlarmTriggerEventTimer.Tick": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarmTriggerEvents",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::AlarmTriggerEventsIntervalUpDown_ValueChanged@AlarmTriggerEventsIntervalUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarmTriggerInterval",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::AutoCalMenuButton_Click@AutoCalMenuButton.Click": {
   "status": "pending"
@@ -906,7 +930,9 @@
   "status": "pending"
  },
  "ThermalCameraGUI::ChangeCSVDefaultPathButton_Click@ChangeCSVDefaultPathButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.chooseLogFolder",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::ChangeRecordingDefaultPathButton_Click@ChangeRecordingDefaultPathButton.Click": {
   "status": "ported",
@@ -930,40 +956,64 @@
   "status": "pending"
  },
  "ThermalCameraGUI::DataLoggingCSVDelimiterCombiBox_SelectedIndexChanged@DataLoggingCSVDelimiterCombiBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logDelimiter",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataLoggingSettingsMenuButton_Click@DataLoggingSettingsMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logging",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet10CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet9.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet9CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet8.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet8CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet7.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet7CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet6.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet6CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet5.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet5CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet4.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet4CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet3.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet3CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet2.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet2CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet1.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1CheckBox_CheckStateChanged@DataSet1CheckBox.CheckStateChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet0.enabled",
+  "test": "mAndNStartAndStopLogging"
  },
  "ThermalCameraGUI::DataSet1ColorPanel_Click@DataSet10ColorPanel.Click": {
   "status": "pending"
@@ -996,34 +1046,54 @@
   "status": "pending"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet1ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet0.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet10ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet9.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet9ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet8.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet8ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet7.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet7ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet6.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet6ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet5.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet5ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet4.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet4ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet3.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet3ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet2.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1ComboBox_SelectedIndexChanged@DataSet2ComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet1.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::DataSet1UpDown_ValueChanged@DataSet10UpDown.ValueChanged": {
   "status": "pending"
@@ -1062,7 +1132,9 @@
   "status": "pending"
  },
  "ThermalCameraGUI::EnableAlarmTriggerEventsCheckBox_CheckedChanged@EnableAlarmTriggerEventsCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarmTriggerEvents",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::FullFrameTempDataCSVDelimiterCombiBox_SelectedIndexChanged@FullFrameTempDataCSVDelimiterCombiBox.SelectedIndexChanged": {
   "status": "ported",
@@ -1075,25 +1147,39 @@
   "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent1EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.periodic0.enabled",
+  "test": "pTogglesPeriodicTriggers"
  },
  "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent2EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.periodic1.enabled",
+  "test": "pTogglesPeriodicTriggers"
  },
  "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent3EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.periodic2.enabled",
+  "test": "pTogglesPeriodicTriggers"
  },
  "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent4EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.periodic3.enabled",
+  "test": "pTogglesPeriodicTriggers"
  },
  "ThermalCameraGUI::PeriodicEventnEnableCheckBox_CheckedChanged@PeriodicEvent5EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.periodic4.enabled",
+  "test": "pTogglesPeriodicTriggers"
  },
  "ThermalCameraGUI::PeriodicTriggerConfigMenuButton_Click@PeriodicTriggerConfigMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.periodic",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::PeriodicTriggerTimer_Tick@PeriodicTriggerTimer.Tick": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.PeriodicTimerTriggerButton",
+  "test": "pTogglesPeriodicTriggers"
  },
  "ThermalCameraGUI::ReadCameraConfigButton_Click@ReadCameraConfigButton.Click": {
   "status": "pending"
@@ -1129,100 +1215,164 @@
   "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm1AlarmTypeComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm0.type",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm2AlarmTypeComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm1.type",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm3AlarmTypeComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm2.type",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm4AlarmTypeComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm3.type",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1AlarmTypeComboBox_SelectedIndexChanged@TempAlarm5AlarmTypeComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm4.type",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm1DataSourceComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm0.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm2DataSourceComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm1.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm3DataSourceComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm2.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm4DataSourceComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm3.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1DataSourceComboBox_SelectedIndexChanged@TempAlarm5DataSourceComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm4.source",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm1EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm0.enabled",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm2EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm1.enabled",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm3EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm2.enabled",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm4EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm3.enabled",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarm1EnableCheckBox_CheckedChanged@TempAlarm5EnableCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm4.enabled",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm5HighTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm4.high",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm4HighTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm3.high",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm3HighTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm2.high",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm2HighTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm1.high",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1HighTempThresUpDown_ValueChanged@TempAlarm1HighTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm0.high",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm1LowTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm0.low",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm5LowTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm4.low",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm2LowTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm1.low",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm3LowTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm2.low",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1LowTempThresUpDown_ValueChanged@TempAlarm4LowTempThresUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm3.low",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm1TriggerActionComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm0.action",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm2TriggerActionComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm1.action",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm3TriggerActionComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm2.action",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm4TriggerActionComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm3.action",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarm1TriggerActionComboBox_SelectedIndexChanged@TempAlarm5TriggerActionComboBox.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarm4.action",
+  "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::TempAlarmsConfigMenuButton_Click@TempAlarmsConfigMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarms",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempAlarmsTriggerSoundCheckBox_CheckedChanged@TempAlarmsTriggerSoundCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.alarmSound",
+  "test": "settingsAlarmsTriggersLogging"
  },
  "ThermalCameraGUI::TempPlotDataSetSettingsMenuButton_Click@TempPlotDataSetSettingsMenuButton.Click": {
   "status": "pending"

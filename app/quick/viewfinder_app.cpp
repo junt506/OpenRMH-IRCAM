@@ -39,6 +39,9 @@ ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     sources_.setRecordingsStartPaused(true);  // with the playback bar, as the original's Recording Analysis mode
     tools_.setMeasurements(&measurements_);
     tools_.setCaptures(&captures_);
+    tools_.setAutomation(&periodic_, &logger_);
+    alarms_.setActionHandler([this](int action) { performAction(action); });
+    periodic_.setActionHandler([this](int action) { performAction(action); });
     captures_.setGrabber([this](CaptureController::GrabArea area, bool withColourBar, std::function<void(const QImage&)> done) {
         done(grab(area, withColourBar));
     });
@@ -67,6 +70,9 @@ bool ViewfinderApp::load() {
         {QStringLiteral("captures"), QVariant::fromValue(&captures_)},
         {QStringLiteral("playback"), QVariant::fromValue(&playback_)},
         {QStringLiteral("captureFiles"), QVariant::fromValue(&captureFiles_)},
+        {QStringLiteral("alarms"), QVariant::fromValue(&alarms_)},
+        {QStringLiteral("periodic"), QVariant::fromValue(&periodic_)},
+        {QStringLiteral("logger"), QVariant::fromValue(&logger_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;
@@ -82,6 +88,24 @@ bool ViewfinderApp::load() {
     connect(hotkeys, &HotkeyFilter::trackingToggleRequested, &tracking_, [this] { tracking_.setEnabled(!tracking_.enabled()); });
     hotkeys_ = hotkeys;
     return true;
+}
+
+// RMH_ThermalViewer_ExecuteTriggerEventIndex / _HandleTempAlarmTriggerActionEvent: start / stop recording set the
+// recording flag and run StartStopVideoRecording, so they do nothing when it is already in that state.
+void ViewfinderApp::performAction(int action) {
+    switch (action) {
+        case ActionStartDataLogging: logger_.start(); break;
+        case ActionStopDataLogging: logger_.stop(); break;
+        case ActionStartVideoRecording:
+            if (!captures_.recording()) captures_.toggleRecording();
+            break;
+        case ActionStopVideoRecording:
+            if (captures_.recording()) captures_.toggleRecording();
+            break;
+        case ActionSaveSnapshot: captures_.snapshot(); break;
+        case ActionSaveFullFrameTempData: captures_.saveTemperatures(); break;
+        default: break;
+    }
 }
 
 // The panel (the live view, as the original's panel snapshot) or the whole live screen, as shown. Transient pop-ups (the
