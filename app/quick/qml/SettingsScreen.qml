@@ -109,122 +109,6 @@ Rectangle {
                 }
             }
 
-            // ThermalCameraGUI's "Thermal Camera Configuration": enabled while a camera is connected
-            // (RMH_ThermalViewer_EnableCameraConfigurationControls). The boxes are applied by SET only.
-            Heading { objectName: "settings.cameraConfig"; text: "THERMAL CAMERA CONFIGURATION" }
-            Column {
-                id: configGrid
-                spacing: 6
-                enabled: settings.cameraConfig !== null && settings.cameraConfig.enabled
-                readonly property var cc: settings.cameraConfig
-                readonly property string unit: cc ? cc.unit : "°C"
-                Row {
-                    spacing: 12
-                    Small { text: "Temperature Correction [" + configGrid.unit + "]:"; width: 230 }
-                    DecimalSpin {
-                        objectName: "settings.cameraConfig.correction"
-                        enabled: configGrid.enabled
-                        from: -100000
-                        to: 100000
-                        stepSize: 50
-                        width: 140
-                        value: configGrid.cc ? Math.round(configGrid.cc.correction * 100) : 0
-                        onCommitted: (v) => configGrid.cc.correction = v
-                    }
-                }
-                Row {
-                    spacing: 12
-                    Small { text: "Ambient Temperature [" + configGrid.unit + "]:"; width: 230 }
-                    DecimalSpin {
-                        objectName: "settings.cameraConfig.ambient"
-                        enabled: configGrid.enabled
-                        from: configGrid.cc ? Math.round(configGrid.cc.temperatureMin * 100) : -2000
-                        to: configGrid.cc ? Math.round(configGrid.cc.temperatureMax * 100) : 8500
-                        stepSize: 50
-                        width: 140
-                        value: configGrid.cc ? Math.round(configGrid.cc.ambient * 100) : 2510
-                        onCommitted: (v) => configGrid.cc.ambient = v
-                    }
-                }
-                Row {
-                    spacing: 12
-                    Small { text: "Reflected Temperature [" + configGrid.unit + "]:"; width: 230 }
-                    DecimalSpin {
-                        objectName: "settings.cameraConfig.reflected"
-                        enabled: configGrid.enabled
-                        from: configGrid.cc ? Math.round(configGrid.cc.temperatureMin * 100) : -2000
-                        to: configGrid.cc ? Math.round(configGrid.cc.temperatureMax * 100) : 8500
-                        stepSize: 50
-                        width: 140
-                        value: configGrid.cc ? Math.round(configGrid.cc.reflected * 100) : 2510
-                        onCommitted: (v) => configGrid.cc.reflected = v
-                    }
-                }
-                Row {
-                    spacing: 12
-                    Small { text: "Surrounding Humidity [%];"; width: 230 }
-                    DecimalSpin {
-                        objectName: "settings.cameraConfig.humidity"
-                        enabled: configGrid.enabled
-                        from: 0
-                        to: 100
-                        stepSize: 1
-                        width: 140
-                        value: configGrid.cc ? Math.round(configGrid.cc.humidity * 100) : 45
-                        onCommitted: (v) => configGrid.cc.humidity = v
-                    }
-                }
-                Row {
-                    spacing: 12
-                    Small { text: "Object Surface Emissivity:"; width: 230 }
-                    DecimalSpin {
-                        objectName: "settings.cameraConfig.emissivity"
-                        enabled: configGrid.enabled
-                        from: 1
-                        to: 100
-                        stepSize: 1
-                        width: 140
-                        value: configGrid.cc ? Math.round(configGrid.cc.emissivity * 100) : 98
-                        onCommitted: (v) => configGrid.cc.emissivity = v
-                    }
-                }
-                Row {
-                    spacing: 12
-                    Small { text: "Surface Distance [Meters]:"; width: 230 }
-                    SpinBox {
-                        objectName: "settings.cameraConfig.distance"
-                        enabled: configGrid.enabled
-                        from: 1
-                        to: 100
-                        editable: true
-                        width: 140
-                        value: configGrid.cc ? Math.round(configGrid.cc.distance) : 1
-                        onValueModified: configGrid.cc.distance = value
-                    }
-                }
-            }
-            Row {
-                spacing: 10
-                Button2 {
-                    objectName: "settings.cameraConfig.read"
-                    text: "READ"
-                    enabled: configGrid.enabled
-                    onClicked: settings.cameraConfig.read()
-                }
-                Button2 {
-                    objectName: "settings.cameraConfig.set"
-                    text: "SET"
-                    enabled: configGrid.enabled
-                    onClicked: settings.cameraConfig.set()
-                }
-                Button2 {
-                    objectName: "settings.cameraConfig.recover"
-                    text: "RECOVER DEFAULTS"
-                    enabled: configGrid.enabled
-                    onClicked: settings.cameraConfig.recoverDefaults()
-                }
-            }
-
             Heading { text: "DISPLAY" }
             Switch {
                 objectName: "settings.clearView"
@@ -376,6 +260,122 @@ Rectangle {
 
             // Snapshots, the temperature file and recording (the original's ThermalCameraGUI snapshot and recording
             // settings; captures design 2026-12-12).
+            // ThermalCameraGUI's "Thermal Camera Configuration": enabled while a camera is connected
+            // (RMH_ThermalViewer_EnableCameraConfigurationControls). The boxes are applied by SET only.
+            Heading { objectName: "settings.cameraConfig"; text: "THERMAL CAMERA CONFIGURATION" }
+            Column {
+                id: configGrid
+                spacing: 6
+                enabled: settings.cameraConfig !== null && settings.cameraConfig.enabled
+                readonly property var cc: settings.cameraConfig
+                readonly property string unit: cc ? cc.unit : "°C"
+                Row {
+                    spacing: 12
+                    Small { text: "Temperature Correction [" + configGrid.unit + "]:"; width: 230 }
+                    DecimalSpin {
+                        objectName: "settings.cameraConfig.correction"
+                        enabled: configGrid.enabled
+                        from: -100000
+                        to: 100000
+                        stepSize: 50
+                        width: 140
+                        value: configGrid.cc ? Math.round(configGrid.cc.correction * 100) : 0
+                        onCommitted: (v) => configGrid.cc.correction = v
+                    }
+                }
+                Row {
+                    spacing: 12
+                    Small { text: "Ambient Temperature [" + configGrid.unit + "]:"; width: 230 }
+                    DecimalSpin {
+                        objectName: "settings.cameraConfig.ambient"
+                        enabled: configGrid.enabled
+                        from: configGrid.cc ? Math.round(configGrid.cc.temperatureMin * 100) : -2000
+                        to: configGrid.cc ? Math.round(configGrid.cc.temperatureMax * 100) : 8500
+                        stepSize: 50
+                        width: 140
+                        value: configGrid.cc ? Math.round(configGrid.cc.ambient * 100) : 2510
+                        onCommitted: (v) => configGrid.cc.ambient = v
+                    }
+                }
+                Row {
+                    spacing: 12
+                    Small { text: "Reflected Temperature [" + configGrid.unit + "]:"; width: 230 }
+                    DecimalSpin {
+                        objectName: "settings.cameraConfig.reflected"
+                        enabled: configGrid.enabled
+                        from: configGrid.cc ? Math.round(configGrid.cc.temperatureMin * 100) : -2000
+                        to: configGrid.cc ? Math.round(configGrid.cc.temperatureMax * 100) : 8500
+                        stepSize: 50
+                        width: 140
+                        value: configGrid.cc ? Math.round(configGrid.cc.reflected * 100) : 2510
+                        onCommitted: (v) => configGrid.cc.reflected = v
+                    }
+                }
+                Row {
+                    spacing: 12
+                    Small { text: "Surrounding Humidity [%];"; width: 230 }
+                    DecimalSpin {
+                        objectName: "settings.cameraConfig.humidity"
+                        enabled: configGrid.enabled
+                        from: 0
+                        to: 100
+                        stepSize: 1
+                        width: 140
+                        value: configGrid.cc ? Math.round(configGrid.cc.humidity * 100) : 45
+                        onCommitted: (v) => configGrid.cc.humidity = v
+                    }
+                }
+                Row {
+                    spacing: 12
+                    Small { text: "Object Surface Emissivity:"; width: 230 }
+                    DecimalSpin {
+                        objectName: "settings.cameraConfig.emissivity"
+                        enabled: configGrid.enabled
+                        from: 1
+                        to: 100
+                        stepSize: 1
+                        width: 140
+                        value: configGrid.cc ? Math.round(configGrid.cc.emissivity * 100) : 98
+                        onCommitted: (v) => configGrid.cc.emissivity = v
+                    }
+                }
+                Row {
+                    spacing: 12
+                    Small { text: "Surface Distance [Meters]:"; width: 230 }
+                    SpinBox {
+                        objectName: "settings.cameraConfig.distance"
+                        enabled: configGrid.enabled
+                        from: 1
+                        to: 100
+                        editable: true
+                        width: 140
+                        value: configGrid.cc ? Math.round(configGrid.cc.distance) : 1
+                        onValueModified: configGrid.cc.distance = value
+                    }
+                }
+            }
+            Row {
+                spacing: 10
+                Button2 {
+                    objectName: "settings.cameraConfig.read"
+                    text: "READ"
+                    enabled: configGrid.enabled
+                    onClicked: settings.cameraConfig.read()
+                }
+                Button2 {
+                    objectName: "settings.cameraConfig.set"
+                    text: "SET"
+                    enabled: configGrid.enabled
+                    onClicked: settings.cameraConfig.set()
+                }
+                Button2 {
+                    objectName: "settings.cameraConfig.recover"
+                    text: "RECOVER DEFAULTS"
+                    enabled: configGrid.enabled
+                    onClicked: settings.cameraConfig.recoverDefaults()
+                }
+            }
+
             Heading { objectName: "settings.captures"; text: "CAPTURES" }
             component CaptureField: Text {
                 anchors.verticalCenter: parent.verticalCenter
