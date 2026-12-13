@@ -14,6 +14,8 @@
 #include "ircam/camera/synthetic_backend.h"
 #include "live_session.h"
 #include "measurement_model.h"
+#include "alarms_model.h"
+#include "periodic_triggers.h"
 #include "reading_sources.h"
 #include "status_log.h"
 
@@ -21,6 +23,8 @@ using ircam::app::LiveSession;
 using ircam::app::MeasurementModel;
 using ircam::app::ReadingSources;
 using ircam::app::StatusLog;
+using ircam::app::AlarmsModel;
+using ircam::app::PeriodicTriggers;
 
 namespace {
 
@@ -41,6 +45,12 @@ struct Rig {
         return true;
     }
 };
+
+QStringList texts(const StatusLog& log) {
+    QStringList out;
+    for (const auto& l : log.lines()) out << l.text;
+    return out;
+}
 
 }  // namespace
 
@@ -99,6 +109,136 @@ private slots:
         QVERIFY(!std::isnan(r.sources.alarmValue(44)));
         QVERIFY(std::isnan(r.sources.logValue(60)));  // sensor drift: not available
         QVERIFY(std::isnan(r.sources.alarmValue(99)));
+        r.session.close();
+    }
+    // Temperature alarms (RMH_ThermalViewer_ReadTemperatureAlarmStatus, _HandleTempAlarmTriggerActionEvent).
+    void alarmListsAndDefaults() {
+        Rig r;
+        AlarmsModel alarms(&r.session, &r.sources, &r.log);
+        QCOMPARE(alarms.typeNames(), QStringList({QStringLiteral("Above"), QStringLiteral("Below"), QStringLiteral("Window")}));
+        QCOMPARE(alarms.actionNames().size(), 7);
+        QCOMPARE(alarms.actionNames()[6], QStringLiteral("Save Frame Temp Data"));
+        const QVariantMap a = alarms.alarms().first().toMap();
+        QVERIFY(!a.value(QStringLiteral("enabled")).toBool());
+        QCOMPARE(a.value(QStringLiteral("low")).toDouble(), 10.0);
+        QCOMPARE(a.value(QStringLiteral("high")).toDouble(), 60.0);
+        QCOMPARE(alarms.triggerInterval(), 1.0);
+        QCOMPARE(alarms.alarms().size(), 5);
+    }
+
+    void alarmStatusFollowsTheValue() {
+        Rig r;
+        QVERIFY(r.start(true));
+        AlarmsModel alarms(&r.session, &r.sources, &r.log);
+        const double max = r.session.lastFrame()->maximum;
+        alarms.set(0, QStringLiteral("source"), 0);  // Maximum Temp
+        alarms.set(0, QStringLiteral("type"), 0);    // Above
+        alarms.set(0, QStringLiteral("high"), max - 5.0);
+        alarms.set(0, QStringLiteral("enabled"), true);
+        QTRY_VERIFY(alarms.alarms().first().toMap().value(QStringLiteral("triggered")).toBool());
+        QCOMPARE(alarms.alarms().first().toMap().value(QStringLiteral("status")).toString(), QStringLiteral("Triggered!"));
+        QVERIFY(alarms.triggeredText().contains(QStringLiteral("1")));
+        alarms.set(0, QStringLiteral("high"), max + 50.0);
+        QTRY_COMPARE(alarms.alarms().first().toMap().value(QStringLiteral("status")).toString(), QStringLiteral("Normal"));
+        QVERIFY(alarms.triggeredText().isEmpty());
+        alarms.set(1, QStringLiteral("source"), 4);  // spot 1: absent, NaN
+        alarms.set(1, QStringLiteral("type"), 2);    // Window: triggered outside
+        alarms.set(1, QStringLiteral("enabled"), true);
+        QTRY_VERIFY(alarms.alarms()[1].toMap().value(QStringLiteral("triggered")).toBool());
+        r.session.close();
+    }
+
+    void alarmActsOnceUntilReset() {
+        Rig r;
+        QVERIFY(r.start(true));
+        AlarmsModel alarms(&r.session, &r.sources, &r.log);
+        QList<int> done;
+        alarms.setActionHandler([&](int action) { done << action; });
+        alarms.set(0, QStringLiteral("high"), r.session.lastFrame()->maximum - 5.0);
+        alarms.set(0, QStringLiteral("action"), 5);  // Save Snapshot
+        alarms.set(0, QStringLiteral("enabled"), true);
+        alarms.setTriggerInterval(0.1);
+        alarms.setTriggerEvents(true);
+        QTRY_COMPARE(done.size(), 1);
+        QCOMPARE(done.first(), 5);
+        QVERIFY(alarms.alarms().first().toMap().value(QStringLiteral("executed")).toBool());
+        QTest::qWait(400);
+        QCOMPARE(done.size(), 1);  // once
+        alarms.reset(0);
+        QTRY_COMPARE(done.size(), 2);  // re-armed
+        alarms.setTriggerEvents(false);
+        alarms.reset(0);
+        QTest::qWait(400);
+        QCOMPARE(done.size(), 2);  // trigger events off: nothing
+        r.session.close();
+    }
+
+    void soundOnlyWhileTriggered() {
+        Rig r;
+        QVERIFY(r.start(true));
+        AlarmsModel alarms(&r.session, &r.sources, &r.log);
+        int beeps = 0;
+        alarms.setBeeperForTesting([&] { beeps++; }, 100);
+        alarms.setSound(true);
+        QTest::qWait(350);
+        QCOMPARE(beeps, 0);  // nothing triggered
+        alarms.set(0, QStringLiteral("high"), r.session.lastFrame()->maximum - 5.0);
+        alarms.set(0, QStringLiteral("enabled"), true);
+        QTRY_VERIFY(beeps >= 2);
+        r.session.close();
+    }
+
+    void alarmSettingsAreRemembered() {
+        Rig r;
+        {
+            AlarmsModel alarms(&r.session, &r.sources, &r.log);
+            alarms.set(2, QStringLiteral("type"), 1);
+            alarms.set(2, QStringLiteral("low"), -12.5);
+            alarms.set(2, QStringLiteral("action"), 3);
+            alarms.setTriggerInterval(2.5);
+            alarms.setSound(true);
+        }
+        AlarmsModel again(&r.session, &r.sources, &r.log);
+        const QVariantMap a = again.alarms()[2].toMap();
+        QCOMPARE(a.value(QStringLiteral("type")).toInt(), 1);
+        QCOMPARE(a.value(QStringLiteral("low")).toDouble(), -12.5);
+        QCOMPARE(a.value(QStringLiteral("action")).toInt(), 3);
+        QCOMPARE(again.triggerInterval(), 2.5);
+        QVERIFY(again.sound());
+    }
+
+    // Periodic triggers (RMH_ThermalViewer_TogglePeriodicTriggerTimer, _PeriodicTriggerEventTimerTickEventHandler).
+    void periodicTimerNeedsLiveView() {
+        Rig r;
+        QVERIFY(r.start());  // stopped
+        PeriodicTriggers p(&r.session, &r.log);
+        p.set(0, QStringLiteral("enabled"), true);
+        p.toggle();
+        QVERIFY(!p.running());
+        QCOMPARE(texts(r.log).last(), QStringLiteral("The Periodic Trigger Timer Is Disabled. (Can Only Be Enabled In Live View Start/RUN Mode)"));
+        r.session.close();
+    }
+
+    void periodicEventsFireAndStop() {
+        Rig r;
+        QVERIFY(r.start(true));
+        PeriodicTriggers p(&r.session, &r.log);
+        QCOMPARE(p.events().size(), 5);
+        QCOMPARE(p.events().first().toMap().value(QStringLiteral("interval")).toInt(), 5);
+        QList<int> done;
+        p.setActionHandler([&](int action) { done << action; });
+        p.set(0, QStringLiteral("function"), 6);  // Save Frame Temp Data
+        p.set(0, QStringLiteral("interval"), 1);
+        p.set(0, QStringLiteral("disableAfter"), true);
+        p.set(0, QStringLiteral("enabled"), true);
+        p.set(0, QStringLiteral("interval"), 99);  // locked while enabled, as the original's controls
+        QCOMPARE(p.events().first().toMap().value(QStringLiteral("interval")).toInt(), 1);
+        p.toggle();
+        QVERIFY(p.running());
+        QTRY_VERIFY_WITH_TIMEOUT(done.size() == 1, 3000);
+        QCOMPARE(done.first(), 6);
+        QTRY_VERIFY_WITH_TIMEOUT(!p.running(), 3000);  // disabled after triggering: no event left, the timer stops
+        QVERIFY(texts(r.log).contains(QStringLiteral("No Periodic Trigger Events Are Enabled...")));
         r.session.close();
     }
 };
