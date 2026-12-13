@@ -49,6 +49,8 @@ DataLogger::DataLogger(LiveSession* session, ReadingSources* sources, StatusLog*
         sets_[std::size_t(i)].enabled = s.value(key(i, "enabled"), i < 3).toBool();
         sets_[std::size_t(i)].source =
             std::clamp(s.value(key(i, "source"), kDefaultSources[i]).toInt(), 0, int(ReadingSources::logSourceNames().size()) - 1);
+        sets_[std::size_t(i)].color = s.value(key(i, "color"), defaultColor(i)).value<QColor>();
+        sets_[std::size_t(i)].width = std::clamp(s.value(key(i, "width"), 1).toInt(), 1, 5);
     }
     timer_.setTimerType(Qt::PreciseTimer);
     connect(&timer_, &QTimer::timeout, this, &DataLogger::tick);
@@ -77,7 +79,11 @@ void DataLogger::setDuration(int hours, int minutes, int seconds) {
 
 QVariantList DataLogger::sets() const {
     QVariantList out;
-    for (const Set& s : sets_) out << QVariantMap{{QStringLiteral("enabled"), s.enabled}, {QStringLiteral("source"), s.source}};
+    for (const Set& s : sets_)
+        out << QVariantMap{{QStringLiteral("enabled"), s.enabled},
+                           {QStringLiteral("source"), s.source},
+                           {QStringLiteral("color"), s.color},
+                           {QStringLiteral("width"), s.width}};
     return out;
 }
 
@@ -86,9 +92,19 @@ void DataLogger::setSet(int set, const QString& field, const QVariant& value) {
     Set& s = sets_[std::size_t(set)];
     if (field == QLatin1String("enabled")) s.enabled = value.toBool();
     else if (field == QLatin1String("source")) s.source = std::clamp(value.toInt(), 0, int(ReadingSources::logSourceNames().size()) - 1);
+    else if (field == QLatin1String("color") && value.value<QColor>().isValid()) s.color = value.value<QColor>();
+    else if (field == QLatin1String("width")) s.width = std::clamp(value.toInt(), 1, 5);
     else return;
     save();
     emit changed();
+}
+
+// ThermalCameraGUI.h: Red, Blue, Lime, Yellow, (255, 128, 0), Fuchsia, Cyan, White, Gray, (128, 255, 128).
+QColor DataLogger::defaultColor(int set) {
+    static const QColor kColours[kSets] = {QColor(255, 0, 0),   QColor(0, 0, 255),   QColor(0, 255, 0),   QColor(255, 255, 0),
+                                           QColor(255, 128, 0), QColor(255, 0, 255), QColor(0, 255, 255), QColor(255, 255, 255),
+                                           QColor(128, 128, 128), QColor(128, 255, 128)};
+    return set >= 0 && set < kSets ? kColours[set] : QColor();
 }
 
 QStringList DataLogger::sourceNames() const { return ReadingSources::logSourceNames(); }
@@ -179,6 +195,8 @@ void DataLogger::save() const {
     for (int i = 0; i < kSets; i++) {
         s.setValue(key(i, "enabled"), sets_[std::size_t(i)].enabled);
         s.setValue(key(i, "source"), sets_[std::size_t(i)].source);
+        s.setValue(key(i, "color"), sets_[std::size_t(i)].color);
+        s.setValue(key(i, "width"), sets_[std::size_t(i)].width);
     }
 }
 

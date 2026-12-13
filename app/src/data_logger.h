@@ -13,6 +13,7 @@
 #include <memory>
 #include <vector>
 
+#include <QColor>
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
@@ -34,7 +35,7 @@ class DataLogger : public QObject {
     Q_PROPERTY(int durationHours READ durationHours NOTIFY changed)
     Q_PROPERTY(int durationMinutes READ durationMinutes NOTIFY changed)
     Q_PROPERTY(int durationSeconds READ durationSeconds NOTIFY changed)
-    Q_PROPERTY(QVariantList sets READ sets NOTIFY changed)  // {enabled, source}
+    Q_PROPERTY(QVariantList sets READ sets NOTIFY changed)  // {enabled, source, color, width}
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(double elapsedSeconds READ elapsedSeconds NOTIFY progress)
     Q_PROPERTY(QStringList sourceNames READ sourceNames CONSTANT)
@@ -52,7 +53,8 @@ public:
     int durationSeconds() const { return seconds_; }
     Q_INVOKABLE void setDuration(int hours, int minutes, int seconds);
     QVariantList sets() const;
-    Q_INVOKABLE void setSet(int set, const QString& field, const QVariant& value);  // enabled, source
+    Q_INVOKABLE void setSet(int set, const QString& field, const QVariant& value);  // enabled, source, color, width
+    static QColor defaultColor(int set);  // the designer's DataSetNColorPanel colours
     bool running() const { return logging_ != nullptr; }
     double elapsedSeconds() const { return logging_ ? logging_->elapsedMs() / 1000.0 : 0.0; }
     QStringList sourceNames() const;
@@ -79,6 +81,8 @@ private:
     struct Set {
         bool enabled = false;
         int source = 0;
+        QColor color;   // the plot line (DataSetNColorPanel)
+        int width = 1;  // the plot line width, 1-5 (DataSetNUpDown)
     };
     std::array<Set, kSets> sets_{};
     std::vector<int> active_;  // the sources being logged, in check-box order
