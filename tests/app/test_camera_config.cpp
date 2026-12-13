@@ -69,7 +69,11 @@ QString writeRecording(const QTemporaryDir& dir) {
 class TestCameraConfig : public QObject {
     Q_OBJECT
 private slots:
-    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("ircam-tests"));  // QSettings on Windows needs one
+        QCoreApplication::setApplicationName(QStringLiteral("camera-config"));
+    }
     void init() { QSettings().clear(); }
 
     // Task 1: LiveSession::applyCameraConfig (RMH_ThermalViewer_SetCameraConfigParameters).
