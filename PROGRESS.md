@@ -470,6 +470,15 @@ Decision: ADR-026.
 - **Next:** Emissivity, Statistics and the dialogs; session presets; the camera configuration and calibration (with
   HC-4); 3D Surface.
 
+### Camera configuration and the Emissivity table (2026-12-13, branch `port/camera-config`)
+Design: `docs/superpowers/specs/2026-12-13-camera-config-design.md`. Plan:
+`docs/superpowers/plans/2026-12-13-camera-config.md`. Decision: ADR-027; defect D35.
+- **Settings → THERMAL CAMERA CONFIGURATION:** temperature correction, ambient and reflected temperature, humidity,
+  emissivity, distance; READ / SET / RECOVER DEFAULTS; enabled while a camera is connected.
+- **Rail → EMISSIVITY:** the original's 77-material table; a double click (or Enter) loads and applies a material;
+  search; POP OUT.
+- **Next:** Statistics and the dialogs; session presets; calibration (with HC-4); 3D Surface.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

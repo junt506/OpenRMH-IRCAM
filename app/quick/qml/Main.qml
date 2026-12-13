@@ -20,6 +20,7 @@ Window {
     required property PeriodicTriggers periodic
     required property DataLogger logger
     required property PlotModel plots
+    required property CameraConfigModel cameraConfig
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -65,6 +66,7 @@ Window {
         alarms: root.alarms
         periodic: root.periodic
         logger: root.logger
+        cameraConfig: root.cameraConfig
     }
 
     CapturesScreen {
@@ -87,11 +89,18 @@ Window {
         logger: root.logger
     }
 
+    EmissivityScreen {
+        anchors.fill: parent
+        anchors.leftMargin: rail.docked ? rail.width : 0
+        visible: root.currentScreen === "emissivity"
+        cameraConfig: root.cameraConfig
+    }
+
     PendingScreen {
         anchors.fill: parent
         anchors.leftMargin: rail.docked ? rail.width : 0
         visible: root.currentScreen !== "live" && root.currentScreen !== "settings" && root.currentScreen !== "captures"
-                 && root.currentScreen !== "plots"
+                 && root.currentScreen !== "plots" && root.currentScreen !== "emissivity"
         name: root.currentScreen === "3d" ? "3D Surface" : root.currentScreen
     }
 

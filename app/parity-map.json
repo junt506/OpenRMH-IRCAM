@@ -6,13 +6,19 @@
   "status": "pending"
  },
  "EmissivityTableGUI::EmissivityDataGridView_CellDoubleClick@EmissivityDataGridView.CellDoubleClick": {
-  "status": "pending"
+  "status": "ported",
+  "element": "emissivity.table",
+  "test": "emissivityScreenLoadsAMaterial"
  },
  "EmissivityTableGUI::EmissivityTableGUI_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "emissivity.popOut",
+  "test": "emissivityScreenLoadsAMaterial"
  },
  "EmissivityTableGUI::EmissivityTableGUI_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "emissivity.table",
+  "test": "emissivityScreenLoadsAMaterial"
  },
  "InputValueDialog::ApplyValueButton_Click@ApplyValueButton.Click": {
   "status": "pending"
@@ -616,10 +622,14 @@
   "status": "pending"
  },
  "MainGUI::EmissivityMenuButton_Click@EmissivityMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "screen.emissivity",
+  "test": "emissivityScreenLoadsAMaterial"
  },
  "MainGUI::EmissivityUndockButton_Click@EmissivityUndockButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "emissivity.popOut",
+  "test": "emissivityScreenLoadsAMaterial"
  },
  "MainGUI::LiveViewMenuButton_Click@LiveViewMenuButton.Click": {
   "element": "screen.live",
@@ -964,7 +974,9 @@
   "status": "pending"
  },
  "ThermalCameraGUI::CameraConfigMenuButton_Click@CameraConfigMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.cameraConfig",
+  "test": "settingsCameraConfiguration"
  },
  "ThermalCameraGUI::CameraSourceDropList_SelectedIndexChanged@CameraSourceDropList.SelectedIndexChanged": {
   "status": "pending"
@@ -1262,13 +1274,17 @@
   "test": "pTogglesPeriodicTriggers"
  },
  "ThermalCameraGUI::ReadCameraConfigButton_Click@ReadCameraConfigButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.cameraConfig.read",
+  "test": "settingsCameraConfiguration"
  },
  "ThermalCameraGUI::ReadIntCameraTempsButton_Click@ReadIntCameraTempsButton.Click": {
   "status": "pending"
  },
  "ThermalCameraGUI::RecoverDefaultCameraSettingsButton_Click@RecoverDefaultCameraSettingsButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.cameraConfig.recover",
+  "test": "settingsCameraConfiguration"
  },
  "ThermalCameraGUI::SaveRawAnalysisRecordingButton_Click@SaveRawAnalysisRecordingButton.Click": {
   "status": "ported",
@@ -1287,7 +1303,9 @@
   "status": "pending"
  },
  "ThermalCameraGUI::SetCameraConfigButton_Click@SetCameraConfigButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.cameraConfig.set",
+  "test": "settingsCameraConfiguration"
  },
  "ThermalCameraGUI::SnapshotConfigMenuButton_Click@SnapshotConfigMenuButton.Click": {
   "status": "ported",

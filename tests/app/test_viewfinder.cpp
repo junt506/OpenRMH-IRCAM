@@ -2342,6 +2342,57 @@ private slots:
         QCOMPARE(app.logger().sets()[0].toMap().value(QStringLiteral("color")).value<QColor>(), QColor(1, 2, 3));
     }
 
+    // Thermal Camera Configuration and the Emissivity table (camera-config design 2026-12-13).
+    void settingsCameraConfiguration() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        const char* names[] = {"settings.cameraConfig.correction", "settings.cameraConfig.ambient", "settings.cameraConfig.reflected",
+                               "settings.cameraConfig.humidity",   "settings.cameraConfig.emissivity", "settings.cameraConfig.distance",
+                               "settings.cameraConfig.read",       "settings.cameraConfig.set",      "settings.cameraConfig.recover"};
+        for (const char* name : names) {
+            auto* item = find<QQuickItem>(app, name);
+            QVERIFY2(item, name);
+            QVERIFY2(!item->isEnabled(), name);  // only while a camera is connected
+        }
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY(find<QQuickItem>(app, "settings.cameraConfig.set")->isEnabled());
+        auto* emissivity = find<QQuickItem>(app, "settings.cameraConfig.emissivity");
+        QCOMPARE(emissivity->property("value").toInt(), 98);  // x 100
+        emissivity->setProperty("value", 95);
+        QVERIFY(QMetaObject::invokeMethod(emissivity, "valueModified"));
+        QCOMPARE(app.cameraConfig().emissivity(), 0.95);
+        QCOMPARE(app.session().cameraConfig().emissivity, 0.98f);  // applied only by SET
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "settings.cameraConfig.set"), "clicked"));  // below the fold at 640 x 480
+        QTRY_COMPARE(app.session().cameraConfig().emissivity, 0.95f);
+        app.session().close();
+    }
+
+    void emissivityScreenLoadsAMaterial() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        app.window()->setProperty("currentScreen", QStringLiteral("emissivity"));
+        auto* table = find<QQuickItem>(app, "emissivity.table");
+        QVERIFY(table);
+        QTRY_VERIFY(table->isVisible());
+        QCOMPARE(table->property("count").toInt(), 77);
+        auto* search = find<QQuickItem>(app, "emissivity.search");
+        QVERIFY(search);
+        search->setProperty("text", QStringLiteral("steel"));
+        QTRY_VERIFY(table->property("count").toInt() > 0 && table->property("count").toInt() < 77);
+        QVERIFY(QMetaObject::invokeMethod(table, "load", Q_ARG(QVariant, 0)));  // the first filtered row
+        const QString name = table->property("lastLoaded").toString();
+        QVERIFY(name.contains(QStringLiteral("steel"), Qt::CaseInsensitive));
+        QTRY_VERIFY(app.session().cameraConfig().emissivity != 0.98f);
+        click(app, find<QQuickItem>(app, "emissivity.popOut"));
+        QQuickWindow* popOut = nullptr;
+        QTRY_VERIFY((popOut = find<QQuickWindow>(app, "emissivity.window")) && popOut->isVisible());
+        QCOMPARE(popOut->title(), QStringLiteral("Emissivity Material Loop-Up Table"));
+        popOut->close();
+        app.session().close();
+    }
+
     void pTogglesPeriodicTriggers() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
