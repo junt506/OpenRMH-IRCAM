@@ -142,3 +142,92 @@ TEST_CASE("replay backend refuses what is not a RAW file") {
     CHECK_FALSE(backend.open(d, &error));
     CHECK_FALSE(backend.isOpen());
 }
+
+// Playback controls (playback design 2026-12-13): the original's Video Playback Controls drive which frame is read.
+namespace {
+
+void writeRecording(const std::filesystem::path& path, std::uint64_t frames) {
+    ircam::RawRecordingWriter writer;
+    REQUIRE(writer.open(path, 256, 386, 25));
+    for (std::uint64_t s = 0; s < frames; s++) REQUIRE(writer.write(p2Buffer(s)));
+    REQUIRE(writer.close());
+}
+
+// Collects frames until `limit`, then returns them (the backend keeps running).
+struct Collector {
+    std::mutex m;
+    std::vector<std::vector<std::uint8_t>> frames;
+    void add(const Frame& f) {
+        std::lock_guard lock(m);
+        frames.push_back(f.data);
+    }
+    std::size_t size() {
+        std::lock_guard lock(m);
+        return frames.size();
+    }
+    bool waitFor(std::size_t n) {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (size() < n && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        return size() >= n;
+    }
+    std::vector<std::uint8_t> at(std::size_t i) {
+        std::lock_guard lock(m);
+        return frames.at(i);
+    }
+};
+
+bool sameAs(const std::vector<std::uint8_t>& got, std::uint64_t s) {
+    const auto expected = p2Buffer(s);
+    return std::equal(got.begin(), got.end(), expected.begin());
+}
+
+}  // namespace
+
+TEST_CASE("replay: startPaused repeats frame 0") {
+    TempPath file("paused.avi");
+    writeRecording(file.path, 5);
+    ReplayBackend::Options o;
+    o.realtime = true;
+    o.startPaused = true;
+    ReplayBackend backend({file.str()}, o);
+    REQUIRE(backend.open(backend.enumerate().at(0)));
+    CHECK(backend.paused());
+    Collector c;
+    REQUIRE(backend.start([&](const Frame& f) { c.add(f); }));
+    REQUIRE(c.waitFor(4));
+    backend.stop();
+    for (std::size_t i = 0; i < 4; i++) CHECK(sameAs(c.at(i), 0));
+    CHECK(backend.position() == 0);
+}
+
+TEST_CASE("replay: seek while paused delivers that frame, resume continues from it") {
+    TempPath file("seek.avi");
+    writeRecording(file.path, 5);
+    ReplayBackend::Options o;
+    o.realtime = true;
+    o.startPaused = true;
+    ReplayBackend backend({file.str()}, o);
+    REQUIRE(backend.open(backend.enumerate().at(0)));
+    Collector c;
+    REQUIRE(backend.start([&](const Frame& f) { c.add(f); }));
+    REQUIRE(c.waitFor(1));
+    backend.seek(3);
+    const std::size_t from = c.size() + 1;  // the frame after the seek is frame 3 (one may be in flight)
+    REQUIRE(c.waitFor(from + 2));
+    CHECK(sameAs(c.at(from + 1), 3));
+    CHECK(backend.position() == 3);
+    backend.seek(99);  // clamped to the last frame
+    const std::size_t last = c.size() + 1;
+    REQUIRE(c.waitFor(last + 2));
+    CHECK(sameAs(c.at(last + 1), 4));
+    backend.seek(3);
+    backend.setPaused(false);
+    const std::size_t played = c.size() + 1;
+    REQUIRE(c.waitFor(played + 4));
+    backend.stop();
+    // 3, 4, then it loops: 0, 1 (one frame may still have been read before the resume)
+    bool found = false;
+    for (std::size_t i = played - 1; i + 3 < c.size() && !found; i++)
+        found = sameAs(c.at(i), 3) && sameAs(c.at(i + 1), 4) && sameAs(c.at(i + 2), 0) && sameAs(c.at(i + 3), 1);
+    CHECK(found);
+}

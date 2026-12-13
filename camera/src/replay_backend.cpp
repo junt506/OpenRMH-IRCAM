@@ -81,6 +81,9 @@ bool ReplayBackend::open(const DeviceInfo& device, std::string* error) {
     metadata_ = readRawMetadata(first, format_.width, format_.height);
     open_ = true;
     finished_ = false;
+    paused_ = options_.startPaused;
+    next_ = 0;
+    position_ = 0;
     return true;
 }
 
@@ -137,8 +140,7 @@ void ReplayBackend::run(FrameCallback onFrame) {
     Frame frame;
     frame.format = format_;
     for (std::uint64_t sequence = 0;; sequence++) {
-        const std::uint64_t index = sequence % frameCount_;
-        if (sequence > 0 && index == 0 && !options_.loop) break;
+        std::uint64_t index = next_.load();
         if (options_.realtime) {
             deadline += period;
             std::unique_lock lock(mutex_);
@@ -147,11 +149,20 @@ void ReplayBackend::run(FrameCallback onFrame) {
             std::lock_guard lock(mutex_);
             if (stopping_) return;
         }
+        index = next_.load();  // a seek during the wait
         if (!readFrame(index, frame.data)) break;  // a damaged frame ends the replay
+        position_ = index;
         frame.sequence = sequence;
         frame.timestampNs = nowNs();
         frame.lost = 0;
         onFrame(frame);
+        if (paused_) continue;  // the same frame again, until played or sought
+        std::uint64_t after = index + 1;
+        if (after >= frameCount_) {
+            if (!options_.loop) break;
+            after = 0;
+        }
+        next_.compare_exchange_strong(index, after);  // a seek since this frame was read wins
     }
     finished_ = true;
 }

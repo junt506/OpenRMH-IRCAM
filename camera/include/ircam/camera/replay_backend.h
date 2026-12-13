@@ -6,6 +6,8 @@
 // the consumer sets the camera up from metadata() exactly as Recording/Snapshot Analysis does.
 #pragma once
 
+#include <algorithm>
+
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -28,6 +30,7 @@ public:
         bool loop = true;       // start again after the last frame
         bool realtime = true;   // false: as fast as the consumer takes them
         double snapshotFps = 25.0;  // a snapshot is one frame, repeated at this rate
+        bool startPaused = false;   // open on frame 0, paused (the original's Recording Analysis mode)
     };
 
     explicit ReplayBackend(std::vector<std::string> files = {}) : files_(std::move(files)) {}
@@ -48,6 +51,14 @@ public:
     std::uint64_t frameCount() const { return frameCount_; }
     bool finished() const { return finished_; }
 
+    // Playback (the original's Video Playback Controls): paused, the current frame keeps being delivered at the
+    // frame rate, as the original's stream loop re-read it. seek() is clamped to the last frame and takes effect with
+    // the next frame read; position() is the index of the last frame delivered.
+    void setPaused(bool paused) { paused_ = paused; }
+    bool paused() const { return paused_; }
+    void seek(std::uint64_t index) { next_ = frameCount_ == 0 ? 0 : std::min(index, frameCount_ - 1); }
+    std::uint64_t position() const { return position_; }
+
 private:
     bool readFrame(std::uint64_t index, std::vector<std::uint8_t>& out);
     void run(FrameCallback onFrame);
@@ -65,6 +76,8 @@ private:
     std::condition_variable wake_;
     bool stopping_ = false;
     std::atomic<bool> finished_{false};
+    std::atomic<bool> paused_{false};
+    std::atomic<std::uint64_t> next_{0}, position_{0};
 };
 
 }  // namespace ircam::cam
