@@ -70,8 +70,14 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          set +e
           f=$(find build -name 'ircam_plots_tests.exe' | head -1)
-          QT_QPA_PLATFORM=windows "$f" -o -,txt 2>&1 | tail -60; echo "exit ${PIPESTATUS[0]}"
+          echo "binary: $f"
+          QT_QPA_PLATFORM=windows "$f" -o plots-log.txt,txt -o -,txt > plots-stdout.txt 2>&1
+          echo "exit $?"
+          cat plots-log.txt; echo "--- stdout/stderr:"; tail -40 plots-stdout.txt
+          QT_QPA_PLATFORM=offscreen "$f" texts -o -,txt; echo "offscreen texts exit $?"
+          exit 0
 
   fuzz:
     # File-loader fuzz targets (tests/fuzz) under libFuzzer + ASan/UBSan, 60 s each from seeds the core writes.
