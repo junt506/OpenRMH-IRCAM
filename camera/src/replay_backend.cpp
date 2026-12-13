@@ -133,6 +133,15 @@ void ReplayBackend::stop() {
     if (thread_.joinable()) thread_.join();
 }
 
+void ReplayBackend::seek(std::uint64_t index) {
+    next_ = frameCount_ == 0 ? 0 : std::min(index, frameCount_ - 1);
+    {
+        std::lock_guard lock(mutex_);
+        seekPending_ = true;
+    }
+    wake_.notify_all();
+}
+
 void ReplayBackend::run(FrameCallback onFrame) {
     const auto period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
         std::chrono::duration<double>(1.0 / (format_.fps > 0 ? format_.fps : 25.0)));
@@ -144,7 +153,11 @@ void ReplayBackend::run(FrameCallback onFrame) {
         if (options_.realtime) {
             deadline += period;
             std::unique_lock lock(mutex_);
-            if (wake_.wait_until(lock, deadline, [this] { return stopping_; })) return;
+            if (wake_.wait_until(lock, deadline, [this] { return stopping_ || seekPending_; }) && stopping_) return;
+            if (seekPending_) {  // the sought frame now; the schedule continues from here
+                seekPending_ = false;
+                deadline = std::chrono::steady_clock::now();
+            }
         } else {
             std::lock_guard lock(mutex_);
             if (stopping_) return;

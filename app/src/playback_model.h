@@ -63,6 +63,7 @@ private:
     LiveSession* session_;
     int position_ = 0;
     bool wasActive_ = false, keepShown_ = false;
+    QString unit_;
 };
 
 }  // namespace ircam::app

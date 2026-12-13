@@ -2160,6 +2160,28 @@ private slots:
         QSettings().remove(QStringLiteral("captures"));
     }
 
+    void sliderHoldsWhileDragged() {  // final review: frames arriving must not pull the handle from under the mouse
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QTemporaryDir dir;
+        const QString raw = recordRawRecording(app, dir.path());
+        QVERIFY(!raw.isEmpty());
+        QVERIFY(app.sources().openFile(raw, &app.session(), &app.statusLog()));
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        app.window()->resize(1400, 900);
+        QQuickItem* slider = nullptr;
+        QTRY_VERIFY((slider = find<QQuickItem>(app, "playback.slider")) && slider->isVisible() && slider->width() > 200);
+        app.playback().playStop();  // playing: position changes every frame
+        const QPoint at = slider->mapToScene(QPointF(slider->width() * 0.6, slider->height() / 2)).toPoint();
+        QTest::mousePress(app.window(), Qt::LeftButton, {}, at);
+        QTRY_VERIFY(slider->property("pressed").toBool());
+        const double held = slider->property("value").toDouble();
+        QTest::qWait(400);
+        QCOMPARE(slider->property("value").toDouble(), held);  // still where the mouse holds it
+        QTest::mouseRelease(app.window(), Qt::LeftButton, {}, at);
+        app.session().close();
+    }
+
     void noPlaybackBarForTheCamera() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

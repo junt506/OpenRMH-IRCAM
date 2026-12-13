@@ -15,8 +15,12 @@
 namespace ircam::app {
 
 CapturesModel::CapturesModel(CaptureController* captures, QObject* parent) : QAbstractListModel(parent), captures_(captures) {
-    connect(captures_, &CaptureController::settingsChanged, this, &CapturesModel::refresh);
-    connect(captures_, &CaptureController::captured, this, &CapturesModel::refresh);
+    // Coalesced: one scan after a burst (a snapshot and its RAW snapshot, a spin box being stepped).
+    refreshTimer_.setSingleShot(true);
+    refreshTimer_.setInterval(0);
+    connect(&refreshTimer_, &QTimer::timeout, this, &CapturesModel::refresh);
+    connect(captures_, &CaptureController::settingsChanged, &refreshTimer_, qOverload<>(&QTimer::start));
+    connect(captures_, &CaptureController::captured, &refreshTimer_, qOverload<>(&QTimer::start));
 }
 
 QString CapturesModel::kindOf(const QString& name) {
@@ -31,7 +35,11 @@ QString CapturesModel::kindOf(const QString& name) {
 
 void CapturesModel::refresh() {
     QVector<Row> rows;
-    QStringList folders = {captures_->snapshotFolder(), captures_->recordingFolder()};
+    QStringList folders;
+    for (const QString& f : {captures_->snapshotFolder(), captures_->recordingFolder()}) {
+        const QString canonical = QFileInfo(f).canonicalFilePath();  // one folder, however it is spelled
+        if (!canonical.isEmpty()) folders << canonical;
+    }
     folders.removeDuplicates();
     for (const QString& folder : folders) {
         const QDir dir(folder);

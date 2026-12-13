@@ -22,8 +22,8 @@ Rectangle {
     property bool showInfo: false
     opacity: awake || !playback || !playback.playing || playback.keepShown ? 1.0 : 0.15
     Behavior on opacity { NumberAnimation { duration: 250 } }
-    Timer { id: sleep; interval: 3000; onTriggered: bar.awake = false }
-    HoverHandler { onHoveredChanged: { bar.awake = true; if (!hovered) sleep.restart(); else sleep.stop(); } }
+    Timer { id: sleep; interval: 3000; onTriggered: if (!hover.hovered) bar.awake = false }  // never under the cursor
+    HoverHandler { id: hover; onHoveredChanged: { bar.awake = true; if (!hovered) sleep.restart(); else sleep.stop(); } }
     onVisibleChanged: if (visible) { awake = true; sleep.restart(); }
 
     component BarButton: Button {
@@ -80,7 +80,12 @@ Rectangle {
         to: bar.playback ? Math.max(0, bar.playback.frameCount - 1) : 0
         stepSize: 1
         snapMode: Slider.SnapAlways
-        value: bar.playback ? bar.playback.position : 0
+        // Follows the playback, except while the mouse holds it (frames arriving must not pull it away).
+        Binding on value {
+            when: !slider.pressed
+            value: bar.playback ? bar.playback.position : 0
+            restoreMode: Binding.RestoreNone
+        }
         onMoved: bar.playback.seek(Math.round(value))
     }
     Row {

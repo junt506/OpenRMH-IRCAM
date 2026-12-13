@@ -56,8 +56,10 @@ public:
     // the next frame read; position() is the index of the last frame delivered.
     void setPaused(bool paused) { paused_ = paused; }
     bool paused() const { return paused_; }
-    void seek(std::uint64_t index) { next_ = frameCount_ == 0 ? 0 : std::min(index, frameCount_ - 1); }
+    // seek() wakes the worker, so the sought frame is delivered at once (a 1 fps recording does not wait a second).
+    void seek(std::uint64_t index);
     std::uint64_t position() const { return position_; }
+    std::uint64_t target() const { return next_; }  // the frame read next (a seek or step not yet delivered)
 
 private:
     bool readFrame(std::uint64_t index, std::vector<std::uint8_t>& out);
@@ -75,6 +77,7 @@ private:
     std::mutex mutex_;
     std::condition_variable wake_;
     bool stopping_ = false;
+    bool seekPending_ = false;
     std::atomic<bool> finished_{false};
     std::atomic<bool> paused_{false};
     std::atomic<std::uint64_t> next_{0}, position_{0};

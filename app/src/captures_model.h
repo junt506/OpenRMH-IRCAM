@@ -8,6 +8,7 @@
 
 #include <QAbstractListModel>
 #include <QDateTime>
+#include <QTimer>
 #include <QVariantMap>
 #include <QVector>
 
@@ -47,6 +48,7 @@ private:
     };
     CaptureController* captures_;
     QVector<Row> rows_;
+    QTimer refreshTimer_;
 };
 
 }  // namespace ircam::app

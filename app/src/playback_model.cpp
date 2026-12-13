@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "ircam/camera/replay_backend.h"
+#include "ircam/live_pipeline.h"
 #include "live_session.h"
 
 namespace ircam::app {
@@ -17,7 +18,13 @@ QString dotNetFloat(float v) { return QString::number(double(v), 'g', 7); }
 
 PlaybackModel::PlaybackModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
     connect(session_, &LiveSession::frameProcessed, this, &PlaybackModel::refresh);
-    connect(session_, &LiveSession::stateChanged, this, &PlaybackModel::refresh);
+    connect(session_, &LiveSession::stateChanged, this, [this] {
+        if (session_->unit() != unit_) {  // the information labels follow the unit, as the original's
+            unit_ = session_->unit();
+            emit changed();
+        }
+        refresh();
+    });
     connect(session_, &LiveSession::pipelineChanged, this, &PlaybackModel::refresh);
 }
 
@@ -28,7 +35,9 @@ cam::ReplayBackend* PlaybackModel::replay() const {
 
 void PlaybackModel::refresh() {
     const bool isActive = active();
-    const int pos = isActive ? int(replay()->position()) : 0;
+    // Paused, the frame asked for (a step or a seek shows at once, as the original's labels did); playing, the frame
+    // delivered.
+    const int pos = isActive ? int(replay()->paused() ? replay()->target() : replay()->position()) : 0;
     if (isActive == wasActive_ && pos == position_) return;
     wasActive_ = isActive;
     position_ = pos;
@@ -75,25 +84,29 @@ QString PlaybackModel::formatTime(double milliseconds) {
         .arg(ms % 1000, 3, 10, QLatin1Char('0'));
 }
 
-// The original's labels (VideoPlayBackTools constructor), from the recording's metadata row.
+// The original's labels (VideoPlayBackTools constructor and the unit handler): IRCamera's settings, which hold the
+// recording's (LiveSession applies its metadata); ambient and reflected in the selected unit.
 QVariantMap PlaybackModel::info() const {
     const auto* r = replay();
-    if (!r) return {};
-    const RAWFileIDFormat& m = r->metadata();
+    LivePipeline* pipe = session_->pipeline();
+    if (!r || !pipe) return {};
+    const auto& cam = *pipe->camera();
     const QString unit = session_->unit();
+    const LiveViewSettings& s = session_->settings();
+    auto inUnit = [&](float c) { return dotNetFloat(c * s.unitScale + s.unitOffset) + QStringLiteral(" ") + unit; };
     const auto& f = r->format();
     return {
-        {QStringLiteral("correction"), dotNetFloat(m.RecordingTempCorrectionSetting) + QStringLiteral(" ") + unit},
-        {QStringLiteral("ambient"), dotNetFloat(m.RecordingAmbientTempSetting) + QStringLiteral(" ") + unit},
-        {QStringLiteral("reflected"), dotNetFloat(m.RecordingReflectedTempSetting) + QStringLiteral(" ") + unit},
-        {QStringLiteral("humidity"), dotNetFloat(m.RecordingHumiditySetting) + QStringLiteral(" %RH")},
-        {QStringLiteral("emissivity"), dotNetFloat(m.RecordingEmissivitySetting)},
-        {QStringLiteral("distance"), QString::number(m.RecordingDistanceSetting) + QStringLiteral(" Meter")},
+        {QStringLiteral("correction"), dotNetFloat(cam.TemperatureCorrectionSetting) + QStringLiteral(" ") + unit},
+        {QStringLiteral("ambient"), inUnit(cam.AmbientTemperatureSetting)},
+        {QStringLiteral("reflected"), inUnit(cam.ReflectedTemperatureSetting)},
+        {QStringLiteral("humidity"), dotNetFloat(cam.HumiditySetting) + QStringLiteral(" %RH")},
+        {QStringLiteral("emissivity"), dotNetFloat(cam.EmissivitySetting)},
+        {QStringLiteral("distance"), QString::number(static_cast<unsigned int>(cam.DistanceSetting)) + QStringLiteral(" Meter")},
         {QStringLiteral("duration"), dotNetFloat(float(durationSeconds())) + QStringLiteral(" Sec")},
         {QStringLiteral("frames"), QString::number(frameCount()) + QStringLiteral(" Frames")},
-        {QStringLiteral("frameRate"), QString::number(int(std::lround(fps()))) + QStringLiteral(" FPS")},
+        {QStringLiteral("frameRate"), QString::number(static_cast<unsigned int>(fps())) + QStringLiteral(" FPS")},  // truncated, as the original
         {QStringLiteral("frameWidth"), QString::number(f.width) + QStringLiteral(" Pixels")},
-        {QStringLiteral("frameHeight"), QString::number(int(f.height) - int(m.FileMetaDataSizeID)) + QStringLiteral(" Pixels")},
+        {QStringLiteral("frameHeight"), QString::number(int(f.height) - int(cam.FrameMetadataSize)) + QStringLiteral(" Pixels")},
     };
 }
 
@@ -109,22 +122,27 @@ void PlaybackModel::playStop() {
     emit changed();
 }
 
+// Steps count from the frame asked for, so two quick clicks are two frames.
 void PlaybackModel::stepForward() {
     auto* r = replay();
     if (!r) return;
-    const auto n = r->frameCount();
-    r->seek(r->position() + 1 >= n ? 0 : r->position() + 1);
+    const auto from = r->paused() ? r->target() : r->position(), n = r->frameCount();
+    seek(int(from + 1 >= n ? 0 : from + 1));
 }
 
 void PlaybackModel::stepBackward() {
     auto* r = replay();
     if (!r) return;
-    r->seek(r->position() == 0 ? r->frameCount() - 1 : r->position() - 1);
+    const auto from = r->paused() ? r->target() : r->position();
+    seek(int(from == 0 ? r->frameCount() - 1 : from - 1));
 }
 
 void PlaybackModel::seek(int frame) {
     auto* r = replay();
-    if (r) r->seek(std::uint64_t(std::max(0, frame)));
+    if (!r) return;
+    r->seek(std::uint64_t(std::max(0, frame)));
+    if (LivePipeline* pipe = session_->pipeline()) pipe->resetClearView();  // no blend of the old frames into the new one
+    refresh();
 }
 
 }  // namespace ircam::app

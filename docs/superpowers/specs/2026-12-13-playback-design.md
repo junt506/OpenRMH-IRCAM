@@ -16,7 +16,7 @@ The original opens a RAW recording in Recording Analysis mode with a **Video Pla
   - "Top most".
 - **Labels:**
   - duration, number of frames, current frame;
-  - elapsed and remaining time as `HHH:MM:SS.mmm`;
+  - elapsed and remaining time as `HHH:MM:SS:mmm`;
   - frame rate and frame size;
   - the recording's temperature correction, ambient, reflected temperature, humidity, emissivity and distance.
 
