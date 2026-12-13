@@ -12,6 +12,7 @@ Item {
     property MeasurementModel measurements
     property TrackingModel tracking
     property CaptureController captures
+    property PlaybackModel playback
     property alias image: image
 
     // The split view (LiveViewSplitContainer): the live view, and the zoom window beside it while split view is on,
@@ -264,6 +265,17 @@ Item {
                     elide: Text.ElideMiddle
                     session: viewfinder.session
                 }
+            }
+
+            PlaybackBar {
+                z: 3
+                playback: viewfinder.playback
+                anchors.left: parent.left
+                anchors.right: tape.left
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: 70
+                anchors.rightMargin: 16
+                anchors.bottomMargin: 14
             }
 
             Toasts {

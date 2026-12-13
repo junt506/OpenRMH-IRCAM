@@ -36,6 +36,7 @@ void ViewfinderApp::loadFonts() {
 
 ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     sources_.refresh();
+    sources_.setRecordingsStartPaused(true);  // with the playback bar, as the original's Recording Analysis mode
     tools_.setMeasurements(&measurements_);
     tools_.setCaptures(&captures_);
     captures_.setGrabber([this](CaptureController::GrabArea area, bool withColourBar, std::function<void(const QImage&)> done) {
@@ -64,6 +65,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("measurements"), QVariant::fromValue(&measurements_)},
         {QStringLiteral("tracking"), QVariant::fromValue(&tracking_)},
         {QStringLiteral("captures"), QVariant::fromValue(&captures_)},
+        {QStringLiteral("playback"), QVariant::fromValue(&playback_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;
@@ -98,6 +100,7 @@ QImage ViewfinderApp::grab(CaptureController::GrabArea area, bool withColourBar)
     };
     hide(QStringLiteral("toasts"));
     hide(QStringLiteral("rail"));
+    hide(QStringLiteral("playbackBar"));
     if (area == CaptureController::Panel) {
         hide(QStringLiteral("statusPill"));
         hide(QStringLiteral("compareBadge"));

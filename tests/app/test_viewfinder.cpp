@@ -2035,6 +2035,73 @@ private slots:
         QSettings().remove(QStringLiteral("captures"));
     }
 
+    // Playback (playback design 2026-12-13): a RAW recording the app made, played back with the original's controls.
+    static QString recordRawRecording(ViewfinderApp& app, const QString& folder) {
+        app.captures().chooseRecordingFolder(folder);
+        if (!openSynthetic(app)) return {};
+        if (!QTest::qWaitFor([&] { return app.session().framesProcessed() >= 2; }, 5000)) return {};
+        app.captures().toggleRecording();
+        QTest::qWait(700);
+        app.captures().toggleRecording();
+        app.session().close();
+        const QStringList raws = QDir(folder).entryList({QStringLiteral("RAWRecording_*.avi")});
+        return raws.isEmpty() ? QString() : QDir(folder).filePath(raws.first());
+    }
+
+    void playbackBarControlsTheRecording() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QTemporaryDir dir;
+        const QString raw = recordRawRecording(app, dir.path());
+        QVERIFY(!raw.isEmpty());
+        QVERIFY(app.sources().openFile(raw, &app.session(), &app.statusLog()));
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        QQuickItem* bar = nullptr;
+        QTRY_VERIFY((bar = find<QQuickItem>(app, "playbackBar")) && bar->isVisible());
+        QVERIFY(app.playback().active());
+        QVERIFY(!app.playback().playing());  // opened paused on frame 0
+        QCOMPARE(app.playback().position(), 0);
+        auto* playStop = find<QObject>(app, "playback.playStop");
+        auto* forward = find<QObject>(app, "playback.forward");
+        auto* backward = find<QObject>(app, "playback.backward");
+        auto* slider = find<QObject>(app, "playback.slider");
+        QVERIFY(playStop && forward && backward && slider);
+        QVERIFY(QMetaObject::invokeMethod(backward, "clicked"));  // wraps to the last frame
+        QTRY_COMPARE(app.playback().position(), app.playback().frameCount() - 1);
+        QVERIFY(QMetaObject::invokeMethod(forward, "clicked"));
+        QTRY_COMPARE(app.playback().position(), 0);
+        slider->setProperty("value", 3);
+        QVERIFY(QMetaObject::invokeMethod(slider, "moved"));
+        QTRY_COMPARE(app.playback().position(), 3);
+        QVERIFY(QMetaObject::invokeMethod(playStop, "clicked"));
+        QVERIFY(app.playback().playing());
+        QVERIFY(QMetaObject::invokeMethod(playStop, "clicked"));
+        QVERIFY(!app.playback().playing());
+        auto* infoButton = find<QObject>(app, "playback.info");
+        auto* infoPanel = find<QQuickItem>(app, "playback.infoPanel");
+        QVERIFY(infoButton && infoPanel);
+        QVERIFY(!infoPanel->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(infoButton, "clicked"));
+        QTRY_VERIFY(infoPanel->isVisible());
+        auto* keep = find<QObject>(app, "playback.keepShown");
+        QVERIFY(keep);
+        QVERIFY(QMetaObject::invokeMethod(keep, "clicked"));
+        QVERIFY(app.playback().keepShown());
+        app.session().close();
+        QTRY_VERIFY(!bar->isVisible());
+    }
+
+    void noPlaybackBarForTheCamera() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        auto* bar = find<QQuickItem>(app, "playbackBar");
+        QVERIFY(bar);
+        QVERIFY(!bar->isVisible());
+        app.session().close();
+    }
+
     void settingsTrackingControls() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
