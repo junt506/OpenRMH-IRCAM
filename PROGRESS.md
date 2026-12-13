@@ -473,6 +473,11 @@ Decision: ADR-026.
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
+3. **Emissivity on the P2 (found 2026-12-13).** The original's correction for pools 2/4/5 (the P2 is pool 4) is linear
+   in °C: lowering the emissivity from 0.98 to 0.5 moves readings DOWN by about 24 °C (with 25.1 °C reflected), where
+   real physics (Stefan–Boltzmann, in kelvin) says an object warmer than its surroundings reads HOTTER at a lower
+   emissivity. The port keeps the original's maths. Keep it, or switch the P2 to the physical formula (a test diff,
+   then a hardware check against a known surface)?
 
 ## Blocked
 - Anything needing Qt/OpenCV/libusb/v4l2 locally (Phases 2–4 builds) until HC-0 packages are installed; CI can build meanwhile.
