@@ -2,6 +2,10 @@
 // Copyright (c) 2026 qewave and contributors
 #include "live_session.h"
 
+#include <RMH_AnalysisMode_Core.h>
+
+#include "ircam/camera/replay_backend.h"
+
 #include "element_geometry.h"
 
 #include <algorithm>
@@ -35,6 +39,24 @@ bool LiveSession::open(std::unique_ptr<cam::ICameraBackend> backend, const cam::
         return false;
     }
     camera_ = std::move(*setup);
+    // A RAW snapshot or recording: the camera set up from the file's metadata, as the original's Recording / Snapshot
+    // Analysis does (RMH_IRThermalCamera_ConnectToThermalCameraOrAnalysisMode; ircam::openRawAnalysis): the readings use
+    // the emissivity, ambient, reflected temperature, humidity, distance and correction the file was saved with.
+    if (auto* replay = dynamic_cast<cam::ReplayBackend*>(backend.get())) {
+        RAWFileIDFormat m = replay->metadata();
+        if (RMH_AnalysisMode_IsRAWMetaDataValid(&m, camera_->FrameWidth, camera_->FrameHeight)) {
+            camera_->FrameMetadataSize = m.FileMetaDataSizeID;
+            camera_->FrameWidthPixelOffset = m.FileFrameWidthPixelOffsetID;
+            camera_->FrameHeightPixelOffset = m.FileFrameHeightPixelOffsetID;
+            camera_->ThermalCameraSupportPool = m.CameraPoolID;
+            camera_->TemperatureCorrectionSetting = m.RecordingTempCorrectionSetting;
+            camera_->AmbientTemperatureSetting = m.RecordingAmbientTempSetting;
+            camera_->ReflectedTemperatureSetting = m.RecordingReflectedTempSetting;
+            camera_->HumiditySetting = m.RecordingHumiditySetting;
+            camera_->EmissivitySetting = m.RecordingEmissivitySetting;
+            camera_->DistanceSetting = static_cast<float>(m.RecordingDistanceSetting);
+        }
+    }
     pipeline_ = std::make_unique<LivePipeline>(*camera_);
     emit pipelineChanged(pipeline_.get());
     backend_ = std::move(backend);

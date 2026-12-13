@@ -5,7 +5,9 @@
 #include <memory>
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImage>
 #include <QRegularExpression>
@@ -16,6 +18,7 @@
 #include <QTest>
 
 #include "capture_controller.h"
+#include "captures_model.h"
 #include "ircam/avi.h"
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/raw_recording.h"
@@ -24,6 +27,7 @@
 #include "status_log.h"
 
 using ircam::app::CaptureController;
+using ircam::app::CapturesModel;
 using ircam::app::LiveSession;
 using ircam::app::StatusLog;
 
@@ -591,6 +595,71 @@ private slots:
         CaptureController again(&session, &log);
         again.setScreenRecordersForTesting({QStringLiteral("OBS Studio"), QStringLiteral("Spectacle")});  // Kooha gone, OBS added
         QCOMPARE(again.screenRecorder(), 1);  // still Spectacle
+        QSettings().clear();
+    }
+    // The Captures screen's list (playback design 2026-12-13).
+    void capturesListByKindNewestFirst() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseSnapshotFolder(dir.path());
+        c.chooseRecordingFolder(dir.path());
+        const QStringList names = {QStringLiteral("SnapShot_1.png"), QStringLiteral("SnapShotRAW_1.png"), QStringLiteral("Recording_1.avi"),
+                                   QStringLiteral("RAWRecording_1.avi"), QStringLiteral("FrameTempData_1.txt"), QStringLiteral("notes.txt")};
+        const QDateTime base = QDateTime::currentDateTime().addSecs(-100);
+        for (int i = 0; i < names.size(); i++) {
+            QFile f(dir.filePath(names[i]));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("x");
+            f.close();
+            QVERIFY(f.open(QIODevice::ReadWrite));
+            QVERIFY(f.setFileTime(base.addSecs(i * 10), QFileDevice::FileModificationTime));
+        }
+        CapturesModel model(&c);
+        model.refresh();
+        QCOMPARE(model.rowCount(), 5);  // notes.txt is not a capture
+        auto kind = [&](int row) { return model.data(model.index(row), CapturesModel::KindRole).toString(); };
+        auto name = [&](int row) { return model.data(model.index(row), CapturesModel::NameRole).toString(); };
+        QCOMPARE(name(0), QStringLiteral("FrameTempData_1.txt"));  // the newest first
+        QCOMPARE(kind(0), QStringLiteral("temperatures"));
+        QCOMPARE(kind(1), QStringLiteral("rawRecording"));
+        QCOMPARE(kind(2), QStringLiteral("recording"));
+        QCOMPARE(kind(3), QStringLiteral("rawSnapshot"));
+        QCOMPARE(kind(4), QStringLiteral("snapshot"));
+        QVERIFY(model.data(model.index(1), CapturesModel::RawRole).toBool());
+        QVERIFY(!model.data(model.index(2), CapturesModel::RawRole).toBool());
+        QCOMPARE(model.data(model.index(0), CapturesModel::PathRole).toString(), dir.filePath(QStringLiteral("FrameTempData_1.txt")));
+        QSettings().clear();
+    }
+
+    void capturesListCopesWithMissingFolders() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        c.chooseSnapshotFolder(QStringLiteral("/nonexistent/snapshots"));
+        c.chooseRecordingFolder(QStringLiteral("/nonexistent/recordings"));
+        CapturesModel model(&c);
+        model.refresh();
+        QCOMPARE(model.rowCount(), 0);
+        QSettings().clear();
+    }
+
+    void capturesListRefreshesAfterASave() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseSnapshotFolder(dir.path());
+        c.setGrabber(fakeGrabber());
+        CapturesModel model(&c);
+        model.refresh();
+        QCOMPARE(model.rowCount(), 0);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.snapshot();
+        QTRY_COMPARE(model.rowCount(), 2);  // the snapshot and its RAW snapshot, without a manual refresh
+        session.close();
         QSettings().clear();
     }
 };

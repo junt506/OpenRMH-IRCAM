@@ -29,6 +29,11 @@ public:
     // From a file dialog: the local path, with a drive letter kept as Windows writes it ("file:///C:/x.png" is
     // "C:/x.png", as QUrl::toLocalFile gives on Windows; the same on every platform, so it is testable).
     Q_INVOKABLE void setOpenedFileUrl(const QUrl& url);
+    // Open a RAW snapshot or recording directly (the Captures screen): as choosing it with Open RAW, then Connect.
+    Q_INVOKABLE bool openFile(const QString& path, ircam::app::LiveSession* session, ircam::app::StatusLog* log);
+    // The viewfinder opens recordings paused on frame 0, as the original's Recording Analysis mode with its playback
+    // controls; the Widgets viewer, which has none, keeps playing them.
+    void setRecordingsStartPaused(bool on) { recordingsStartPaused_ = on; }
 
     // As choosing an entry and pressing Connect. On success writes "Thermal Camera Is Connected And Ready."
     bool connect(int index, LiveSession& session, StatusLog& log, QString* error = nullptr);
@@ -51,6 +56,7 @@ private:
     QString openedFile_;
     QString problem_;
     QString sysRoot_ = QStringLiteral("/sys");
+    bool recordingsStartPaused_ = false;
 };
 
 }  // namespace ircam::app

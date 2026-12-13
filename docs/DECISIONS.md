@@ -372,3 +372,26 @@ seeing with the markers". Design: `docs/superpowers/specs/2026-12-12-captures-de
 
 **Consequences.** All four tools and 14 legacy handlers are ported. A recording ends cleanly on stop, on camera loss
 or change, and on close. As seen grabs cost a few ms per recorded frame; frames are dropped rather than queued.
+
+## ADR-024 — Playback of recordings and the Captures screen (2026-12-13)
+
+**Context.** The original opens a RAW recording with a Video Playback Controls window. The viewfinder design maps that
+window to the Captures screen ("open, play back, analyse"). Design: `docs/superpowers/specs/2026-12-13-playback-design.md`.
+
+**Decision.**
+- **`ReplayBackend` pause, seek and position.** Paused, the current frame keeps being delivered, as the original's
+  stream loop re-read it. The viewfinder opens recordings paused on frame 0; the Widgets viewer, which has no
+  controls, still plays them.
+- **`PlaybackModel`:**
+  - the original's Play / Stop and steps, wrapping as the original, and the slider;
+  - elapsed and remaining time as `HHH:MM:SS:mmm`;
+  - the information labels, from the recording's metadata row;
+  - "Keep on top" becomes PIN: the playback bar stays shown while playing.
+  - Positions run 0..N−1 (D33).
+- **The playback bar** sits along the bottom of the live view while a RAW recording is the source. It is left out of
+  snapshots and As seen recordings.
+- **The Captures screen** (`CapturesModel`) lists the snapshot and recording folders, newest first, and refreshes
+  after each save. A RAW file opens as the source; other files open in the desktop's app or their folder.
+
+**Consequences.** Recordings can be played back, stepped and measured frame by frame, as in the original. 8 more legacy
+handlers are ported (97 of 370).

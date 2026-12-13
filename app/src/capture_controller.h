@@ -99,6 +99,7 @@ signals:
     void settingsChanged();
     void recordingChanged();
     void recordingProgress();
+    void captured();  // a file was saved (a snapshot, a RAW snapshot, a temperature file, or a recording that stopped)
 
 private:
     void save() const;

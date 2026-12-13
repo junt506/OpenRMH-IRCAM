@@ -56,6 +56,13 @@ void SourceCatalog::refresh() {
     emit changed();
 }
 
+bool SourceCatalog::openFile(const QString& path, LiveSession* session, StatusLog* log) {
+    if (!session || !log || path.isEmpty()) return false;
+    setOpenedFile(path);
+    refresh();
+    return connectTo(int(keys_.indexOf(QStringLiteral("file:") + path)), session, log);
+}
+
 bool SourceCatalog::connectTo(int index, LiveSession* session, StatusLog* log) {
     if (!session || !log) return false;
     QString error;
@@ -88,7 +95,9 @@ bool SourceCatalog::connect(int index, LiveSession& session, StatusLog& log, QSt
     if (key == QStringLiteral("synthetic")) {
         backend = std::make_unique<cam::SyntheticP2Backend>();
     } else if (key.startsWith(QStringLiteral("file:"))) {
-        backend = std::make_unique<cam::ReplayBackend>(std::vector<std::string>{key.mid(5).toStdString()});
+        cam::ReplayBackend::Options options;
+        options.startPaused = recordingsStartPaused_;
+        backend = std::make_unique<cam::ReplayBackend>(std::vector<std::string>{key.mid(5).toStdString()}, options);
         cameraIndex = kThermalMasterP2;  // a replayed file names no camera model (ledger ruling, Task 1)
 #ifdef __linux__
     } else if (key.startsWith(QStringLiteral("v4l2:"))) {

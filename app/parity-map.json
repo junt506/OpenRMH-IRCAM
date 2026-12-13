@@ -1255,28 +1255,44 @@
   "status": "pending"
  },
  "VideoPlayBackTools::BackwardStepButton_Click@BackwardStepButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "playback.backward",
+  "test": "playbackBarControlsTheRecording"
  },
  "VideoPlayBackTools::ForwardStepButton_Click@ForwardStepButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "playback.forward",
+  "test": "playbackBarControlsTheRecording"
  },
  "VideoPlayBackTools::FrameTrackBar_ValueChanged@FrameTrackBar.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "playback.slider",
+  "test": "playbackBarControlsTheRecording"
  },
  "VideoPlayBackTools::PlayStopButton_Click@PlayStopButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "playback.playStop",
+  "test": "playbackBarControlsTheRecording"
  },
  "VideoPlayBackTools::PlayTimer_Tick@PlayTimer.Tick": {
-  "status": "pending"
+  "status": "ported",
+  "element": "playback.playStop",
+  "test": "playbackBarControlsTheRecording"
  },
  "VideoPlayBackTools::TopMostCheckBox_CheckedChanged@TopMostCheckBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "playback.keepShown",
+  "test": "playbackBarControlsTheRecording"
  },
  "VideoPlayBackTools::VideoPlayBackTools_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "playbackBar",
+  "test": "playbackBarControlsTheRecording"
  },
  "VideoPlayBackTools::VideoPlayBackTools_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "playbackBar",
+  "test": "playbackBarControlsTheRecording"
  },
  "WelcomeScreen::WelcomeScreen_FormClosing@direct": {
   "status": "pending"

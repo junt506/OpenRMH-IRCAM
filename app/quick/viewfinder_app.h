@@ -15,6 +15,8 @@
 #include "undo_history.h"
 #include "tracking_model.h"
 #include "capture_controller.h"
+#include "playback_model.h"
+#include "captures_model.h"
 #include "source_catalog.h"
 #include "status_log.h"
 #include "tool_controller.h"
@@ -47,6 +49,8 @@ public:
     UndoHistory& undo() { return undo_; }
     TrackingModel& tracking() { return tracking_; }
     CaptureController& captures() { return captures_; }
+    PlaybackModel& playback() { return playback_; }
+    CapturesModel& captureFiles() { return captureFiles_; }
 
 private:
     LiveSession session_;
@@ -58,6 +62,8 @@ private:
     UndoHistory undo_{&measurements_, &session_, &log_};
     TrackingModel tracking_{&session_};
     CaptureController captures_{&session_, &log_};
+    PlaybackModel playback_{&session_};
+    CapturesModel captureFiles_{&captures_};
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;
     QObject* hotkeys_ = nullptr;
