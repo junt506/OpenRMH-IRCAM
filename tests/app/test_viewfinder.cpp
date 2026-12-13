@@ -1669,9 +1669,30 @@ private slots:
         click(app, chip);
         QTRY_VERIFY(app.session().zoomLinked());
         QTRY_COMPARE(chip->property("text").toString(), QStringLiteral("Linked"));
-        QVERIFY(app.session().zoomBox().contains(QRectF(100, 80, 40, 40)));
+        QCOMPARE(app.session().zoomBox(), QRectF(100, 80, 40, 40));  // exactly the palette box, not a wider 4:3 box
         click(app, chip);  // "Linked" again: unlink
         QTRY_VERIFY(!app.session().zoomLinked());
+        app.session().close();
+    }
+
+    void fitMatchesATallPaletteBoxAndFollowsIt() {  // owner 2026-12-12: Fit made the zoom frame far larger than the box
+        ViewfinderApp app;
+        if (!showStoppedFrame(app)) QSKIP("no window system here");
+        app.tools().press(ircam::app::ToolController::DualPalette);
+        app.session().setDualBox(QRectF(120, 30, 24, 120));
+        app.session().setSplitView(true);
+        app.session().fitZoomToDualBox();
+        QCOMPARE(app.session().zoomBox(), QRectF(120, 30, 24, 120));
+        app.session().setDualBox(QRectF(60, 40, 90, 30));  // linked: it follows the box, whatever its shape
+        QCOMPARE(app.session().zoomBox(), QRectF(60, 40, 90, 30));
+        auto* zoom = find<ircam::app::ThermalImageItem>(app, "zoomImage");
+        QVERIFY(zoom);
+        QTRY_COMPARE(zoom->sourceRect(), QRectF(60, 40, 90, 30));
+        const QRectF shown = zoom->imageRect();  // drawn at its own shape (no stretching): 3:1
+        QVERIFY2(std::abs(shown.width() / shown.height() - 3.0) < 0.05, qPrintable(QStringLiteral("%1 x %2").arg(shown.width()).arg(shown.height())));
+        app.session().restoreBoxes(app.session().dualBox(), app.session().zoomBox());  // an undo step keeps it linked
+        QVERIFY(app.session().zoomLinked());
+        QCOMPARE(app.session().zoomBox(), QRectF(60, 40, 90, 30));
         app.session().close();
     }
 
