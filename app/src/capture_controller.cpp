@@ -11,6 +11,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QProcess>
 #include <QSettings>
 #include <QStandardPaths>
 
@@ -47,6 +48,38 @@ std::tm toTm(const QDateTime& t) {
     return tm;
 }
 
+// The screen recorders the capture-tool button can open: the original's two Windows Store apps
+// (RMH_Winforms_OpenWindowsMicrosoftStoreApp through "CMD.exe /c explorer.exe shell:AppsFolder\<PFN>!App"), and on Linux
+// the usual recorders when installed.
+struct Recorder {
+    const char* name;
+    const char* program;
+    QStringList arguments;
+};
+
+const std::vector<Recorder>& knownRecorders() {
+#ifdef Q_OS_WIN
+    static const std::vector<Recorder> list = {
+        {"Snipping Tool", "cmd.exe", {QStringLiteral("/c"), QStringLiteral("explorer.exe shell:AppsFolder\\Microsoft.ScreenSketch_8wekyb3d8bbwe!App")}},
+        {"Screen Recorder for Windows 11", "cmd.exe",
+         {QStringLiteral("/c"), QStringLiteral("explorer.exe shell:AppsFolder\\45907smallapp.ScreenRecorderforWindows11_z9hw59krvrfng!App")}},
+    };
+#else
+    static const std::vector<Recorder> list = {
+        {"Kooha", "kooha", {}},
+        {"Spectacle", "spectacle", {QStringLiteral("--record"), QStringLiteral("region")}},
+        {"OBS Studio", "obs", {}},
+    };
+#endif
+    return list;
+}
+
+const Recorder* recorderNamed(const QString& name) {
+    for (const Recorder& r : knownRecorders())
+        if (name == QLatin1String(r.name)) return &r;
+    return nullptr;
+}
+
 bool writeFile(const QString& path, const QByteArray& bytes) {
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
@@ -67,6 +100,14 @@ CaptureController::CaptureController(LiveSession* session, StatusLog* log, QObje
     recordingFps_ = std::clamp(s.value(QStringLiteral("captures/recordingFps"), 25).toInt(), 1, 25);
     csvDelimiter_ = std::clamp(s.value(QStringLiteral("captures/csvDelimiter"), 0).toInt(), 0, 4);
     recordedView_ = std::clamp(s.value(QStringLiteral("captures/recordedView"), int(Clean)).toInt(), int(Clean), int(AsSeen));
+    for (const Recorder& r : knownRecorders()) {
+#ifndef Q_OS_WIN
+        if (QStandardPaths::findExecutable(QLatin1String(r.program)).isEmpty()) continue;
+#endif
+        recorders_ << QLatin1String(r.name);
+    }
+    screenRecorder_ = std::clamp(s.value(QStringLiteral("captures/screenRecorder"), 0).toInt(), 0, std::max(0, int(recorders_.size()) - 1));
+    launcher_ = [](const QString& program, const QStringList& arguments) { return QProcess::startDetached(program, arguments); };
     connect(session_, &LiveSession::frameProcessed, this, &CaptureController::onFrame);
     // The recording ends (its files closed and playable) when the camera is lost, changed or closed.
     connect(session_, &LiveSession::cameraError, this, &CaptureController::stopRecording);
@@ -369,6 +410,16 @@ void CaptureController::writeVideoFrame(const QImage& image) {
         emit recordingProgress();
     }
 }
-void CaptureController::openScreenRecorder() {}
+// RMH_ThermalViewer_OpenDefaultVideoCapturingApp (RecordButton, V).
+void CaptureController::openScreenRecorder() {
+    const Recorder* r = screenRecorder_ < recorders_.size() ? recorderNamed(recorders_[screenRecorder_]) : nullptr;
+    if (!r) {  // none installed: the desktop's own recorder
+        writeLine(QStringLiteral("No Screen Recorder Was Found: Use The Desktop's Own (GNOME: Ctrl+Shift+Alt+R, KDE: Meta+Shift+R)."), kWarning);
+        return;
+    }
+    const bool ok = launcher_ && launcher_(QLatin1String(r->program), r->arguments);
+    writeLine(ok ? QStringLiteral("Opening Video Capturing Program...") : QStringLiteral("Could Not Open The Selected Capturing Program!"),
+              ok ? kNormal : kError);
+}
 
 }  // namespace ircam::app

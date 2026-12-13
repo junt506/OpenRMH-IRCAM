@@ -363,6 +363,48 @@ private slots:
         session.close();
         QSettings().clear();
     }
+    void screenRecorderLaunches() {  // V: the original opened a Windows screen recorder
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QString program;
+        QStringList arguments;
+        bool result = true;
+        c.setLauncherForTesting([&](const QString& p, const QStringList& a) {
+            program = p;
+            arguments = a;
+            return result;
+        });
+#ifdef Q_OS_WIN
+        QCOMPARE(c.screenRecorders(), QStringList({QStringLiteral("Snipping Tool"), QStringLiteral("Screen Recorder for Windows 11")}));
+        c.openScreenRecorder();
+        QCOMPARE(program, QStringLiteral("cmd.exe"));
+        QVERIFY(arguments.join(' ').contains(QStringLiteral("Microsoft.ScreenSketch_8wekyb3d8bbwe!App")));
+#else
+        c.setScreenRecordersForTesting({QStringLiteral("Spectacle")});
+        c.openScreenRecorder();
+        QCOMPARE(program, QStringLiteral("spectacle"));
+        QCOMPARE(arguments, QStringList({QStringLiteral("--record"), QStringLiteral("region")}));
+#endif
+        QCOMPARE(texts(log).last(), QStringLiteral("Opening Video Capturing Program..."));
+        result = false;
+        c.openScreenRecorder();
+        QCOMPARE(texts(log).last(), QStringLiteral("Could Not Open The Selected Capturing Program!"));
+    }
+
+#ifndef Q_OS_WIN
+    void noScreenRecorderNamesTheShortcut() {
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        int launched = 0;
+        c.setLauncherForTesting([&](const QString&, const QStringList&) { return ++launched > 0; });
+        c.setScreenRecordersForTesting({});
+        c.openScreenRecorder();
+        QCOMPARE(launched, 0);
+        QVERIFY2(texts(log).last().contains(QStringLiteral("Ctrl+Shift+Alt+R")), qPrintable(texts(log).last()));
+    }
+#endif
 };
 
 QTEST_MAIN(TestCaptures)
