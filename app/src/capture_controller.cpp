@@ -247,7 +247,7 @@ void CaptureController::snapshot() {
                   ok ? kSuccess : kError);
         if (rawSnapshot_) saveRawSnapshot();
     };
-    if (grabber_) grabber_(includeColourBar_, savePanel);
+    if (grabber_) grabber_(Panel, includeColourBar_, savePanel);
     else savePanel(QImage());
 }
 
@@ -308,7 +308,7 @@ void CaptureController::onFrame() {
     if (recordedView_ == AsSeen && grabber_) {
         if (grabInFlight_) return;  // at most one grab at a time: a slow grab drops frames, never queues them
         grabInFlight_ = true;
-        grabber_(includeColourBar_, [this](const QImage& image) {
+        grabber_(Screen, includeColourBar_, [this](const QImage& image) {
             grabInFlight_ = false;
             if (recording_ && !image.isNull()) writeVideoFrame(image);
         });

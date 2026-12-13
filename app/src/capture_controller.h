@@ -17,6 +17,7 @@
 #include <QObject>
 #include <QSize>
 #include <QStringList>
+#include <QUrl>
 
 #include "ircam/avi.h"
 #include "ircam/raw_recording.h"
@@ -43,9 +44,12 @@ class CaptureController : public QObject {
     Q_PROPERTY(QStringList screenRecorders READ screenRecorders CONSTANT)
     Q_PROPERTY(int screenRecorder READ screenRecorder WRITE setScreenRecorder NOTIFY settingsChanged)
 public:
-    // A grab of the live area as shown (with the colour bar when asked); `done` may be called later (Qt Quick grabs
-    // are asynchronous). A null image means the grab failed.
-    using Grabber = std::function<void(bool withColourBar, std::function<void(const QImage&)> done)>;
+    // What a grab covers: the live view panel (the snapshot, as the original's panel snapshot), or the whole live
+    // screen as shown (As seen recording: the live view with the zoom window or tracking panel beside it).
+    enum GrabArea { Panel = 0, Screen = 1 };
+    // A grab as shown (with the colour bar when asked, without transient pop-ups); `done` may be called later. A null
+    // image means the grab failed (e.g. the live screen is not showing).
+    using Grabber = std::function<void(GrabArea area, bool withColourBar, std::function<void(const QImage&)> done)>;
     using Launcher = std::function<bool(const QString& program, const QStringList& arguments)>;
     enum RecordedView { Clean = 0, AsSeen = 1 };
 
@@ -82,6 +86,9 @@ public:
     Q_INVOKABLE void chooseSnapshotFolder(const QString& folder);   // empty: the dialog was closed
     Q_INVOKABLE void chooseRecordingFolder(const QString& folder);
     Q_INVOKABLE void openScreenRecorder();  // V
+    // For the folder dialogs: a folder path as a URL and back (local paths on every platform).
+    Q_INVOKABLE static QUrl folderUrl(const QString& path) { return QUrl::fromLocalFile(path); }
+    Q_INVOKABLE static QString localPath(const QUrl& url) { return url.toLocalFile(); }
 
     // Tests: the programs found (instead of searching PATH) and how they are started.
     void setScreenRecordersForTesting(const QStringList& found);

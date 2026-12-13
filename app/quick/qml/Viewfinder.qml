@@ -11,6 +11,7 @@ Item {
     property TrackerModel trackers
     property MeasurementModel measurements
     property TrackingModel tracking
+    property CaptureController captures
     property alias image: image
 
     // The split view (LiveViewSplitContainer): the live view, and the zoom window beside it while split view is on,
@@ -19,6 +20,7 @@ Item {
     // (Panel1MinSize, Panel2MinSize) where the window allows.
     Item {
         id: split
+        objectName: "liveScreen"
         anchors.fill: parent
         readonly property bool zoomOn: viewfinder.session !== null && viewfinder.session.splitView
         property real zoomWidth: width * 0.5
@@ -41,6 +43,7 @@ Item {
 
         Item {
             id: liveArea
+            objectName: "liveArea"
             x: 0
             width: split.panelWidth > 0 ? split.width - split.panelWidth - 3 : split.width
             height: split.height
@@ -216,15 +219,47 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: 14
-                width: Math.min(statusLine.implicitWidth + 28, parent.width / 2 - 20)
+                width: Math.min(statusLine.implicitWidth + 28 + (recIndicator.visible ? recIndicator.width + 8 : 0), parent.width / 2 - 20)
                 height: statusLine.implicitHeight + 12
                 radius: height / 2
                 color: Qt.rgba(0.078, 0.082, 0.075, 0.82)
                 border.color: Theme.line
+                // Recording (captures design 2026-12-12): a pulsing red dot and the elapsed time.
+                Row {
+                    id: recIndicator
+                    objectName: "recIndicator"
+                    visible: viewfinder.captures !== null && viewfinder.captures.recording
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 5
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 9
+                        height: 9
+                        radius: 4.5
+                        color: "#ff3030"
+                        SequentialAnimation on opacity {
+                            running: recIndicator.visible
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 0.3; duration: 600 }
+                            NumberAnimation { to: 1.0; duration: 600 }
+                        }
+                    }
+                    Text {
+                        readonly property int seconds: viewfinder.captures ? Math.floor(viewfinder.captures.recordingSeconds) : 0
+                        text: "REC " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+                        color: "#ff6060"
+                        font.family: Theme.numberFont
+                        font.pixelSize: 12
+                        font.letterSpacing: 1.2
+                    }
+                }
                 StatusLine {
                     id: statusLine
                     anchors.centerIn: parent
-                    width: parent.width - 28
+                    anchors.horizontalCenterOffset: recIndicator.visible ? (recIndicator.width + 8) / 2 : 0
+                    width: parent.width - 28 - (recIndicator.visible ? recIndicator.width + 8 : 0)
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideMiddle
                     session: viewfinder.session
@@ -232,6 +267,7 @@ Item {
             }
 
             Toasts {
+                objectName: "toasts"
                 z: 2
                 anchors.fill: parent
                 statusLog: viewfinder.statusLog

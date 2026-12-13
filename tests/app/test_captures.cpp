@@ -48,7 +48,7 @@ QStringList texts(const StatusLog& log) {
 
 // A grabber standing in for the viewfinder's live area: a 20 x 10 image (wider with the colour bar).
 CaptureController::Grabber fakeGrabber(int* calls = nullptr, bool* lastWithBar = nullptr) {
-    return [calls, lastWithBar](bool withBar, std::function<void(const QImage&)> done) {
+    return [calls, lastWithBar](CaptureController::GrabArea, bool withBar, std::function<void(const QImage&)> done) {
         if (calls) ++*calls;
         if (lastWithBar) *lastWithBar = withBar;
         QImage img(withBar ? 30 : 20, 10, QImage::Format_RGB888);
@@ -324,7 +324,8 @@ private slots:
         c.chooseRecordingFolder(dir.path());
         c.setRecordedView(CaptureController::AsSeen);
         int calls = 0;
-        c.setGrabber([&calls](bool, std::function<void(const QImage&)> done) {  // the window resized half way through
+        c.setGrabber([&calls](CaptureController::GrabArea area, bool, std::function<void(const QImage&)> done) {
+            QVERIFY(area == CaptureController::Screen);  // As seen: the whole live screen (the window resized half way)
             QImage img(calls++ < 10 ? QSize(40, 30) : QSize(80, 64), QImage::Format_RGB888);
             img.fill(Qt::green);
             done(img);

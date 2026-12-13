@@ -15,6 +15,7 @@ namespace ircam::app {
 
 class LiveSession;
 class MeasurementModel;
+class CaptureController;
 class StatusLog;
 
 class ToolController : public QObject {
@@ -43,6 +44,7 @@ public:
     Unit unit() const { return unit_; }
     // The spots/lines/ROIs/cursor the add tools act on (4, 5, 7, 8). Without one those tools count as not ported.
     void setMeasurements(MeasurementModel* measurements);
+    void setCaptures(CaptureController* captures);  // the snapshot, recording, CSV and capture-tool buttons
 
 signals:
     void changed();
@@ -53,6 +55,7 @@ private:
 
     LiveSession* session_;
     MeasurementModel* measurements_ = nullptr;
+    CaptureController* captures_ = nullptr;
     StatusLog* log_;
     Unit unit_ = Unit::Celsius;
     bool single_ = false;

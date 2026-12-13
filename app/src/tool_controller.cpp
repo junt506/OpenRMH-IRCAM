@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "tool_controller.h"
 
+#include "capture_controller.h"
+
 #include "live_session.h"
 #include "measurement_model.h"
 #include "status_log.h"
@@ -32,13 +34,13 @@ constexpr Spec kSpecs[ToolController::ToolCount] = {
     {"ImageSharpButton", "Toggle Live View \nImage Sharpening\nHotKey: Y", true},
     {"EnhancedResButton", "Toggle Enhanced \nResolution Mode\nHotKey: X", true},
     {"FixedAspectRatioButton", "Toggle Live View \nFixed Aspect Ratio\nHotKey: A", true},
-    {"SnapshotButton", "Take Live View\nSnapshot\nHotKey: S", false},
-    {"RecordButton", "Open Screen Capture Tool\nHotKey: V", false},
-    {"RecordingButton", "Record Live View Data\nFor Post-Analysis.\nClick To Toggle Start/Stop", false},
+    {"SnapshotButton", "Take Live View\nSnapshot\nHotKey: S", true},
+    {"RecordButton", "Open Screen Capture Tool\nHotKey: V", true},
+    {"RecordingButton", "Record Live View Data\nFor Post-Analysis.\nClick To Toggle Start/Stop", true},
     {"TempUnitCButton", "Change Temperature Unit: Celsius\nHotKey: C", true},
     {"PeriodicTimerTriggerButton", "Start Periodic Trigger Timer\nHotKey: P", false},
     {"TempUnitKButton", "Change Temperature Unit: Kelvin\nHotKey: K", true},
-    {"SaveTempFrameDataButton", "Save Full Frame \nTemperature Data\nTo CSV FIle.", false},
+    {"SaveTempFrameDataButton", "Save Full Frame \nTemperature Data\nTo CSV FIle.", true},
     {"TempUnitFButton", "Change Temperature Unit: Fahrenheit\nHotKey: F", true},
     {"ShowLiveViewStatisticsButton", "Show Live View Statistics", false},
 };
@@ -58,7 +60,15 @@ ToolController::ToolController(LiveSession* session, StatusLog* log, QObject* pa
 bool ToolController::ported(int tool) const {
     if (!valid(tool) || !kSpecs[tool].ported) return false;
     const bool needsModel = tool == AddSpot || tool == AddLine || tool == AddRoi || tool == CursorTrack;
-    return !needsModel || measurements_ != nullptr;
+    const bool needsCaptures = tool == Snapshot || tool == ScreenCapture || tool == Recording || tool == SaveCsv;
+    return (!needsModel || measurements_ != nullptr) && (!needsCaptures || captures_ != nullptr);
+}
+
+void ToolController::setCaptures(CaptureController* captures) {
+    if (captures_) disconnect(captures_, nullptr, this, nullptr);
+    captures_ = captures;
+    if (captures_) connect(captures_, &CaptureController::recordingChanged, this, &ToolController::changed);
+    emit changed();
 }
 
 void ToolController::setMeasurements(MeasurementModel* measurements) {
@@ -93,6 +103,7 @@ QColor ToolController::border(int tool) const {
         case UnitF: return on(unit_ == Unit::Fahrenheit);
         case UnitK: return on(unit_ == Unit::Kelvin);
         case DualPalette: return on(s.dualPaletteEnabled());
+        case Recording: return captures_ && captures_->recording() ? QColor(Qt::red) : kIdle;  // red while recording
         case CursorTrack: return on(measurements_ && measurements_->cursorEnabled());
         case AddSpot: case AddLine: case AddRoi: {
             if (!measurements_) return kIdle;
@@ -128,6 +139,10 @@ void ToolController::press(int tool) {
         case UnitC: changeUnit(Unit::Celsius); break;
         case UnitF: changeUnit(Unit::Fahrenheit); break;
         case UnitK: changeUnit(Unit::Kelvin); break;
+        case Snapshot: captures_->snapshot(); break;               // RMH_ThermalViewer_SaveLiveViewSnapshot
+        case ScreenCapture: captures_->openScreenRecorder(); break;  // RMH_ThermalViewer_OpenDefaultVideoCapturingApp
+        case Recording: captures_->toggleRecording(); break;       // RMH_ThermalViewer_StartStopVideoRecording
+        case SaveCsv: captures_->saveTemperatures(); break;        // ..._SaveFullFrameTemperatureDataToCSVFile
         default: break;
     }
     emit changed();
@@ -196,9 +211,11 @@ bool ToolController::hotKey(const QString& key) {
         case 'F': press(UnitF); return true;
         case 'K': press(UnitK); return true;
         case 'R': session_->rotateCw(); return true;  // LiveViewStream_KeyPress: RMH_OpenGL_RotateLiveViewCW
+        case 'S': press(Snapshot); return true;
+        case 'V': press(ScreenCapture); return true;
         // Hotkeys of features not ported yet: taken, so they do nothing else.
         case '6':
-        case 'Q': case 'T': case 'U': case 'S': case 'V': case 'M': case 'N': case 'P':
+        case 'Q': case 'T': case 'U': case 'M': case 'N': case 'P':
             return true;
         default: return false;
     }
