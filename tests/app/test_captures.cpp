@@ -8,6 +8,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QRegularExpression>
 #include <QSettings>
@@ -91,6 +92,7 @@ private slots:
         QCoreApplication::setApplicationName(QStringLiteral("captures"));
         QSettings().clear();
     }
+    void init() { QSettings().clear(); }  // each test starts from the defaults, whatever a failed one left
 
     void defaultsAndRemembered() {
         LiveSession session;
@@ -461,6 +463,7 @@ private slots:
         CaptureController c(&session, &log);
         QTemporaryDir dir;
         QVERIFY(QFile::setPermissions(dir.path(), QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        if (QFileInfo(dir.path()).isWritable()) QSKIP("the folder is still writable (running as root)");
         c.chooseRecordingFolder(dir.path());
         c.setRawRecording(false);
         QVERIFY(openSynthetic(session));
