@@ -11,6 +11,10 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QTimer>
+#include <QPainter>
+#include <QImageWriter>
+#include <QFileInfo>
 #include <QProcess>
 #include <QSettings>
 #include <QStandardPaths>
@@ -60,9 +64,10 @@ struct Recorder {
 const std::vector<Recorder>& knownRecorders() {
 #ifdef Q_OS_WIN
     static const std::vector<Recorder> list = {
-        {"Snipping Tool", "cmd.exe", {QStringLiteral("/c"), QStringLiteral("explorer.exe shell:AppsFolder\\Microsoft.ScreenSketch_8wekyb3d8bbwe!App")}},
-        {"Screen Recorder for Windows 11", "cmd.exe",
-         {QStringLiteral("/c"), QStringLiteral("explorer.exe shell:AppsFolder\\45907smallapp.ScreenRecorderforWindows11_z9hw59krvrfng!App")}},
+        // explorer.exe directly: no console window (the original hid its CMD.exe window).
+        {"Snipping Tool", "explorer.exe", {QStringLiteral("shell:AppsFolder\\Microsoft.ScreenSketch_8wekyb3d8bbwe!App")}},
+        {"Screen Recorder for Windows 11", "explorer.exe",
+         {QStringLiteral("shell:AppsFolder\\45907smallapp.ScreenRecorderforWindows11_z9hw59krvrfng!App")}},
     };
 #else
     static const std::vector<Recorder> list = {
@@ -78,6 +83,15 @@ const Recorder* recorderNamed(const QString& name) {
     for (const Recorder& r : knownRecorders())
         if (name == QLatin1String(r.name)) return &r;
     return nullptr;
+}
+
+// A file system path from a QString: UTF-16 on Windows (a std::string path is read in the ANSI code page there).
+std::filesystem::path toPath(const QString& s) {
+#ifdef Q_OS_WIN
+    return std::filesystem::path(s.toStdWString());
+#else
+    return std::filesystem::path(s.toStdString());
+#endif
 }
 
 bool writeFile(const QString& path, const QByteArray& bytes) {
@@ -106,15 +120,22 @@ CaptureController::CaptureController(LiveSession* session, StatusLog* log, QObje
 #endif
         recorders_ << QLatin1String(r.name);
     }
-    screenRecorder_ = std::clamp(s.value(QStringLiteral("captures/screenRecorder"), 0).toInt(), 0, std::max(0, int(recorders_.size()) - 1));
+    screenRecorderName_ = s.value(QStringLiteral("captures/screenRecorderName")).toString();  // by name: the list depends on what is installed
+    screenRecorder_ = std::max(0, int(recorders_.indexOf(screenRecorderName_)));
     launcher_ = [](const QString& program, const QStringList& arguments) { return QProcess::startDetached(program, arguments); };
     connect(session_, &LiveSession::frameProcessed, this, &CaptureController::onFrame);
     // The recording ends (its files closed and playable) when the camera is lost, changed or closed.
     connect(session_, &LiveSession::cameraError, this, &CaptureController::stopRecording);
     connect(session_, &LiveSession::pipelineChanged, this, &CaptureController::stopRecording);
     connect(session_, &LiveSession::stateChanged, this, [this] {
+        if (!session_->isOpen()) temperaturesPending_ = false;  // asked of a camera that has gone
         if (recording_ && !session_->isOpen()) stopRecording();
     });
+    connect(session_, &LiveSession::cameraError, this, [this] { temperaturesPending_ = false; });
+    connect(session_, &LiveSession::pipelineChanged, this, [this] { temperaturesPending_ = false; });
+    // The REC time keeps counting while no frame arrives (live view stopped).
+    clockTimer_.setInterval(500);
+    connect(&clockTimer_, &QTimer::timeout, this, &CaptureController::recordingProgress);
 }
 
 CaptureController::~CaptureController() {
@@ -132,7 +153,7 @@ void CaptureController::save() const {
     s.setValue(QStringLiteral("captures/recordingFps"), recordingFps_);
     s.setValue(QStringLiteral("captures/csvDelimiter"), csvDelimiter_);
     s.setValue(QStringLiteral("captures/recordedView"), recordedView_);
-    s.setValue(QStringLiteral("captures/screenRecorder"), screenRecorder_);
+    s.setValue(QStringLiteral("captures/screenRecorderName"), screenRecorderName_);
 }
 
 void CaptureController::writeLine(const QString& text, int type) {
@@ -185,13 +206,14 @@ void CaptureController::setRecordedView(int view) {
 
 void CaptureController::setScreenRecorder(int index) {
     screenRecorder_ = std::clamp(index, 0, std::max(0, int(recorders_.size()) - 1));
+    screenRecorderName_ = recorders_.value(screenRecorder_);
     save();
     emit settingsChanged();
 }
 
 void CaptureController::setScreenRecordersForTesting(const QStringList& found) {
     recorders_ = found;
-    screenRecorder_ = 0;
+    screenRecorder_ = std::max(0, int(recorders_.indexOf(screenRecorderName_)));
 }
 
 // RMH_ThermalViewer_UpdateSnapshotDefaultSaveFilePath / _UpdateVideoRecordingDefaultSaveFilePath.
@@ -291,7 +313,7 @@ void CaptureController::writeTemperatures() {
     const QDateTime now = QDateTime::currentDateTime();
     const std::string text = csvMatrix(values.data(), f->width, f->height, *ircam::csvDelimiter(csvDelimiter_), toLocal(now));
     const QString path = QDir(snapshotFolder_).filePath(QStringLiteral("FrameTempData_%1.txt").arg(QString::fromStdString(formatFileTimestamp(toLocal(now)))));
-    if (appendTextFile(path.toStdString(), text)) {
+    if (appendTextFile(toPath(path), text)) {
         writeLine(QStringLiteral("Full Frame Temperature Data CSV, Has Been Saved To Path."), kSuccess);
         emit captured();
     } else writeLine(QStringLiteral("Could Not Save The Full Frame Temperature Data CSV To Path Location!"), kError);
@@ -301,20 +323,46 @@ void CaptureController::writeTemperatures() {
 void CaptureController::onFrame() {
     if (temperaturesPending_) writeTemperatures();
     if (!recording_) return;
-    // RMH_ThermalViewer_WriteDataToVideoRecordingFilesSequence: every (FrameRate / RecordingFrameRateSetValue)-th frame
-    // (unsigned division, as the original's counter).
+    // RMH_ThermalViewer_WriteDataToVideoRecordingFilesSequence: the counter is unsigned, the set point double
+    // (IRCamera.FrameRate / RecordingFrameRateSetValue): every ceil(25 / rate)-th frame.
     LivePipeline* pipe = session_->pipeline();
     if (!pipe) return;
-    const unsigned every = unsigned(pipe->camera()->FrameRate) / unsigned(recordingFps_);
-    if (unsigned(++frameCounter_) < every) return;
+    if (double(++frameCounter_) < double(pipe->camera()->FrameRate) / double(recFps_)) return;
     frameCounter_ = 0;
-    if (raw_ && raw_->isOpen()) raw_->write(legacyFrameBuffer());
-    if (recordedView_ == AsSeen && grabber_) {
-        if (grabInFlight_) return;  // at most one grab at a time: a slow grab drops frames, never queues them
+    if (raw_ && raw_->isOpen() && !raw_->write(legacyFrameBuffer())) {
+        failRecording();
+        return;
+    }
+    if (recView_ == AsSeen) {
+        // After every other frameProcessed slot (the image and the tape repaint on it), so the grab shows this frame's
+        // picture with this frame's markers. At most one at a time: a slow grab repeats the last frame, never queues.
+        if (grabInFlight_) {
+            if (!lastGood_.isNull()) writeVideoFrame(lastGood_);
+            return;
+        }
         grabInFlight_ = true;
-        grabber_(Screen, includeColourBar_, [this](const QImage& image) {
-            grabInFlight_ = false;
-            if (recording_ && !image.isNull()) writeVideoFrame(image);
+        QTimer::singleShot(0, this, [this] {
+            if (!recording_ || !grabber_) {
+                grabInFlight_ = false;
+                return;
+            }
+            grabber_(Screen, recBar_, [this](const QImage& image) {
+                grabInFlight_ = false;
+                if (!recording_) return;
+                if (!image.isNull()) {
+                    lastGood_ = image;
+                    writeVideoFrame(image);
+                    return;
+                }
+                if (!asSeenWarned_) {  // the live screen is not showing (another screen is open)
+                    asSeenWarned_ = true;
+                    writeLine(lastGood_.isNull() ? QStringLiteral("As Seen Recording Needs The Live Screen: Recording The Clean Picture Instead.")
+                                                 : QStringLiteral("As Seen Recording Paused While The Live Screen Is Hidden."),
+                              kWarning);
+                }
+                if (lastGood_.isNull()) recView_ = Clean;  // nothing as seen yet: this recording is the clean picture
+                else writeVideoFrame(lastGood_);           // keep the timing: the last frame again
+            });
         });
         return;
     }
@@ -329,7 +377,8 @@ void CaptureController::onFrame() {
 }
 
 // RMH_ThermalViewer_StartStopVideoRecording (RecordingButton): start opens "Recording_HHmmssddMMyyyy.avi" (MJPG)
-// and, when on, "RAWRecording_HHmmssddMMyyyy.avi"; stop closes them.
+// and, when on, "RAWRecording_HHmmssddMMyyyy.avi"; stop closes them. The frame rate, the recorded view and the colour
+// bar are read at the start, as the original read RecordingFrameRateSetValue.
 void CaptureController::toggleRecording() {
     if (recording_) stopRecording();
     else startRecording();
@@ -346,24 +395,31 @@ void CaptureController::startRecording() {
     videoSize_ = QSize();
     video_.reset();
     raw_.reset();
-    if (rawRecording_) {
+    const QFileInfo folder(recordingFolder_);
+    const bool canWrite = folder.isDir() && folder.isWritable() && QImageWriter::supportedImageFormats().contains("jpeg");
+    if (canWrite && rawRecording_) {
         auto& cam = *pipe->camera();
         raw_ = std::make_unique<RawRecordingWriter>();
-        const auto rawPath = std::filesystem::path(recordingFolder_.toStdString()) / rawRecordingFileName(t);
+        const auto rawPath = toPath(recordingFolder_) / rawRecordingFileName(t);
         if (!raw_->open(rawPath, cam.FrameWidth, cam.FrameHeight, std::uint32_t(recordingFps_))) raw_.reset();
     }
-    // The video file opens with its first frame (its size: the sensor's, or the first grab's).
-    if (!QDir(recordingFolder_).exists() || (rawRecording_ && !raw_)) {
+    if (!canWrite || (rawRecording_ && !raw_)) {
         raw_.reset();
         writeLine(QStringLiteral("Could Not Start The Video Recording In The Recording Path Location!"), kError);
         return;
     }
     recording_ = true;
+    recFps_ = recordingFps_;
+    recView_ = recordedView_;
+    recBar_ = includeColourBar_;
     rawOpen_ = raw_ != nullptr;
     frameCounter_ = 0;
     recordedFrames_ = 0;
     grabInFlight_ = false;
+    asSeenWarned_ = false;
+    lastGood_ = QImage();
     clock_.start();
+    clockTimer_.start();
     writeLine(QStringLiteral("Video Recording Has Started."), kSuccess);
     emit recordingChanged();
     emit recordingProgress();
@@ -372,18 +428,27 @@ void CaptureController::startRecording() {
 void CaptureController::stopRecording() {
     if (!recording_) return;
     recording_ = false;
+    clockTimer_.stop();
     if (video_) video_->close();
     if (raw_) raw_->close();
     video_.reset();
     raw_.reset();
     rawOpen_ = false;
+    lastGood_ = QImage();
     writeLine(QStringLiteral("Video Recording Has Stopped."), kWarning);
     emit recordingChanged();
     emit recordingProgress();
     emit captured();
 }
 
-// One MJPG frame (JPEG quality 90), at the first frame's size for the whole file.
+// A write failed (disk full, the file's index full): the recording stops, saying so.
+void CaptureController::failRecording() {
+    writeLine(QStringLiteral("Could Not Write The Video Recording To The Recording Path Location!"), kError);
+    stopRecording();
+}
+
+// One MJPG frame (JPEG quality 90), at the first frame's size (rounded down to even) for the whole file: a grab one
+// pixel larger is cropped, another size letterboxed into it (an AVI has one frame size).
 void CaptureController::writeVideoFrame(const QImage& image) {
     if (!video_) {
         videoSize_ = QSize(image.width() & ~1, image.height() & ~1);  // even sizes, as video players like
@@ -391,30 +456,44 @@ void CaptureController::writeVideoFrame(const QImage& image) {
         avi::VideoFormat fmt;
         fmt.width = std::uint32_t(videoSize_.width());
         fmt.height = std::uint32_t(videoSize_.height());
-        fmt.rate = std::uint32_t(recordingFps_);
+        fmt.rate = std::uint32_t(recFps_);
         fmt.handler = fmt.compression = avi::fourcc('M', 'J', 'P', 'G');
         fmt.bitCount = 24;
         fmt.frameBytes = fmt.width * fmt.height * 3;
         video_ = std::make_unique<avi::Writer>();
         avi::Writer::Options options;
         options.software = "IRCAM Thermal Viewer";
-        if (!video_->open(videoPath_.toStdString(), fmt, options)) {
+        if (!video_->open(toPath(videoPath_), fmt, options)) {
             video_.reset();
-            writeLine(QStringLiteral("Could Not Start The Video Recording In The Recording Path Location!"), kError);
-            stopRecording();
+            failRecording();
             return;
         }
     }
-    const QImage frame = image.size() == videoSize_ ? image : image.scaled(videoSize_, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    QImage frame;
+    if (image.size() == videoSize_) {
+        frame = image;
+    } else if (image.width() >= videoSize_.width() && image.height() >= videoSize_.height() && image.width() - videoSize_.width() <= 1 &&
+               image.height() - videoSize_.height() <= 1) {
+        frame = image.copy(0, 0, videoSize_.width(), videoSize_.height());  // the odd pixel off, not resampled
+    } else {
+        frame = QImage(videoSize_, QImage::Format_RGB888);
+        frame.fill(Qt::black);
+        const QImage scaled = image.scaled(videoSize_, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        QPainter p(&frame);
+        p.drawImage((videoSize_.width() - scaled.width()) / 2, (videoSize_.height() - scaled.height()) / 2, scaled);
+    }
     QByteArray jpeg;
     QBuffer buffer(&jpeg);
     buffer.open(QIODevice::WriteOnly);
-    if (!frame.convertToFormat(QImage::Format_RGB888).save(&buffer, "JPG", 90)) return;
-    if (video_->writeFrame(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(jpeg.constData()), std::size_t(jpeg.size())))) {
-        recordedFrames_++;
-        emit recordingProgress();
+    if (!frame.convertToFormat(QImage::Format_RGB888).save(&buffer, "JPG", 90) ||
+        !video_->writeFrame(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(jpeg.constData()), std::size_t(jpeg.size())))) {
+        failRecording();
+        return;
     }
+    recordedFrames_++;
+    emit recordingProgress();
 }
+
 // RMH_ThermalViewer_OpenDefaultVideoCapturingApp (RecordButton, V).
 void CaptureController::openScreenRecorder() {
     const Recorder* r = screenRecorder_ < recorders_.size() ? recorderNamed(recorders_[screenRecorder_]) : nullptr;

@@ -85,18 +85,21 @@ bool ViewfinderApp::load() {
 }
 
 // The panel (the live view, as the original's panel snapshot) or the whole live screen, as shown. Transient pop-ups (the
-// toasts, the rail; for the panel also the status pill and the B badge) and, unless included, the colour bar are hidden
-// for the grab only: grabWindow renders off screen, so nothing flickers. Null when the live screen is not showing.
+// toasts, the rail; for the panel also the status pill and the B badge) and, unless included, the colour bar are made
+// transparent for the grab only: grabWindow renders off screen, so nothing flickers. Null when the live screen is not showing.
 QImage ViewfinderApp::grab(CaptureController::GrabArea area, bool withColourBar) {
     if (!window_ || !window_->isVisible() || window_->property("currentScreen").toString() != QStringLiteral("live")) return {};
     auto* target = window_->findChild<QQuickItem*>(area == CaptureController::Panel ? QStringLiteral("liveArea") : QStringLiteral("liveScreen"));
     if (!target || target->width() < 2 || target->height() < 2) return {};
-    QList<QPointer<QQuickItem>> hidden;
+    // Transparent, not invisible: hiding an item would take the mouse from it, so a click in progress on the rail (the
+    // Recording tool that stops an As seen recording) would be lost. A C++ opacity write neither breaks the QML
+    // bindings nor runs the Behaviors, and it is restored before the next frame is drawn on screen.
+    QList<QPair<QPointer<QQuickItem>, qreal>> hidden;
     auto hide = [&](const QString& name) {
         auto* item = window_->findChild<QQuickItem*>(name);
-        if (item && item->isVisible()) {
-            item->setVisible(false);
-            hidden << item;
+        if (item && item->isVisible() && item->opacity() > 0.0) {
+            hidden << qMakePair(QPointer<QQuickItem>(item), item->opacity());
+            item->setOpacity(0.0);
         }
     };
     hide(QStringLiteral("toasts"));
@@ -108,8 +111,8 @@ QImage ViewfinderApp::grab(CaptureController::GrabArea area, bool withColourBar)
     }
     if (!withColourBar) hide(QStringLiteral("temperatureTape"));
     const QImage full = window_->grabWindow();
-    for (const auto& item : hidden)
-        if (item) item->setVisible(true);
+    for (const auto& [item, opacity] : hidden)
+        if (item) item->setOpacity(opacity);
     if (full.isNull()) return {};
     const qreal dpr = full.devicePixelRatio() > 0 ? full.devicePixelRatio() : window_->effectiveDevicePixelRatio();
     const QRectF r = target->mapRectToScene(QRectF(0, 0, target->width(), target->height()));

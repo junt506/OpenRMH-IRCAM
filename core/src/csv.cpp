@@ -93,6 +93,13 @@ bool appendTextFile(const std::string& path, std::string_view text) {
     return static_cast<bool>(f);
 }
 
+bool appendTextFile(const std::filesystem::path& path, std::string_view text) {
+    std::ofstream f(path, std::ios_base::app);
+    if (!f) return false;
+    f << text;
+    return static_cast<bool>(f);
+}
+
 bool replaceTextFile(const std::string& path, std::string_view text) {
     std::remove(path.c_str());
     return appendTextFile(path, text);

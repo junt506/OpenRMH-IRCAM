@@ -367,7 +367,8 @@ Design: `docs/superpowers/specs/2026-12-12-tracking-clarity-design.md` (approved
 - A distinct colour per spot (TM1 lime, TM2 magenta, …) with a highlight ring; "Classic Spot Colors" restores the
   original's.
 - Undo / redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) for spots, lines, ROIs, the palette and zoom boxes and colours.
-- "Fit" / "Linked": the zoom box wraps the palette box and follows it.
+- "Fit" / "Linked": the zoom box takes the palette box's exact area and follows it (fixed 2026-12-12: it was a
+  wider 4:3 box around it); the zoom window shows that area unstretched.
 - Next: Part C (a clearer image), then Part B (smart tracking).
 
 ### Clear view (2026-12-12, branch `port/clear-view`)

@@ -156,12 +156,14 @@ void LiveSession::setDualPaletteEnabled(bool on) {
 
 void LiveSession::setDualBox(QRectF box) {
     dualBox_ = keepRectInFrame(box, frameSize());
-    if (zoomLinked_) zoomBox_ = fitAspectBoxAround(dualBox_, frameSize());
+    if (zoomLinked_) zoomBox_ = dualBox_;
     emit stateChanged();
 }
 
 void LiveSession::fitZoomToDualBox() {
-    zoomBox_ = fitAspectBoxAround(dualBox_, frameSize());
+    // Exactly the palette box, whatever its shape (owner, 2026-12-12: a 4:3 box around a tall palette box was far
+    // larger than it); the zoom window shows it unstretched. Dragging the zoom box locks it to the frame's aspect again.
+    zoomBox_ = dualBox_;
     zoomBoxMoved_ = true;
     zoomLinked_ = true;
     emit stateChanged();
@@ -205,8 +207,9 @@ void LiveSession::setZoomBox(QRectF box, bool fromHeight, bool leftMoved, bool t
 
 void LiveSession::restoreBoxes(QRectF dualBox, QRectF zoomBox) {
     dualBox_ = keepRectInFrame(dualBox, frameSize());
-    zoomBox_ = keepAspectBoxInFrame(zoomBox, frameSize(), false);
-    zoomLinked_ = zoomLinked_ && zoomBox_ == fitAspectBoxAround(dualBox_, frameSize());  // an undone fit unlinks
+    const bool fitted = zoomBox == dualBox;  // a fitted zoom box has the palette box's own shape
+    zoomBox_ = fitted ? dualBox_ : keepAspectBoxInFrame(zoomBox, frameSize(), false);
+    zoomLinked_ = zoomLinked_ && fitted;  // an undone fit unlinks
     emit stateChanged();
 }
 

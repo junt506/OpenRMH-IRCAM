@@ -13,6 +13,7 @@
 #include <memory>
 
 #include <QElapsedTimer>
+#include <QTimer>
 #include <QImage>
 #include <QObject>
 #include <QSize>
@@ -109,6 +110,7 @@ private:
     void stopRecording();
     void onFrame();
     void writeVideoFrame(const QImage& image);
+    void failRecording();
     std::vector<std::uint8_t> legacyFrameBuffer() const;
 
     LiveSession* session_;
@@ -119,12 +121,17 @@ private:
     bool includeColourBar_ = true, rawSnapshot_ = true, rawRecording_ = true;
     int recordingFps_ = 25, csvDelimiter_ = 0, recordedView_ = Clean, screenRecorder_ = 0;
     QStringList recorders_;
+    QString screenRecorderName_;
 
     bool temperaturesPending_ = false;
     bool recording_ = false, rawOpen_ = false, grabInFlight_ = false;
     int frameCounter_ = 0;
     std::uint64_t recordedFrames_ = 0;
     QElapsedTimer clock_;
+    QTimer clockTimer_;
+    int recFps_ = 25, recView_ = Clean;  // read at the start of a recording
+    bool recBar_ = true, asSeenWarned_ = false;
+    QImage lastGood_;  // the last As seen grab, repeated while the live screen is hidden
     QString videoPath_;
     QSize videoSize_;
     std::unique_ptr<avi::Writer> video_;
