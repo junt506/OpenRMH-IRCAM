@@ -66,6 +66,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("tracking"), QVariant::fromValue(&tracking_)},
         {QStringLiteral("captures"), QVariant::fromValue(&captures_)},
         {QStringLiteral("playback"), QVariant::fromValue(&playback_)},
+        {QStringLiteral("captureFiles"), QVariant::fromValue(&captureFiles_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;

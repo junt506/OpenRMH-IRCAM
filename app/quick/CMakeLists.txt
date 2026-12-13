@@ -60,6 +60,7 @@ qt_add_qml_module(ircam_quick
         qml/TrackingPanel.qml
         qml/TrackingOverlay.qml
         qml/PlaybackBar.qml
+        qml/CapturesScreen.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

@@ -40,6 +40,7 @@
 #include "tool_controller.h"
 #include "viewfinder_app.h"
 #include "capture_controller.h"
+#include "captures_model.h"
 #include "ircam/avi.h"
 
 Q_IMPORT_QML_PLUGIN(IrcamUiPlugin)
@@ -2089,6 +2090,29 @@ private slots:
         QVERIFY(app.playback().keepShown());
         app.session().close();
         QTRY_VERIFY(!bar->isVisible());
+    }
+
+    void capturesScreenOpensARawRecording() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QTemporaryDir dir;
+        app.captures().chooseSnapshotFolder(dir.path());
+        const QString raw = recordRawRecording(app, dir.path());
+        QVERIFY(!raw.isEmpty());
+        app.window()->setProperty("currentScreen", QStringLiteral("captures"));
+        QQuickItem* screen = nullptr;
+        QTRY_VERIFY((screen = find<QQuickItem>(app, "capturesScreen")) && screen->isVisible());
+        auto& files = app.captureFiles();
+        QTRY_VERIFY(files.count() >= 2);  // Recording_ and RAWRecording_
+        int row = -1;
+        for (int i = 0; i < files.rowCount(); i++)
+            if (files.data(files.index(i), ircam::app::CapturesModel::KindRole).toString() == QStringLiteral("rawRecording")) row = i;
+        QVERIFY(row >= 0);
+        QVERIFY(QMetaObject::invokeMethod(screen, "openRow", Q_ARG(QVariant, row)));
+        QTRY_COMPARE(app.window()->property("currentScreen").toString(), QStringLiteral("live"));
+        QTRY_VERIFY(app.playback().active());
+        app.session().close();
+        QSettings().remove(QStringLiteral("captures"));
     }
 
     void noPlaybackBarForTheCamera() {

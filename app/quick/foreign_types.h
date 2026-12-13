@@ -13,6 +13,7 @@
 #include "tracking_model.h"
 #include "capture_controller.h"
 #include "playback_model.h"
+#include "captures_model.h"
 #include "source_catalog.h"
 #include "status_log.h"
 #include "tool_controller.h"
@@ -65,6 +66,13 @@ struct PlaybackModelForeign {
     Q_GADGET
     QML_FOREIGN(ircam::app::PlaybackModel)
     QML_NAMED_ELEMENT(PlaybackModel)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct CapturesModelForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::CapturesModel)
+    QML_NAMED_ELEMENT(CapturesModel)
     QML_UNCREATABLE("provided by the application")
 };
 

@@ -15,6 +15,7 @@ Window {
     required property TrackingModel tracking
     required property CaptureController captures
     required property PlaybackModel playback
+    required property CapturesModel captureFiles
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -57,10 +58,22 @@ Window {
         captures: root.captures
     }
 
+    CapturesScreen {
+        anchors.fill: parent
+        anchors.leftMargin: rail.docked ? rail.width : 0
+        visible: root.currentScreen === "captures"
+        files: root.captureFiles
+        captures: root.captures
+        sources: root.sources
+        session: root.session
+        statusLog: root.statusLog
+        onLiveRequested: root.currentScreen = "live"
+    }
+
     PendingScreen {
         anchors.fill: parent
         anchors.leftMargin: rail.docked ? rail.width : 0
-        visible: root.currentScreen !== "live" && root.currentScreen !== "settings"
+        visible: root.currentScreen !== "live" && root.currentScreen !== "settings" && root.currentScreen !== "captures"
         name: root.currentScreen === "3d" ? "3D Surface" : root.currentScreen
     }
 

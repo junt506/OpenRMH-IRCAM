@@ -245,6 +245,7 @@ void CaptureController::snapshot() {
         const bool ok = !image.isNull() && image.save(path, "PNG");
         writeLine(ok ? QStringLiteral("Snapshot Has Been Saved To Path Location.") : QStringLiteral("Could Not Save The Snapshot To Path Location!"),
                   ok ? kSuccess : kError);
+        if (ok) emit captured();
         if (rawSnapshot_) saveRawSnapshot();
     };
     if (grabber_) grabber_(Panel, includeColourBar_, savePanel);
@@ -264,6 +265,7 @@ void CaptureController::saveRawSnapshot() {
     }
     writeLine(ok ? QStringLiteral("RAW Snapshot Has Been Saved To Path Location.") : QStringLiteral("Could Not Save The RAW Snapshot To Path Location!"),
               ok ? kSuccess : kError);
+    if (ok) emit captured();
 }
 
 // RMH_ThermalViewer_SaveFullFrameTemperatureDataToCSVFile: a single-frame trigger, the frame's temperatures in the
@@ -289,8 +291,10 @@ void CaptureController::writeTemperatures() {
     const QDateTime now = QDateTime::currentDateTime();
     const std::string text = csvMatrix(values.data(), f->width, f->height, *ircam::csvDelimiter(csvDelimiter_), toLocal(now));
     const QString path = QDir(snapshotFolder_).filePath(QStringLiteral("FrameTempData_%1.txt").arg(QString::fromStdString(formatFileTimestamp(toLocal(now)))));
-    if (appendTextFile(path.toStdString(), text)) writeLine(QStringLiteral("Full Frame Temperature Data CSV, Has Been Saved To Path."), kSuccess);
-    else writeLine(QStringLiteral("Could Not Save The Full Frame Temperature Data CSV To Path Location!"), kError);
+    if (appendTextFile(path.toStdString(), text)) {
+        writeLine(QStringLiteral("Full Frame Temperature Data CSV, Has Been Saved To Path."), kSuccess);
+        emit captured();
+    } else writeLine(QStringLiteral("Could Not Save The Full Frame Temperature Data CSV To Path Location!"), kError);
     session_->setRunning(true);  // "Restart the live view stream", as the original
 }
 
@@ -376,6 +380,7 @@ void CaptureController::stopRecording() {
     writeLine(QStringLiteral("Video Recording Has Stopped."), kWarning);
     emit recordingChanged();
     emit recordingProgress();
+    emit captured();
 }
 
 // One MJPG frame (JPEG quality 90), at the first frame's size for the whole file.
