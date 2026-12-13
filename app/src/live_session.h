@@ -176,6 +176,9 @@ public:
 
     // The camera's delivery rate over the last half second, and the frames it reported lost since opening.
     double fps() const { return fps_; }
+    std::uint64_t framesArrived() const { return arrived_.load(std::memory_order_relaxed); }  // IRCamera.NumbOfCapturedFrames
+    // CurrentCalDetectorTemperature: the detector temperature (temp_fpa) at the last calibration (table regeneration).
+    double calibrationDetectorTemperature() const { return calDetector_; }
     std::uint64_t lostFrames() const { return lost_.load(std::memory_order_relaxed); }
     // The viewfinder's status line: "<camera> · <USB port> · <fps> FPS · LOST <n>", or "NO CAMERA".
     QString statusText() const;
@@ -206,6 +209,7 @@ private:
     std::uint64_t arrivedSeen_ = 0;
     std::atomic<std::uint64_t> lost_{0};
     double fps_ = 0.0;
+    double calDetector_ = 0.0;
     std::uint64_t windowStart_ = 0;
     QElapsedTimer window_;
     QString usbPort_;
