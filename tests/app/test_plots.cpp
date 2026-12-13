@@ -225,6 +225,16 @@ private slots:
         const auto grey = [](QColor c) { return c == QColor(60, 60, 60); };  // the idle logging label, top left
         QVERIFY(countLike(off, QRect(75, 10, 250, 20), grey) > 10);
     }
+
+    void setChangesRedrawAtOnce() {  // final review: with live view stopped the line kept its old colour
+        Rig r;
+        PlotModel plot(&r.session, &r.sources, &r.logger);
+        QSignalSpy updated(&plot, &PlotModel::updated);
+        r.logger.setSet(0, QStringLiteral("color"), QColor(0, 0, 200));
+        QCOMPARE(updated.size(), 1);
+        r.logger.setSet(0, QStringLiteral("enabled"), false);
+        QCOMPARE(updated.size(), 2);
+    }
 };
 
 QTEST_MAIN(TestPlots)

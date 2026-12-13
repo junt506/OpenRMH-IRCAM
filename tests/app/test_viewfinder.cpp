@@ -2290,6 +2290,22 @@ private slots:
         QSettings().remove(QStringLiteral("plots"));
     }
 
+    void plotsLegendFitsTenSets() {  // final review: ten 148 px labels were cut off in narrower windows
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        for (int i = 0; i < 10; i++) app.logger().setSet(i, QStringLiteral("enabled"), true);
+        app.window()->resize(1000, 700);
+        app.window()->setProperty("currentScreen", QStringLiteral("plots"));
+        auto* legend = find<QQuickItem>(app, "plots.legend");
+        QVERIFY(legend);
+        QTRY_VERIFY(legend->isVisible());
+        QTRY_COMPARE(legend->childItems().size(), 11);  // ten labels and the Repeater
+        QVERIFY2(legend->width() <= legend->parentItem()->width(),
+                 qPrintable(QStringLiteral("%1 > %2").arg(legend->width()).arg(legend->parentItem()->width())));
+        QVERIFY(legend->x() >= 0);
+        QSettings().remove(QStringLiteral("logging"));
+    }
+
     void plotsMenuLogsAndClears() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

@@ -41,6 +41,7 @@ PlotModel::PlotModel(LiveSession* session, ReadingSources* sources, DataLogger* 
     connect(logger_, &DataLogger::changed, this, [this] {
         syncSets();
         emit changed();
+        emit updated();  // a set's colour, width or tick box: redraw now, even with live view stopped
     });
     connect(logger_, &DataLogger::progress, this, &PlotModel::updated);
     connect(logger_, &DataLogger::runningChanged, this, &PlotModel::updated);

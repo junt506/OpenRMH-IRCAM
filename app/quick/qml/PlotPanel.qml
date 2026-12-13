@@ -45,10 +45,14 @@ Item {
         anchors.bottom: parent.bottom
         height: 22
         Repeater {
+            id: legendLabels
             model: panel.plots ? panel.plots.legend : []
+            // 148 px each, as the original's labels, narrower when the sets do not fit (the original's columns
+            // shared the window's width).
             Text {
                 required property var modelData
-                width: 148
+                width: Math.min(148, panel.width / Math.max(1, legendLabels.count))
+                elide: Text.ElideRight
                 height: 22
                 text: modelData.name
                 color: modelData.color
