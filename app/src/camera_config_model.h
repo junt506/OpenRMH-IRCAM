@@ -9,6 +9,7 @@
 #pragma once
 
 #include <QObject>
+#include <QStringList>
 #include <QVariantList>
 
 #include "live_session.h"
@@ -60,7 +61,12 @@ signals:
     void changed();
 
 private:
-    void show(const CameraConfig& c);  // the boxes from a configuration (temperatures converted to the unit)
+    // The boxes from a configuration (temperatures converted to the unit); a value out of its box's range takes the
+    // default (RMH_Winforms_NumericUpDown_ChangeNumber). Returns the out-of-range messages, each for its own box
+    // (D35). keepCorrection: READ leaves box 0 alone, as the original.
+    QStringList show(const CameraConfig& c, bool keepCorrection = false);
+    void opened();  // a camera connected, or a RAW file opened
+    bool isReplay() const;
     double toUnit(double celsius) const;
     double toCelsius(double inUnit) const;  // the original's conversions (0.55556 for °F)
 
@@ -68,6 +74,8 @@ private:
     StatusLog* log_;
     double correction_ = 0.0, ambient_ = 25.1, reflected_ = 25.1, humidity_ = 0.45, emissivity_ = 0.98, distance_ = 1.0;
     float scale_ = 1.0f, offset_ = 0.0f;  // the unit the boxes are in
+    CameraConfig fileConfig_;  // a RAW file's configuration, as opened (READ shows it again)
+    bool fileIsVideo_ = false;
 };
 
 }  // namespace ircam::app

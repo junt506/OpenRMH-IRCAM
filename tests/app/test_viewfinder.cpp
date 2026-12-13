@@ -1169,6 +1169,7 @@ private slots:
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
         app.session().setRunning(false);
+        find<QQuickItem>(app, "toasts")->setVisible(false);  // the connection messages would cover the image
         for (int turn : {90, 180, 270}) {
             app.session().rotateCcw();
             QCOMPARE(app.session().rotation(), turn);
@@ -2365,6 +2366,15 @@ private slots:
         QCOMPARE(app.session().cameraConfig().emissivity, 0.98f);  // applied only by SET
         QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "settings.cameraConfig.set"), "clicked"));  // below the fold at 640 x 480
         QTRY_COMPARE(app.session().cameraConfig().emissivity, 0.95f);
+        emissivity->setProperty("value", 90);
+        QVERIFY(QMetaObject::invokeMethod(emissivity, "valueModified"));
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "settings.cameraConfig.recover"), "clicked"));
+        QCOMPARE(app.cameraConfig().emissivity(), 0.98);  // the boxes only
+        QCOMPARE(app.session().cameraConfig().emissivity, 0.95f);
+        app.cameraConfig().setDistance(40);
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "settings.cameraConfig.read"), "clicked"));
+        QCOMPARE(app.cameraConfig().distance(), 1.0);  // the P2 reports the defaults
+        QTRY_COMPARE(find<QQuickItem>(app, "settings.cameraConfig.distance")->property("value").toInt(), 1);
         app.session().close();
     }
 

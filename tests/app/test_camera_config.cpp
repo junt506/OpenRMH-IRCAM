@@ -8,10 +8,17 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTest>
+
+#include <RMH_AnalysisMode_Core.h>
+#include <RMH_ThermalCameraSupport_Core.h>
 
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/live_pipeline.h"
+#include "ircam/raw_recording.h"
+#include "ircam/text_format.h"
+#include "source_catalog.h"
 #include "camera_config_model.h"
 #include "live_session.h"
 #include "status_log.h"
@@ -19,6 +26,7 @@
 using ircam::app::CameraConfig;
 using ircam::app::CameraConfigModel;
 using ircam::app::LiveSession;
+using ircam::app::SourceCatalog;
 using ircam::app::StatusLog;
 
 namespace {
@@ -39,6 +47,22 @@ QStringList texts(const StatusLog& log) {
 }
 
 void toFahrenheit(LiveSession& s) { s.setUnit(QStringLiteral("°F"), 1.8f, 32.0f); }
+
+// A P2 RAW recording whose metadata holds ε 0.80, ambient 21.5 °C, reflected 20 °C, humidity 45 (out of the box's
+// 0..1 range) and distance 2 (as tests/app/test_playback.cpp).
+QString writeRecording(const QTemporaryDir& dir) {
+    const QString path = dir.filePath(QStringLiteral("RAWRecording_config.avi"));
+    ircam::RawRecordingWriter writer;
+    if (!writer.open(path.toStdString(), 256, 386, 10)) return {};
+    for (std::uint64_t f = 0; f < 3; f++) {
+        auto buf = ircam::cam::SyntheticP2Backend::makeFrame(f * 10);
+        buf.resize(256u * 387 * 3, 0);
+        RMH_AnalysisMode_AddIDAndMetaDataToFrameArray(256, 386, buf.data(), 4, 194, 0, 194, 0.0f, 21.5f, 20.0f, 45.0f, 0.80f, 2);
+        writer.write(buf);
+    }
+    writer.close();
+    return path;
+}
 
 }  // namespace
 
@@ -196,6 +220,92 @@ private slots:
         QCOMPARE(t[3], QStringLiteral("New Emissivity Value Has Been Set!"));
         m.loadMaterial(999);  // out of the table: nothing, as the original's index checks
         QCOMPARE(texts(log).size(), before + 4);
+        session.close();
+    }
+
+    // Final review fixes (2026-12-13).
+    void connectAndReadWriteTheOriginalMessages() {  // _InitialConnectionEvents_Pool4, _ReadAndDisplayCameraConfigParameters
+        LiveSession session;
+        StatusLog log;
+        CameraConfigModel m(&session, &log);
+        m.read();
+        QVERIFY(!texts(log).isEmpty());
+        QCOMPARE(texts(log).last(), QStringLiteral("Please Connect To A Thermal Camera Before Reading The Configuration!"));
+        const qsizetype before = texts(log).size();
+        QVERIFY(openSynthetic(session));
+        const QStringList t = texts(log).mid(before);
+        const QStringList expected = {QStringLiteral("Reading The Thermal Camera Temperature Configuration..."),
+                                      QStringLiteral("Thermal Camera Device Pool: Pool 4"),
+                                      QStringLiteral("Temperature Correction: 0.00000"),
+                                      QStringLiteral("Reflected Temperature: 25.10000"),
+                                      QStringLiteral("Ambient Temperature 25.10000"),
+                                      QStringLiteral("Humidity: 0.45000"),
+                                      QStringLiteral("Emissivity: 0.98000"),
+                                      QStringLiteral("Distance: 1.00000")};
+        for (const QString& line : expected) QVERIFY2(t.contains(line), qPrintable(line));
+        m.read();
+        QCOMPARE(texts(log).last(), QStringLiteral("The Thermal Camera Configuration Has Been Read And Displayed."));
+        session.close();
+    }
+
+    void readKeepsTheCorrection() {  // the original's READ never touches box 0
+        LiveSession session;
+        StatusLog log;
+        CameraConfigModel m(&session, &log);
+        QVERIFY(openSynthetic(session));
+        m.setCorrection(2.0);
+        m.set();
+        m.read();
+        QCOMPARE(m.correction(), 2.0);
+        session.close();
+    }
+
+    void aRecordingShowsAndKeepsItsConfiguration() {  // RMH_ThermalViewer_ReadAndDisplayRAWVideoFileCameraConfigParameters
+        QTemporaryDir dir;
+        const QString path = writeRecording(dir);
+        QVERIFY(!path.isEmpty());
+        LiveSession session;
+        StatusLog log;
+        SourceCatalog sources;
+        CameraConfigModel m(&session, &log);
+        sources.setRecordingsStartPaused(true);
+        QVERIFY(sources.openFile(path, &session, &log));
+        QTRY_VERIFY_WITH_TIMEOUT(session.lastFrame() != nullptr, 3000);
+        QVERIFY(texts(log).contains(QStringLiteral("The Thermal Camera Configuration Has Been Read From The Video File And Displayed In The Settings Menu")));
+        QCOMPARE(m.emissivity(), 0.8);
+        QCOMPARE(m.ambient(), 21.5);
+        QCOMPARE(m.reflected(), 20.0);
+        QCOMPARE(m.distance(), 2.0);
+        QCOMPARE(m.humidity(), 0.45);  // 45 is out of the box's range: the default, as ChangeNumber
+        m.read();  // a recording: its own configuration again, not the P2's defaults
+        QCOMPARE(m.emissivity(), 0.8);
+        QCOMPARE(m.ambient(), 21.5);
+        m.set();
+        QCOMPARE(session.cameraConfig().humidity, 0.45f);  // what the box shows is what SET applies
+        QCOMPARE(session.cameraConfig().emissivity, 0.8f);
+        session.close();
+    }
+
+    void emissivityFollowsTheOriginalFormula() {  // RMH_IRThermalCamera_GenerateThermoGrapicLookUpTable, pools 2/4/5
+        LiveSession session;
+        QVERIFY(openSynthetic(session));
+        const auto* cam = session.pipeline()->camera();
+        const auto expectedOffset = [&](double e) {  // −[(1−ε)τ·Trefl + (1−τ)·Tamb + (1 − Tshutter/Tcore)·Tshutter] / (ε·τ)
+            const double tau = RMH_IRThermalCamera_CalAtmosphericWaterVaporAttenuation(
+                RMH_IRThermalCamera_CalAtmosphericWaterVaporContribution(cam->HumiditySetting, cam->AmbientTemperatureSetting), cam->DistanceSetting);
+            return -((1.0 - e) * tau * cam->ReflectedTemperatureSetting + (1.0 - tau) * cam->AmbientTemperatureSetting +
+                     (1.0 - cam->temp_shutter / cam->temp_core) * cam->temp_shutter) /
+                   (e * tau);
+        };
+        QVERIFY(std::abs(cam->ObjectEnvirTempCorrectionOffset - expectedOffset(0.98)) < 1e-6);
+        CameraConfig c = session.cameraConfig();
+        c.emissivity = 0.5f;
+        QVERIFY(session.applyCameraConfig(c));
+        const auto n = session.framesProcessed();
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() > n + 1, 3000);
+        QVERIFY(std::abs(cam->ObjectEnvirTempCorrectionOffset - expectedOffset(0.5)) < 1e-6);
+        // The size of the original's shift with 25.1 °C reflected: about 24 °C lower at ε 0.5 than at 0.98.
+        QVERIFY(expectedOffset(0.5) - expectedOffset(0.98) < -20.0);
         session.close();
     }
 };

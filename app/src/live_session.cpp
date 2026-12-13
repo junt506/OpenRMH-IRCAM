@@ -92,6 +92,7 @@ bool LiveSession::open(std::unique_ptr<cam::ICameraBackend> backend, const cam::
     timer_.start();
     emit stateChanged();
     emit statsChanged();
+    emit opened();  // everything in place (the backend too): a camera or a RAW file is open
     return true;
 }
 

@@ -192,6 +192,7 @@ signals:
     void stateChanged();                                  // running, single trigger or unit changed
     void statsChanged();                                  // fps / lost updated (twice a second)
     void cameraConfigChanged();
+    void opened();  // at the end of open(), the backend in place
 
 private:
     void tick();

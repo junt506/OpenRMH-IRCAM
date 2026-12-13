@@ -7,7 +7,9 @@
 
 #include <QString>
 
+#include "ircam/camera/replay_backend.h"
 #include "ircam/emissivity.h"
+#include "ircam/text_format.h"
 #include "ircam/live_pipeline.h"
 #include "status_log.h"
 
@@ -39,7 +41,7 @@ CameraConfigModel::CameraConfigModel(LiveSession* session, StatusLog* log, QObje
     show(session_->cameraConfig());
     // Connecting (RMH_IRThermalCamera_ThermalCameraInitialConnectionEvents_Pool4) or opening a recording: the boxes
     // show the camera's configuration (the P2: the defaults; a RAW file: its metadata).
-    connect(session_, &LiveSession::pipelineChanged, this, [this] { show(session_->cameraConfig()); });
+    connect(session_, &LiveSession::opened, this, &CameraConfigModel::opened);
     connect(session_, &LiveSession::cameraConfigChanged, this, &CameraConfigModel::changed);
     connect(session_, &LiveSession::stateChanged, this, [this] {
         const float scale = session_->settings().unitScale, offset = session_->settings().unitOffset;
@@ -96,15 +98,59 @@ void CameraConfigModel::setDistance(double v) {
 }
 
 // RMH_Winforms_NumericUpDown_ChangeNumber: (System::Decimal)float keeps the float's 7 significant digits (25.1f
-// is 25.1); the box shows its decimals but keeps the value, so SET gives back exactly what was shown.
-void CameraConfigModel::show(const CameraConfig& c) {
-    correction_ = decimalOf(c.correction);
-    ambient_ = toUnit(decimalOf(c.ambientC));
-    reflected_ = toUnit(decimalOf(c.reflectedC));
-    humidity_ = decimalOf(c.humidity);
-    emissivity_ = decimalOf(c.emissivity);
-    distance_ = decimalOf(c.distance);
+// is 25.1); the box shows its decimals but keeps the value, so SET gives back exactly what was shown. A value outside
+// the box's range takes the default instead.
+QStringList CameraConfigModel::show(const CameraConfig& c, bool keepCorrection) {
+    const CameraConfig d{};
+    QStringList bad;
+    const auto box = [&](double value, double lo, double hi, double fallback, const char* name) {
+        if (value >= lo && value <= hi) return value;
+        bad << QStringLiteral("%1 Setting Was Out Of Range - Using Default Value.").arg(QLatin1String(name));
+        return fallback;
+    };
+    if (!keepCorrection)
+        correction_ = box(decimalOf(c.correction), kCorrectionMin, kCorrectionMax, d.correction, "Temperature Correction");
+    ambient_ = box(toUnit(decimalOf(c.ambientC)), temperatureMin(), temperatureMax(), toUnit(decimalOf(d.ambientC)), "Ambient Temperature");
+    reflected_ = box(toUnit(decimalOf(c.reflectedC)), temperatureMin(), temperatureMax(), toUnit(decimalOf(d.reflectedC)), "Reflected Temperature");
+    humidity_ = box(decimalOf(c.humidity), kHumidityMin, kHumidityMax, decimalOf(d.humidity), "Humidity");
+    emissivity_ = box(decimalOf(c.emissivity), kEmissivityMin, kEmissivityMax, decimalOf(d.emissivity), "Emissivity");
+    distance_ = box(decimalOf(c.distance), kDistanceMin, kDistanceMax, decimalOf(d.distance), "Distance");
     emit changed();
+    return bad;
+}
+
+bool CameraConfigModel::isReplay() const { return dynamic_cast<cam::ReplayBackend*>(session_->backend()) != nullptr; }
+
+// A camera connected (RMH_IRThermalCamera_ThermalCameraInitialConnectionEvents_Pool4: the configuration read, logged
+// and shown) or a RAW file opened (RMH_ThermalViewer_ReadAndDisplayRAWVideoFile / SnapShotFileCameraConfigParameters).
+void CameraConfigModel::opened() {
+    if (!session_->isOpen()) return;  // closed again before this ran
+    const CameraConfig c = session_->cameraConfig();
+    if (auto* replay = dynamic_cast<cam::ReplayBackend*>(session_->backend())) {
+        fileConfig_ = c;
+        fileIsVideo_ = replay->frameCount() > 1;
+        show(c);
+        if (log_)
+            log_->writeLine(fileIsVideo_ ? "The Thermal Camera Configuration Has Been Read From The Video File And Displayed In The Settings Menu"
+                                         : "The Thermal Camera Configuration Has Been Read From The SnapShot File And Displayed In The Settings Menu",
+                            StatusType::Success);
+        return;
+    }
+    const unsigned pool = session_->pipeline() ? session_->pipeline()->camera()->ThermalCameraSupportPool : 0;
+    if (log_) {
+        const auto line = [&](const QString& text) { log_->writeLine(text.toStdString(), StatusType::Normal); };
+        const auto f5 = [](double v) { return QString::fromStdString(formatCppFixed(float(v), 5)); };
+        line(QStringLiteral("Reading The Thermal Camera Temperature Configuration..."));
+        line(QStringLiteral("Thermal Camera Device Pool: Pool %1").arg(pool));
+        line(QStringLiteral("Temperature Correction: ") + f5(c.correction));
+        line(QStringLiteral("Reflected Temperature: ") + f5(toUnit(c.reflectedC)));
+        line(QStringLiteral("Ambient Temperature ") + f5(toUnit(c.ambientC)));
+        line(QStringLiteral("Humidity: ") + f5(c.humidity));
+        line(QStringLiteral("Emissivity: ") + f5(c.emissivity));
+        line(QStringLiteral("Distance: ") + f5(c.distance));
+    }
+    for (const QString& message : show(c))
+        if (log_) log_->writeLine(message.toStdString(), StatusType::Error);
 }
 
 QVariantList CameraConfigModel::materials() const {
@@ -130,25 +176,23 @@ void CameraConfigModel::set() {
 }
 
 void CameraConfigModel::read() {
-    if (!session_->isOpen()) return;  // IRCamera.ConnectedFlag
-    // Pools 2, 4 and 5 (the P2) report the defaults; the others (and a RAW file) their stored configuration.
+    if (!session_->isOpen()) {  // IRCamera.ConnectedFlag
+        if (log_) log_->writeLine("Please Connect To A Thermal Camera Before Reading The Configuration!", StatusType::Normal);
+        return;
+    }
+    if (isReplay()) {  // a RAW file: its own configuration (the P2's pool would otherwise report the defaults)
+        show(fileConfig_, true);
+        if (log_)
+            log_->writeLine(fileIsVideo_ ? "The Thermal Camera Configuration Has Been Read From The Video File And Displayed In The Settings Menu"
+                                         : "The Thermal Camera Configuration Has Been Read From The SnapShot File And Displayed In The Settings Menu",
+                            StatusType::Success);
+        return;
+    }
+    // Pools 2, 4 and 5 (the P2) report the defaults; the others their stored configuration. Box 0 is left alone.
     const CameraConfig c = poolReportsDefaults(*session_) ? CameraConfig{} : session_->cameraConfig();
-    show(c);
-    // Out of a box's range: the default, with the original's message, each named for its own box (D35).
-    const CameraConfig d{};
-    const auto check = [&](double& box, double value, double lo, double hi, double fallback, const char* message) {
-        if (value >= lo && value <= hi) return;
-        box = fallback;
-        if (log_) log_->writeLine(message, StatusType::Error);
-    };
-    check(ambient_, ambient_, temperatureMin(), temperatureMax(), toUnit(d.ambientC),
-          "Ambient Temperature Setting Was Out Of Range - Using Default Value.");
-    check(reflected_, reflected_, temperatureMin(), temperatureMax(), toUnit(d.reflectedC),
-          "Reflected Temperature Setting Was Out Of Range - Using Default Value.");
-    check(humidity_, humidity_, kHumidityMin, kHumidityMax, d.humidity, "Humidity Setting Was Out Of Range - Using Default Value.");
-    check(emissivity_, emissivity_, kEmissivityMin, kEmissivityMax, d.emissivity, "Emissivity Setting Was Out Of Range - Using Default Value.");
-    check(distance_, distance_, kDistanceMin, kDistanceMax, d.distance, "Distance Setting Was Out Of Range - Using Default Value.");
-    emit changed();
+    for (const QString& message : show(c, true))
+        if (log_) log_->writeLine(message.toStdString(), StatusType::Error);
+    if (log_) log_->writeLine("The Thermal Camera Configuration Has Been Read And Displayed.", StatusType::Success);
 }
 
 void CameraConfigModel::recoverDefaults() { show(CameraConfig{}); }
