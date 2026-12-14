@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Camera check: snapshots, recording, playback, alarms, logging, plots, emissivity, statistics, colour bar menu, histogram and Fit (≈ 26 min, no sudo)
+# Camera check: snapshots, recording, playback, alarms, logging, plots, emissivity, statistics, colour bar menu, histogram, 3D surface and Fit (≈ 28 min, no sudo)
 
 > The earlier cable check is no longer needed: the owner found a cable that works (2026-12-11). HC-0 and HC-1
 > passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`. The tracking check
@@ -115,6 +115,12 @@ Press **6** on the live screen: a narrow histogram appears left of the temperatu
 Hold your hand in view: bars grow at the top (warm). Right click it: try Number Of Bins → 32, and Histogram Source →
 ROI 1 Area after adding an ROI (7). Press 6 again to hide it.
 
+## 12. 3D Surface (≈ 2 min)
+
+Rail → **3D SURFACE**: the live picture as a landscape, warm areas raised. Left drag rotates it, middle drag moves it,
+right drag turns it, the wheel zooms. Right click (without dragging): try Line Mode, Surface Z Height Scale → +60%,
+Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder).
+
 ## What to tell me
 
 - Did every file save, and open?
@@ -127,6 +133,7 @@ ROI 1 Area after adding an ROI (7). Press 6 again to hide it.
 - Statistics: did the window open and update, at about 25 FPS?
 - Colour bar menu: did Manual / the range dialog and the sharpening options work as described?
 - Histogram: did it show and follow the scene?
+- 3D Surface: does it move smoothly, and do the mouse and menu work?
 
 **Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
 what you see.

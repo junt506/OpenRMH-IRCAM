@@ -785,10 +785,14 @@
   "status": "pending"
  },
  "MainGUI::SurfacePlotMenuButton_Click@SurfacePlotMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "screen.3d",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "MainGUI::SurfacePlotUndockButton_Click@SurfacePlotUndockButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surface.popOut",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "MainGUI::TempMeasMenuButton_Click@TempMeasMenuButton.Click": {
   "status": "ported",
@@ -842,118 +846,194 @@
   "test": "statisticsToolOpensTheWindow"
  },
  "SurfacePlotGUI::SurfacePlotGUI_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surface.popOut",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::SurfacePlotGUI_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surface.view",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem8.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem8",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem7.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem7",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem6.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem6",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem4.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem4",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem5.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem5",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem2.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.ZDataScaleMenuItem2",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem3.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.ZDataScaleMenuItem3",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem4.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.ZDataScaleMenuItem4",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem5.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.ZDataScaleMenuItem5",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem6.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.ZDataScaleMenuItem6",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem7.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.ZDataScaleMenuItem7",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@xToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.xToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@xToolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.xToolStripMenuItem1",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@xToolStripMenuItem2.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.xToolStripMenuItem2",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@xToolStripMenuItem3.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.xToolStripMenuItem3",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem8.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.ZDataScaleMenuItem8",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@ZDataScaleMenuItem9.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.ZDataScaleMenuItem9",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem9.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem9",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem10.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem10",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem11.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem11",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::ZDataScaleMenuItem2_Click@toolStripMenuItem12.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem12",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::pointModeToolStripMenuItem_Click@pointModeToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.pointModeToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::pointModeToolStripMenuItem_Click@lineModeToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.lineModeToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::pointModeToolStripMenuItem_Click@fillModeToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.fillModeToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::resetToDefaultViewToolStripMenuItem_Click@resetToDefaultViewToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.resetToDefaultViewToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::saveSnapshotToolStripMenuItem_Click@saveSnapshotToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.saveSnapshotToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::size1ToolStripMenuItem_Click@size1ToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.size1ToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::size1ToolStripMenuItem_Click@size2ToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.size2ToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::size1ToolStripMenuItem_Click@size3ToolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.size3ToolStripMenuItem1",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::size1ToolStripMenuItem_Click@size4ToolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.size4ToolStripMenuItem1",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::size1ToolStripMenuItem_Click@size5ToolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.size5ToolStripMenuItem1",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::toolStripMenuItem2_Click@toolStripMenuItem2.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem2",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::toolStripMenuItem2_Click@toolStripMenuItem3.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.toolStripMenuItem3",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::toolStripMenuItem2_Click@size3ToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.size3ToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::toolStripMenuItem2_Click@size4ToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.size4ToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "SurfacePlotGUI::toolStripMenuItem2_Click@size5ToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "surfaceMenu.size5ToolStripMenuItem",
+  "test": "surfaceScreenDrawsAndMenu"
  },
  "TempMeasGUI::DataLoggingThread_DoWork@DataLoggingThread.DoWork": {
   "status": "ported",

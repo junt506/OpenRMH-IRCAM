@@ -2650,6 +2650,73 @@ private slots:
         app.session().close();
     }
 
+    // The 3D surface (surface design 2026-12-14).
+    void surfaceScreenDrawsAndMenu() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1100, 700);
+        QVERIFY(openSynthetic(app));
+        app.window()->setProperty("currentScreen", QStringLiteral("3d"));
+        auto* view = find<QQuickItem>(app, "surface.view");
+        QVERIFY(view);
+        QTRY_VERIFY(view->isVisible());
+        QVERIFY(app.surface().active());
+        QTRY_VERIFY_WITH_TIMEOUT(app.surface().data().width == 256, 3000);
+        QTest::qWait(300);
+        const auto drawnPixels = [&] {
+            const QImage shot = app.window()->grabWindow();
+            const QRectF r = view->mapRectToScene(QRectF(0, 0, view->width(), view->height()));
+            const double dpr = shot.width() / double(app.window()->width());
+            int drawn = 0;
+            for (int y = int(r.top() + r.height() * 0.3); y < int(r.bottom() - r.height() * 0.3); y += 4)
+                for (int x = int(r.left() + r.width() * 0.3); x < int(r.right() - r.width() * 0.3); x += 4)
+                    if (shot.pixelColor(int(x * dpr), int(y * dpr)) != QColor(35, 35, 35)) drawn++;
+            return drawn;
+        };
+        QVERIFY2(drawnPixels() > 50, "the surface is drawn, not only the background");
+        const auto trigger = [&](const char* name) {
+            auto* item = find<QObject>(app, name);
+            QVERIFY2(item, name);
+            QVERIFY(QMetaObject::invokeMethod(item, "triggered"));
+        };
+        trigger("surfaceMenu.pointModeToolStripMenuItem");
+        QCOMPARE(app.surface().polygonMode(), 0);
+        trigger("surfaceMenu.size4ToolStripMenuItem");  // Point Mode Size: 4
+        QCOMPARE(app.surface().pointSize(), 4);
+        trigger("surfaceMenu.lineModeToolStripMenuItem");
+        QCOMPARE(app.surface().polygonMode(), 1);
+        trigger("surfaceMenu.size2ToolStripMenuItem");  // Line Mode Size: 2
+        QCOMPARE(app.surface().lineSize(), 2);
+        trigger("surfaceMenu.fillModeToolStripMenuItem");
+        QCOMPARE(app.surface().polygonMode(), 2);
+        trigger("surfaceMenu.toolStripMenuItem9");  // +60% (D38)
+        QCOMPARE(app.surface().maxZHeight(), 1.6f);
+        trigger("surfaceMenu.toolStripMenuItem5");  // -50% - Default
+        QCOMPARE(app.surface().maxZHeight(), 0.5f);
+        // The mouse: a left drag rotates; Reset To Default View.
+        const QPoint c = view->mapToScene(QPointF(view->width() / 2, view->height() / 2)).toPoint();
+        QTest::mousePress(app.window(), Qt::LeftButton, {}, c);
+        QTest::mouseMove(app.window(), c + QPoint(30, 0));
+        QTest::mouseRelease(app.window(), Qt::LeftButton, {}, c + QPoint(30, 0));
+        QTRY_VERIFY(app.surface().view().xAngle != 0.0f);
+        trigger("surfaceMenu.resetToDefaultViewToolStripMenuItem");
+        QCOMPARE(app.surface().view().xAngle, 0.0f);
+        QTemporaryDir dir;
+        app.captures().chooseSnapshotFolder(dir.path());
+        trigger("surfaceMenu.saveSnapshotToolStripMenuItem");
+        QTRY_COMPARE(QDir(dir.path()).entryList({QStringLiteral("SnapShot_*.png")}).size(), 1);
+        click(app, find<QQuickItem>(app, "surface.popOut"));
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = find<QQuickWindow>(app, "surface.window")) && w->isVisible());
+        QCOMPARE(w->title(), QStringLiteral("3D Surface Plot"));
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        QTRY_VERIFY(!view->isVisible());
+        QVERIFY(app.surface().active());  // the window keeps it fed
+        w->close();
+        QTRY_VERIFY(!app.surface().active());
+        app.session().close();
+    }
+
     void pTogglesPeriodicTriggers() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

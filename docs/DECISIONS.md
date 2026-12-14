@@ -525,3 +525,21 @@ Design: `docs/superpowers/specs/2026-12-14-histogram-design.md`.
 
 **Consequences.** 30 more legacy handlers are ported (290 of 370).
 
+## ADR-031 — The 3D Surface screen (2026-12-14)
+
+**Context.** The original's SurfacePlotGUI draws the processed image as a 3D surface over the raw values with legacy
+OpenGL (gluPerspective, gluLookAt, immediate-mode quads), rotated, moved and zoomed with the mouse, with a menu of
+polygon modes, sizes, a Z height scale, a view reset and a snapshot. Design:
+`docs/superpowers/specs/2026-12-14-surface-design.md`.
+
+**Decision.**
+- **Core `surface_plot`:** the mesh (one flat-coloured quad per pixel, the original's corner heights and Z scale) and
+  the original's matrices, without GL; D38–D40 fixed; a flat frame draws flat (the original divided by zero).
+- **`SurfaceModel`** (app): the original's mouse steps, the menu options, the frame's colours and raw values while
+  shown. **`SurfaceView`**: a GL 3.3 core framebuffer object with depth; line widths above what the driver allows are
+  clamped (core-profile drivers often allow only 1).
+- **`SurfaceScreen.qml`:** the rail's 3D Surface, a right click (without a drag) opens the menu, POP OUT; Save
+  Snapshot saves the view as "SnapShot_….png" (`CaptureController::saveSnapshotImage`).
+
+**Consequences.** 40 more legacy handlers are ported (330 of 370).
+

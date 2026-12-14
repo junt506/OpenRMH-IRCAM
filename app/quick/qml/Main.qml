@@ -24,6 +24,7 @@ Window {
     required property StatisticsModel statistics
     required property ViewOptions viewOptions
     required property HistogramModel histogram
+    required property SurfaceModel surface
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -109,11 +110,20 @@ Window {
         cameraConfig: root.cameraConfig
     }
 
+    SurfaceScreen {
+        anchors.fill: parent
+        anchors.leftMargin: rail.docked ? rail.width : 0
+        visible: root.currentScreen === "3d"
+        surface: root.surface
+        captures: root.captures
+    }
+
     PendingScreen {
         anchors.fill: parent
         anchors.leftMargin: rail.docked ? rail.width : 0
         visible: root.currentScreen !== "live" && root.currentScreen !== "settings" && root.currentScreen !== "captures"
                  && root.currentScreen !== "plots" && root.currentScreen !== "emissivity"
+                 && root.currentScreen !== "3d"
         name: root.currentScreen === "3d" ? "3D Surface" : root.currentScreen
     }
 

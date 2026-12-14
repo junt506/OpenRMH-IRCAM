@@ -72,6 +72,7 @@ qt_add_qml_module(ircam_quick
         qml/ValueDialog.qml
         qml/ColorBarRangeDialog.qml
         qml/HistogramMenu.qml
+        qml/SurfaceScreen.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)
