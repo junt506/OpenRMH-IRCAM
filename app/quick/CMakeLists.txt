@@ -66,6 +66,9 @@ qt_add_qml_module(ircam_quick
         qml/PlotPanel.qml
         qml/EmissivityScreen.qml
         qml/LiveViewStatistics.qml
+        qml/ColorBarMenu.qml
+        qml/ValueDialog.qml
+        qml/ColorBarRangeDialog.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

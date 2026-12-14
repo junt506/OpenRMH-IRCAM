@@ -56,6 +56,8 @@ void LivePipeline::setSharpeningSigma(float sigma) {
     d_->newKernel = true;
 }
 
+float LivePipeline::sharpeningSigma() const { return d_->sigma; }
+
 void LivePipeline::loadFrame(std::span<const std::uint8_t> cameraFrame) {
     // The legacy frame buffer is larger than any frame (3 bytes per pixel plus a row); unused bytes are zero.
     const std::size_t size = std::size_t(camera_.FrameWidth) * (camera_.FrameHeight + 1) * 3;

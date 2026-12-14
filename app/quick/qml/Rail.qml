@@ -4,6 +4,7 @@
 // autoHideMs after the pointer leaves it. Holds the screens and the full tool grid.
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Window
 import IrcamUi
 
 Item {
@@ -19,6 +20,7 @@ Item {
     property ToolController tools
     property LiveSession session
     property TrackingModel tracking
+    property ViewOptions options
     signal screenChosen(string name)
 
     function toggle() { if (docked) return; open = !open; if (open) hide.restart(); }
@@ -117,10 +119,13 @@ Item {
                 font.pixelSize: 13
                 font.letterSpacing: 2
             }
+            // Toggle Tools Panel Visibility / Undock Tools Panel (the live menu): hidden, or in its own window.
             ToolGrid {
+                objectName: "toolGrid"
                 width: parent.width
                 tools: rail.tools
                 session: rail.session
+                visible: !rail.options || (rail.options.toolsVisible && !rail.options.toolsUndocked)
             }
             Item { width: 1; height: 12 }
             // Smart tracking: on / off (G); the mode (Hottest, All, Moving) is chosen in the tracking panel.
@@ -146,6 +151,26 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    Window {
+        id: toolsWindow
+        objectName: "toolsWindow"
+        title: "Live View Tools"
+        width: 300
+        height: toolsGrid.implicitHeight + 24
+        color: Theme.charcoal
+        visible: rail.options !== null && rail.options.toolsUndocked
+        transientParent: null
+        onClosing: (close) => rail.options.toolsWindowClosed()
+        ToolGrid {
+            id: toolsGrid
+            objectName: "toolsWindow.grid"
+            anchors.fill: parent
+            anchors.margins: 12
+            tools: rail.tools
+            session: rail.session
         }
     }
 }

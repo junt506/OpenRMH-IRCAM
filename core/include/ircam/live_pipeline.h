@@ -73,6 +73,7 @@ public:
 
     // RMH_ImageProcessing_GenerateUnsharpKernelMask(3x3, sigma) before the next frame (NewGaussianKernelMaskGenerateFlag).
     void setSharpeningSigma(float sigma);
+    float sharpeningSigma() const;  // ImageUnSharpeningSigma (2 by default)
 
     // One frame: the camera's bytes (YUYV for pools 2/4, the legacy frame buffer layout otherwise), copied into a
     // zero-padded buffer of the legacy size. The colour bar keeps its state between

@@ -44,6 +44,7 @@ public:
     float minOffset() const { return minOffset_; }
 
     void setWheelStep(float step) { wheelStep_ = step; }  // RMH_OpenGL_SetMouseWheelTempOffsetStepSize (default 1)
+    float wheelStep() const { return wheelStep_; }
     // TexturePanel_MouseWheel: positive delta = wheel up; textureY in texture units. The upper half moves the maximum
     // offset, the lower half the minimum; the new offsets apply at the next setRange().
     void wheel(int delta, double textureY);

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Camera check: snapshots, recording, playback, alarms, logging, plots, emissivity, statistics and Fit (≈ 23 min, no sudo)
+# Camera check: snapshots, recording, playback, alarms, logging, plots, emissivity, statistics, colour bar menu and Fit (≈ 25 min, no sudo)
 
 > The earlier cable check is no longer needed: the owner found a cable that works (2026-12-11). HC-0 and HC-1
 > passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`. The tracking check
@@ -100,6 +100,15 @@ in view: Max Peak rises; click it to reset. Tick "Always In Front" and click the
 Known: **Range Usage reads over 100% on the P2** (about 120%) — the original's formula assumes a 14-bit sensor (D37); it is
 not a port bug. "Always In Front" may do nothing on some Wayland desktops.
 
+## 10. Colour bar menu and sharpening (≈ 2 min)
+
+1. Right click the temperature tape on the right: the "Live View ColorBar:" menu. Choose ColorBar Range Mode → Manual:
+   the range stops following the scene; Set ColorBar Temp Range → Max 40, Min 20 → OK: the colours spread over 20–40.
+   Back to Auto.
+2. Right click the image: Set Image Sharpening Strength → 5 → OK: edges look harder. Edge Focus Assist Mode → Enable:
+   only the edges show; Disable.
+3. Toggle Tools Panel Visibility hides the tools in the side panel; Undock Tools Panel opens them in their own window.
+
 ## What to tell me
 
 - Did every file save, and open?
@@ -110,6 +119,7 @@ not a port bug. "Always In Front" may do nothing on some Wayland desktops.
 - Plots: do the lines move smoothly, and does it look like the original's plot window?
 - Emissivity: which way did the reading move, and how far from the thermometer was it at 0.98 and at the water value?
 - Statistics: did the window open and update, at about 25 FPS?
+- Colour bar menu: did Manual / the range dialog and the sharpening options work as described?
 
 **Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
 what you see.
