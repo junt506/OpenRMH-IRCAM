@@ -73,6 +73,9 @@ qt_add_qml_module(ircam_quick
         qml/ColorBarRangeDialog.qml
         qml/HistogramMenu.qml
         qml/SurfaceScreen.qml
+        qml/AboutScreen.qml
+        qml/DriverNotice.qml
+        qml/Splash.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

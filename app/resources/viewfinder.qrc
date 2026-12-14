@@ -30,10 +30,14 @@
     <file alias="TempUnitKButton.svg">icons/TempUnitKButton.svg</file>
     <file alias="UltraResolutionButton.svg">icons/UltraResolutionButton.svg</file>
     <file alias="screen-3d.svg">icons/screen-3d.svg</file>
+    <file alias="screen-about.svg">icons/screen-about.svg</file>
     <file alias="screen-captures.svg">icons/screen-captures.svg</file>
     <file alias="screen-emissivity.svg">icons/screen-emissivity.svg</file>
     <file alias="screen-live.svg">icons/screen-live.svg</file>
     <file alias="screen-plots.svg">icons/screen-plots.svg</file>
     <file alias="screen-settings.svg">icons/screen-settings.svg</file>
+</qresource>
+<qresource prefix="/images">
+    <file alias="splash.png">splash.png</file>
 </qresource>
 </RCC>

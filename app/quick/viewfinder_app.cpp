@@ -88,6 +88,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("viewOptions"), QVariant::fromValue(&viewOptions_)},
         {QStringLiteral("histogram"), QVariant::fromValue(&histogram_)},
         {QStringLiteral("surface"), QVariant::fromValue(&surface_)},
+        {QStringLiteral("help"), QVariant::fromValue(&help_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;

@@ -3,6 +3,7 @@
 //
 // ircam-viewfinder: the Qt Quick main interface.
 #include <QGuiApplication>
+#include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStandardPaths>
 #include <QtQml/qqmlextensionplugin.h>
@@ -19,8 +20,13 @@ int main(int argc, char** argv) {
     // The Windows original's saved session (Documents/IRCAMApplicationPreset.txt), before the app's parts read their
     // settings: only when the port has none of its own yet.
     ircam::app::SessionStore::importLegacy(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
+    // The original's splash (SplashScreen, 3 s), over the main window as it opens.
+    QQmlApplicationEngine splash;
+    splash.loadFromModule("IrcamUi", "Splash");
     ircam::app::ViewfinderApp viewfinder;
     if (!viewfinder.load()) return 1;
     viewfinder.window()->showMaximized();
+    for (QObject* o : splash.rootObjects())
+        if (auto* w = qobject_cast<QWindow*>(o)) w->raise();
     return QGuiApplication::exec();
 }

@@ -127,7 +127,7 @@ private slots:
 
     void init() {  // what one test turns on (an alarm, a logging set, RAW recording) must not run in the next
         QSettings s;
-        for (const char* group : {"alarms", "periodic", "logging", "captures", "plots", "session"}) s.remove(QLatin1String(group));
+        for (const char* group : {"alarms", "periodic", "logging", "captures", "plots", "session", "help"}) s.remove(QLatin1String(group));
     }
 
     void fitImageMatchesLiveView() {
@@ -2718,6 +2718,28 @@ private slots:
         w->close();
         QTRY_VERIFY(!app.surface().active());
         app.session().close();
+    }
+
+    // About, the user guide, the driver notice (about design 2026-12-14).
+    void aboutScreenAndDriverNotice() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("about"));
+        auto* about = find<QQuickItem>(app, "aboutScreen");
+        QVERIFY(about);
+        QTRY_VERIFY(about->isVisible());
+        QVERIFY(find<QQuickItem>(app, "about.discordLink"));
+        QVERIFY(find<QQuickItem>(app, "about.splashImage"));
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "about.userGuide"), "clicked"));
+        QVERIFY(app.statusLog().lines().back().text.startsWith(QStringLiteral("Error: The User Manual")));  // no manual here
+        // The driver notice's controls exist (it opens before Connect on Windows only).
+        QVERIFY(find<QObject>(app, "driverNotice"));
+        QVERIFY(find<QObject>(app, "driverNotice.ok"));
+        auto* dontShow = find<QObject>(app, "driverNotice.dontShow");
+        QVERIFY(dontShow);
+        dontShow->setProperty("checked", true);
+        QVERIFY(QMetaObject::invokeMethod(dontShow, "toggled"));
+        QVERIFY(app.help().driverNoticeDismissed());
     }
 
     void pTogglesPeriodicTriggers() {

@@ -749,7 +749,9 @@
   "status": "pending"
  },
  "MainGUI::AboutMenuButton_Click@AboutMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "screen.about",
+  "test": "aboutScreenAndDriverNotice"
  },
  "MainGUI::EmissivityMenuButton_Click@EmissivityMenuButton.Click": {
   "status": "ported",
@@ -813,22 +815,30 @@
   "status": "pending"
  },
  "MainGUI::UserGuideButton_Click@UserGuideButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "about.userGuide",
+  "test": "aboutScreenAndDriverNotice"
  },
  "MainGUI::VideoStreamThread_DoWork@VideoStreamThread.DoWork": {
   "status": "pending"
  },
  "PopUpDialog::PopUpDialogOKButton_Click@PopUpDialogOKButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "driverNotice.ok",
+  "test": "aboutScreenAndDriverNotice"
  },
  "PopUpDialog::PopUpDontShowChechBox_CheckedChanged@PopUpDontShowChechBox.CheckedChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "driverNotice.dontShow",
+  "test": "aboutScreenAndDriverNotice"
  },
  "RMH_Winforms_Library::ThermalCameraGUI_FormClosing@direct": {
   "status": "pending"
  },
  "SplashScreen::timer1_Tick@SplashScreenTimer.Tick": {
-  "status": "pending"
+  "status": "ported",
+  "element": "about.splashImage",
+  "test": "aboutScreenAndDriverNotice"
  },
  "StatisticsWindow::MaxPeakLabel_Click@MaxPeakLabel.Click": {
   "status": "ported",
@@ -1715,10 +1725,14 @@
   "test": "settingsCapturesSection"
  },
  "UserGuideViewerGUI::UserGuideViewerGUI_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "about.userGuide",
+  "test": "aboutScreenAndDriverNotice"
  },
  "UserGuideViewerGUI::UserGuideViewerGUI_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "about.userGuide",
+  "test": "aboutScreenAndDriverNotice"
  },
  "VideoPlayBackTools::BackwardStepButton_Click@BackwardStepButton.Click": {
   "status": "ported",
@@ -1761,12 +1775,18 @@
   "test": "playbackBarControlsTheRecording"
  },
  "WelcomeScreen::WelcomeScreen_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "aboutScreen",
+  "test": "aboutScreenAndDriverNotice"
  },
  "WelcomeScreen::WelcomeScreen_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "aboutScreen",
+  "test": "aboutScreenAndDriverNotice"
  },
  "WelcomeScreen::linkLabel1_LinkClicked@linkLabel1.LinkClicked": {
-  "status": "pending"
+  "status": "ported",
+  "element": "about.discordLink",
+  "test": "aboutScreenAndDriverNotice"
  }
 }

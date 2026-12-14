@@ -25,7 +25,8 @@ Window {
     required property ViewOptions viewOptions
     required property HistogramModel histogram
     required property SurfaceModel surface
-    // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
+    required property HelpController help
+    // "live", "3d", "plots", "captures", "emissivity", "settings" or "about". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
 
@@ -81,6 +82,7 @@ Window {
         periodic: root.periodic
         logger: root.logger
         cameraConfig: root.cameraConfig
+        help: root.help
     }
 
     CapturesScreen {
@@ -118,12 +120,19 @@ Window {
         captures: root.captures
     }
 
+    AboutScreen {
+        anchors.fill: parent
+        anchors.leftMargin: rail.docked ? rail.width : 0
+        visible: root.currentScreen === "about"
+        help: root.help
+    }
+
     PendingScreen {
         anchors.fill: parent
         anchors.leftMargin: rail.docked ? rail.width : 0
         visible: root.currentScreen !== "live" && root.currentScreen !== "settings" && root.currentScreen !== "captures"
                  && root.currentScreen !== "plots" && root.currentScreen !== "emissivity"
-                 && root.currentScreen !== "3d"
+                 && root.currentScreen !== "3d" && root.currentScreen !== "about"
         name: root.currentScreen === "3d" ? "3D Surface" : root.currentScreen
     }
 
