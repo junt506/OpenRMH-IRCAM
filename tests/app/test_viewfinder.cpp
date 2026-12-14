@@ -2999,12 +2999,14 @@ private slots:
             auto* row = find<QQuickItem>(app, "screen.settings");
             if (!QTest::qWaitFor([&] { return row->mapToScene(QPointF(0, 0)).x() >= 0; }, 2000)) return false;  // slid in
             QTest::qWait(400);
-            // Drawn on top: the rail's panel colour (20, 21, 19) at its row, not the image.
+            // Drawn on top: the rail's dark neutral grey (20, 21, 19; lighter under the pointer) at its row, not the image's
+            // saturated colours.
             const QImage g = app.window()->grabWindow();
             const double gdpr = g.width() / double(app.window()->width());
             const QPointF c = row->mapToScene(QPointF(row->width() / 2, 2));  // above the label and the POP OUT button
             const QColor seen(g.pixel(int(c.x() * gdpr), int(c.y() * gdpr)));
-            if (std::abs(seen.red() - 20) > 4 || std::abs(seen.green() - 21) > 4 || std::abs(seen.blue() - 19) > 4) {
+            const int spread = std::max({seen.red(), seen.green(), seen.blue()}) - std::min({seen.red(), seen.green(), seen.blue()});
+            if (spread > 8 || seen.red() > 60) {
                 qWarning() << "the rail is covered:" << seen;
                 return false;
             }
