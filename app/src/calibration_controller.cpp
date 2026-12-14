@@ -50,6 +50,8 @@ void CalibrationController::reset() {
     autoTimer_.stop();
     driftTimer_.stop();
     autoShutter_ = drift_ = highRange_ = false;
+    calibrating_ = rangeSwitching_ = false;  // their timers check the session, so nothing is left half done
+    warnedAutomatic_ = false;
     emit changed();
 }
 
@@ -62,22 +64,27 @@ void CalibrationController::setLowRangeOnConnect() {
         log_->writeLine("P3 setTemperatureRange(low) failed: the camera did not accept the command", StatusType::Error);
 }
 
-void CalibrationController::notSupported() {
+void CalibrationController::notSupported(bool automatic) {
+    // The automatic calibrations would repeat it every period: once per connection for them.
+    if (automatic && warnedAutomatic_) return;
+    if (automatic) warnedAutomatic_ = true;
     log_->writeLine("This Function Is Not Supported For The Camera In This Version Of IRCAM Thermal Viewer", StatusType::Warning);
 }
 
-void CalibrationController::calibrate() {
+void CalibrationController::calibrate() { calibrateNow(false); }
+
+void CalibrationController::calibrateNow(bool automatic) {
     if (!available() || calibrating_ || rangeSwitching_) return;  // the original's Sleep() kept everything out
     const int pool = session_->pool();
     if (pool == 2 || pool == 4) {
-        notSupported();
+        notSupported(automatic);
         return;
     }
     if (pool != 1 && pool != 3 && pool != 5) return;  // pool 6 and the analysis modes: no case in the original
     cam::ICameraBackend* backend = session_->backend();
     const cam::ControlResult result = backend ? backend->calibrate() : cam::ControlResult::NotSupported;
     if (result == cam::ControlResult::NotSupported) {
-        notSupported();  // the camera's command is not available here (e.g. UVC zoom on V4L2 today)
+        notSupported(automatic);  // the camera's command is not available here (e.g. UVC zoom on V4L2 today)
         return;
     }
     if (result == cam::ControlResult::Failed) {
@@ -184,13 +191,13 @@ void CalibrationController::toggleDriftCalibration() {
 }
 
 void CalibrationController::autoTick() {
-    if (autoShutter_) calibrate();  // RMH_IRThermalCamera_AutoShutterCalTimerCallbackHandler
+    if (autoShutter_) calibrateNow(true);  // RMH_IRThermalCamera_AutoShutterCalTimerCallbackHandler
 }
 
 void CalibrationController::driftTick() {
     if (!drift_) return;
     const double scale = session_->settings().unitScale;  // SensorTemperatureCalDrift * TemperatureUnitScaleFactor
-    if (std::abs(session_->sensorDrift() * scale) >= driftSetPoint_) calibrate();
+    if (std::abs(session_->sensorDrift() * scale) >= driftSetPoint_) calibrateNow(true);
 }
 
 void CalibrationController::readInternalTemperatures() {

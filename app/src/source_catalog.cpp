@@ -151,8 +151,9 @@ bool SourceCatalog::connect(int index, LiveSession& session, StatusLog& log, QSt
 
 void SourceCatalog::disconnectFrom(LiveSession* session, StatusLog* log) {
     if (!session || !session->isOpen()) return;
+    const bool camera = dynamic_cast<cam::ReplayBackend*>(session->backend()) == nullptr;  // IRCamera.ConnectedFlag
     session->close();
-    if (log) log->writeLine("Thermal Camera Has Been Disconnected And The Video Stream Has Stopped!", StatusType::Normal);
+    if (camera && log) log->writeLine("Thermal Camera Has Been Disconnected And The Video Stream Has Stopped!", StatusType::Normal);
 }
 
 }  // namespace ircam::app

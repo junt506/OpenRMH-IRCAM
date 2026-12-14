@@ -2934,6 +2934,12 @@ private slots:
         auto* drift = find<QQuickItem>(app, "settings.driftSetPoint");
         QVERIFY(QMetaObject::invokeMethod(drift, "committed", Q_ARG(double, 2.5)));
         QCOMPARE(app.calibration().driftSetPoint(), 2.5);
+        // Three decimals, as the original's SensorDriftCalUpDown (DecimalPlaces = 3).
+        auto* driftText = drift->property("contentItem").value<QQuickItem*>();
+        QVERIFY(driftText);
+        driftText->setProperty("text", QStringLiteral("0.125"));
+        QVERIFY(QMetaObject::invokeMethod(driftText, "editingFinished"));
+        QCOMPARE(app.calibration().driftSetPoint(), 0.125);
         auto* read = find<QQuickItem>(app, "settings.readInternalTemps");
         QVERIFY(QMetaObject::invokeMethod(read, "clicked"));
         QTRY_COMPARE(find<QQuickItem>(app, "settings.detectorTemp")->property("text").toString(), QStringLiteral("Camera Detector: 1.000°C"));

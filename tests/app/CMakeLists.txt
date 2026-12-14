@@ -123,5 +123,6 @@ set_tests_properties(app.help PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=
 add_executable(ircam_calibration_tests test_calibration.cpp)
 target_link_libraries(ircam_calibration_tests PRIVATE ircam_app Qt6::Test)
 ircam_set_warnings(ircam_calibration_tests)
+target_compile_definitions(ircam_calibration_tests PRIVATE IRCAM_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
 add_test(NAME app.calibration COMMAND ircam_calibration_tests)
 set_tests_properties(app.calibration PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0;QT_QPA_PLATFORM=offscreen")
