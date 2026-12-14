@@ -1,22 +1,20 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Camera check: snapshots, recording, playback, alarms, logging, plots, emissivity, statistics, colour bar menu, histogram, 3D surface and Fit (≈ 28 min, no sudo)
+# Camera check on the laptop: install, then everything since the tracking check (≈ 40 min)
 
 > The earlier cable check is no longer needed: the owner found a cable that works (2026-12-11). HC-0 and HC-1
 > passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`. The tracking check
-> passed on 2026-12-12 ("it works much better now").
+> passed on 2026-12-12 ("it works much better now"). Every feature of the original is now ported (370 of 370).
 
-**Goal (one sentence):** check that snapshots, the temperature file and both kinds of recording save and open
-correctly, and that Fit now matches the palette box.
+**Goal (one sentence):** install the viewer on the laptop and check that what was added since the tracking check
+works with the real camera.
 
-Build and start the viewfinder from the project folder, with the camera plugged in:
+## 0. Install on the laptop (≈ 5 min, the only steps that need your password)
 
-```bash
-cd /home/qewave/Projects/thermal/OpenRMH-IRCAM
-git checkout main && git pull --ff-only
-export PATH=/home/qewave/Projects/thermal/.venv-tools/bin:$PATH
-cmake --build --preset linux-gcc-release
-./build/linux-gcc-release/app/quick/ircam-viewfinder
-```
+Follow [`docs/LINUX.md`](docs/LINUX.md): one `sudo dnf install` line, `git clone` and `scripts/install-linux.sh`, then
+the two lines for the camera rule (unplug and replug the camera after them). Start **IRCAM Thermal Viewer** from the
+application menu, choose the camera in **SETTINGS** and press **CONNECT**.
+
+(On the desktop instead: `git pull`, then `scripts/install-linux.sh` there too.)
 
 Files go to your Desktop unless you change the folders in Settings → CAPTURES.
 
@@ -94,7 +92,7 @@ Press **V**: Spectacle should open in "record a region" mode.
 ## 9. Statistics (≈ 1 min)
 
 Press the **Statistics** tool (the last one in the grid). A window "Live View Statistics:" shows the camera's name,
-256 × 192 pixels, the frame rate (about 25 FPS), the captured frames counting up, and the temperatures. Hold your hand
+512 × 384 pixels (256 × 192 with Ultra Resolution off, U), the frame rate (about 25 FPS), the captured frames counting up, and the temperatures. Hold your hand
 in view: Max Peak rises; click it to reset. Tick "Always In Front" and click the main window: it stays on top.
 
 Known: **Range Usage reads over 100% on the P2** (about 120%) — the original's formula assumes a 14-bit sensor (D37); it is
@@ -121,6 +119,21 @@ Rail → **3D SURFACE**: the live picture as a landscape, warm areas raised. Lef
 right drag turns it, the wheel zooms. Right click (without dragging): try Line Mode, Surface Z Height Scale → +60%,
 Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder).
 
+## 13. About, Ultra Resolution, calibration and pop-outs (≈ 8 min)
+
+- The splash shows for 3 s at start; rail → **ABOUT**: the picture and links; **USER GUIDE** opens the manual, or
+  says where to find it.
+- **U** switches Ultra Resolution (on by default): the picture smoother at the same frame rate; a recording made
+  with it on is 512 x 384.
+- **Q** and **T** on the P2 say "This Function Is Not Supported For The Camera In This Version Of IRCAM Thermal
+  Viewer" (the original's own answer). **SETTINGS → THERMAL CAMERA CALIBRATION:** auto shutter calibration and drift
+  calibration turn on (lime border, a line each); READ INTERNAL CAMERA TEMPERATURES shows 1.000 °C (the P2 sends
+  none; the original shows the same).
+- **SETTINGS → DISCONNECT** stops the stream with "Thermal Camera Has Been Disconnected…"; choosing the same camera
+  again in the list does not disconnect.
+- **POP OUT** on the rail's LIVE row: the live view in its own window; hotkeys (H, 1, 2, …) work there; a snapshot
+  is of it; **DOCK** or closing the window brings it back, and the rail is still usable. Same for SETTINGS.
+
 ## What to tell me
 
 - Did every file save, and open?
@@ -134,6 +147,8 @@ Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder
 - Colour bar menu: did Manual / the range dialog and the sharpening options work as described?
 - Histogram: did it show and follow the scene?
 - 3D Surface: does it move smoothly, and do the mouse and menu work?
+- Laptop: did the install work as described, and does the camera connect there?
+- About / Ultra Resolution / calibration / pop-outs: anything that did not behave as described in §13?
 
 **Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
 what you see.
