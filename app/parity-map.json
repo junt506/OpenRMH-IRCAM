@@ -90,13 +90,19 @@
   "test": "contextMenuRotatesAndSplits"
  },
  "LiveViewStream::LiveViewStream_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "live.undocked",
+  "test": "liveViewPopsOutAndDocks"
  },
  "LiveViewStream::LiveViewStream_Resize@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "thermalImage",
+  "test": "trackerOverlayStaysOnPixelAtAnySize"
  },
  "LiveViewStream::LiveViewStream_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "thermalImage",
+  "test": "viewfinderShowsTheLiveImage"
  },
  "LiveViewStream::RotateLiveViewCCWStripMenuItem_Click@RotateLiveViewCCWStripMenuItem.Click": {
   "status": "ported",
@@ -679,10 +685,14 @@
   "test": "viewfinderToolButtonsToggleTheirFeatures"
  },
  "LiveViewTools::LiveViewTools_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "toolsWindow.grid",
+  "test": "toolsPanelHideAndUndock"
  },
  "LiveViewTools::LiveViewTools_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "palette.live",
+  "test": "toolGridHasEveryTool"
  },
  "LiveViewTools::MaxTempTrackButton_Click@MaxTempTrackButton.Click": {
   "element": "tool.MaxTempTrackButton",
@@ -775,22 +785,34 @@
   "test": "railScreensSwitch"
  },
  "MainGUI::LiveViewUndockButton_Click@LiveViewUndockButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "screen.live.undock",
+  "test": "liveViewPopsOutAndDocks"
  },
  "MainGUI::MainGUIUpdateTimer_Tick@MainGUIUpdateTimer.Tick": {
-  "status": "pending"
+  "status": "ported",
+  "element": "thermalImage",
+  "test": "viewfinderShowsTheLiveImage"
  },
  "MainGUI::MainGUI_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "rail",
+  "test": "startUpLineAndClosingSaves"
  },
  "MainGUI::MainGUI_KeyPress@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "liveScreen",
+  "test": "liveViewPopsOutAndDocks"
  },
  "MainGUI::MainGUI_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "statusHistory",
+  "test": "startUpLineAndClosingSaves"
  },
  "MainGUI::SecondaryProcessingThread_DoWork@SecondaryProcessingThread.DoWork": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.UltraResolutionButton",
+  "test": "ultraResolutionDrawsTheOriginalsTwoTimesImage"
  },
  "MainGUI::SurfacePlotMenuButton_Click@SurfacePlotMenuButton.Click": {
   "status": "ported",
@@ -818,7 +840,9 @@
   "test": "railScreensSwitch"
  },
  "MainGUI::ThermalCAMUndockButton_Click@ThermalCAMUndockButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "screen.settings.undock",
+  "test": "settingsPopOutAndDock"
  },
  "MainGUI::UserGuideButton_Click@UserGuideButton.Click": {
   "status": "ported",
@@ -826,7 +850,9 @@
   "test": "aboutScreenAndDriverNotice"
  },
  "MainGUI::VideoStreamThread_DoWork@VideoStreamThread.DoWork": {
-  "status": "pending"
+  "status": "ported",
+  "element": "thermalImage",
+  "test": "settingsConnectsAndShowsStream"
  },
  "PopUpDialog::PopUpDialogOKButton_Click@PopUpDialogOKButton.Click": {
   "status": "ported",
@@ -839,7 +865,9 @@
   "test": "driverNoticeComesBeforeConnect"
  },
  "RMH_Winforms_Library::ThermalCameraGUI_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.undocked",
+  "test": "settingsPopOutAndDock"
  },
  "SplashScreen::timer1_Tick@SplashScreenTimer.Tick": {
   "status": "ported",
@@ -1732,10 +1760,14 @@
   "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::ThermalCameraGUI_FormClosing@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.undocked",
+  "test": "settingsPopOutAndDock"
  },
  "ThermalCameraGUI::ThermalCameraGUI_Shown@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.logSet0.enabled",
+  "test": "dataSetsOneToThreePlotByDefault"
  },
  "ThermalCameraGUI::UseWinSnippingToolButton_Click@UseWinSnippingToolButton.Click": {
   "status": "ported",

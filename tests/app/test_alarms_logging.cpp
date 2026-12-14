@@ -70,6 +70,14 @@ private slots:
     }
     void init() { QSettings().clear(); }
 
+    void dataSetsOneToThreePlotByDefault() {  // ThermalCameraGUI_Shown: RMH_OpenGL_EnablePlotOfDataSetx(1..3, true)
+        Rig r;
+        ircam::app::DataLogger logger(&r.session, &r.sources, &r.log);
+        const QVariantList sets = logger.sets();
+        QCOMPARE(sets.size(), 10);
+        for (int i = 0; i < 10; i++) QCOMPARE(sets[i].toMap().value(QStringLiteral("enabled")).toBool(), i < 3);
+    }
+
     void sourceNamesAsTheOriginal() {
         const QStringList alarm = ReadingSources::alarmSourceNames();
         QCOMPARE(alarm.size(), 45);

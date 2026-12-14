@@ -617,3 +617,19 @@ Statistics shows the resolution x2, as the original. The snapshot's clean-pictur
 **Consequences.** Every live-view tool of the original is ported. Recordings are 512 x 384 by default (the original's
 size), not 256 x 192.
 
+## ADR-036 — Live view and camera window pop-out; the last parity items (2026-12-14)
+
+**Context.** The last 16 wirings of the parity map: LiveViewUndockButton and ThermalCAMUndockButton (the live view or
+the camera window in its own window), and the forms', main window's, threads' and timer's events. Design:
+`docs/superpowers/specs/2026-12-14-undock-design.md`.
+
+**Decision.** `ViewOptions::liveUndocked` / `settingsUndocked` (not saved) move the one live view or Settings screen
+into a window of its own and back; the rail's LIVE and SETTINGS rows have POP OUT; the main window says where they
+went, with DOCK; closing the pop-out docks it (as the original's FormClosing hides the form and clears its flags);
+hotkeys work in the live view's window; snapshots and As-seen recording grab the live view where it is. The main
+window writes the original's start-up line (MainGUI_Shown) and saves the session when closed (MainGUI_FormClosing).
+The threads, the update timer and the forms' Shown/Resize events map onto the port's own structure (the backend's
+capture thread and `LiveSession`, the scene graph, Ultra Resolution, the tools window, the data sets' defaults).
+
+**Consequences.** The parity map is complete: 370 of 370 wirings ported, none dropped.
+

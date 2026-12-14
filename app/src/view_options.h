@@ -28,6 +28,10 @@ class ViewOptions : public QObject {
     Q_PROPERTY(bool colorBarVisible READ colorBarVisible WRITE setColorBarVisible NOTIFY changed)
     Q_PROPERTY(bool toolsVisible READ toolsVisible WRITE setToolsVisible NOTIFY changed)
     Q_PROPERTY(bool toolsUndocked READ toolsUndocked WRITE setToolsUndocked NOTIFY changed)
+    // LiveViewUndockButton / ThermalCAMUndockButton: the live view / the camera (settings) screen in its own window.
+    // Not saved, as the original's docking states.
+    Q_PROPERTY(bool liveUndocked READ liveUndocked WRITE setLiveUndocked NOTIFY changed)
+    Q_PROPERTY(bool settingsUndocked READ settingsUndocked WRITE setSettingsUndocked NOTIFY changed)
     Q_PROPERTY(double sharpeningStrength READ sharpeningStrength WRITE setSharpeningStrength NOTIFY changed)
     Q_PROPERTY(double sharpeningDeviation READ sharpeningDeviation WRITE setSharpeningDeviation NOTIFY changed)
     Q_PROPERTY(double manualMax READ manualMax NOTIFY changed)
@@ -58,6 +62,10 @@ public:
     bool toolsVisible() const { return toolsVisible_; }
     void setToolsVisible(bool on);
     bool toolsUndocked() const { return toolsUndocked_; }
+    bool liveUndocked() const { return liveUndocked_; }
+    void setLiveUndocked(bool on);
+    bool settingsUndocked() const { return settingsUndocked_; }
+    void setSettingsUndocked(bool on);
     void setToolsUndocked(bool on);
     double sharpeningStrength() const;
     void setSharpeningStrength(double v);  // ImageSharpeningStrength, 0..10
@@ -92,7 +100,7 @@ private:
     double sigma_ = 2.0;          // ImageUnSharpeningSigma
     bool centre_ = false;
     bool seedPending_ = false;  // a manual mode chosen without a frame: its range starts from the next frame
-    bool barVisible_ = true, toolsVisible_ = true, toolsUndocked_ = false;
+    bool barVisible_ = true, toolsVisible_ = true, toolsUndocked_ = false, liveUndocked_ = false, settingsUndocked_ = false;
 };
 
 }  // namespace ircam::app

@@ -2945,6 +2945,86 @@ private slots:
         QTRY_VERIFY(!app.calibration().autoShutter());  // the camera is gone: off
     }
 
+    // Pop-outs and the main window's events (undock design 2026-12-14).
+    void liveViewPopsOutAndDocks() {  // LiveViewUndockButton_Click, LiveViewStream_FormClosing, MainGUI_KeyPress
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        auto* live = find<QQuickItem>(app, "liveScreen");
+        QVERIFY(live && live->window() == app.window());
+        auto* undock = find<QQuickItem>(app, "screen.live.undock");
+        QVERIFY(undock);
+        QVERIFY(QMetaObject::invokeMethod(undock, "clicked"));
+        QVERIFY(app.viewOptions().liveUndocked());
+        auto* popOut = app.window()->findChild<QQuickWindow*>(QStringLiteral("liveWindow"));
+        QVERIFY(popOut);
+        QTRY_VERIFY(popOut->isVisible());
+        QTRY_VERIFY(live->window() == popOut);  // the one live view, moved
+        QVERIFY(QTest::qWaitForWindowExposed(popOut));
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        auto* placeholder = find<QQuickItem>(app, "live.undocked");
+        QTRY_VERIFY(placeholder && placeholder->isVisible());  // the main window says where it went
+        // Hotkeys in the pop-out (the original's live view form handles them itself).
+        QVERIFY(app.session().running());
+        QTest::keyClick(popOut, Qt::Key_H);
+        QTRY_VERIFY(!app.session().running());
+        QTest::keyClick(popOut, Qt::Key_H);
+        QTRY_VERIFY(app.session().running());
+        // Snapshots grab the live view where it is.
+        QTemporaryDir dir;
+        app.captures().chooseSnapshotFolder(dir.path());
+        app.captures().snapshot();
+        QStringList shots;
+        QTRY_VERIFY_WITH_TIMEOUT(!(shots = QDir(dir.path()).entryList({QStringLiteral("SnapShot_*.png")})).isEmpty(), 3000);
+        const QImage shot(dir.filePath(shots.first()));
+        auto* area = find<QQuickItem>(app, "liveArea");
+        const qreal dpr = popOut->devicePixelRatio();
+        QCOMPARE(shot.size(), QSize(int(area->width() * dpr), int(area->height() * dpr)));  // not the fallback picture
+        // DOCK brings it back; so does closing the window.
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "live.dock"), "clicked"));
+        QTRY_VERIFY(live->window() == app.window());
+        QVERIFY(!app.viewOptions().liveUndocked());
+        QTRY_VERIFY(!popOut->isVisible());
+        app.viewOptions().setLiveUndocked(true);
+        QTRY_VERIFY(popOut->isVisible() && live->window() == popOut);
+        popOut->close();
+        QTRY_VERIFY(!app.viewOptions().liveUndocked() && live->window() == app.window());
+        app.session().close();
+        QSettings().remove(QStringLiteral("captures"));
+    }
+
+    void settingsPopOutAndDock() {  // ThermalCAMUndockButton_Click, ThermalCameraGUI_FormClosing
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* settings = find<QQuickItem>(app, "settingsScreen");
+        QVERIFY(settings && settings->window() == app.window());
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "screen.settings.undock"), "clicked"));
+        auto* popOut = app.window()->findChild<QQuickWindow*>(QStringLiteral("settingsWindow"));
+        QVERIFY(popOut);
+        QTRY_VERIFY(popOut->isVisible() && settings->window() == popOut && settings->isVisible());
+        QVERIFY(find<QQuickItem>(app, "connect"));  // its controls work from there
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        QVERIFY(settings->isVisible());  // stays shown in its own window whatever the main window shows
+        popOut->close();
+        QTRY_VERIFY(!app.viewOptions().settingsUndocked() && settings->window() == app.window());
+        QVERIFY(!settings->isVisible());  // back in the main window, which shows the live screen
+    }
+
+    void startUpLineAndClosingSaves() {  // MainGUI_Shown, MainGUI_FormClosing
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(app.statusLog().lines().back().text ==
+                QStringLiteral("Sellect A Thermal Camera Or Mode, In The Settings Menu, & Press The 'Connect' or 'Open File' Button."));
+        app.viewOptions().setLiveUndocked(true);
+        auto* popOut = app.window()->findChild<QQuickWindow*>(QStringLiteral("liveWindow"));
+        QTRY_VERIFY(popOut && popOut->isVisible());
+        QSettings().remove(QStringLiteral("session"));
+        app.window()->close();  // closes the pop-outs and saves the session (RMH_Application_SaveLastSessionConfigToFile)
+        QTRY_VERIFY(!popOut->isVisible());
+        QVERIFY(QSettings().value(QStringLiteral("session/saved")).toBool());
+    }
+
     void splashShowsForThreeSeconds() {  // SplashScreen: SplashTimer 3000 ms, then closed
         ViewfinderApp app;
         app.setShowSplash(true);  // main() asks for it; tests do not
