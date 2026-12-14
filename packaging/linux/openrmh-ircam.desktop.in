@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=IRCAM Thermal Viewer
+GenericName=Thermal Camera Viewer
+Comment=Live view, measurements and recording for USB thermal cameras (OpenRMH-IRCAM)
+Exec=@EXEC@
+Icon=@ICON@
+Terminal=false
+Categories=Graphics;Viewer;
+Keywords=thermal;infrared;camera;IR;P2;
+StartupNotify=true

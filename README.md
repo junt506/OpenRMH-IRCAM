@@ -69,7 +69,10 @@ program which protocol to use. (Thermal Master P2 Pro → *"InfiRay Or Thermal M
 
 ## Build
 
-Windows 10/11, Visual Studio 2022 (C++ desktop, C++/CLI, ATL, .NET Framework 4.7.2 targeting pack).
+**Linux (Fedora):** see [`docs/LINUX.md`](docs/LINUX.md): one `dnf` line, then `scripts/install-linux.sh` builds the
+cross-platform viewer and adds it to your application menu.
+
+**Windows:** Windows 10/11, Visual Studio 2022 (C++ desktop, C++/CLI, ATL, .NET Framework 4.7.2 targeting pack).
 
 ```powershell
 git clone https://github.com/<owner>/OpenRMH-IRCAM.git
