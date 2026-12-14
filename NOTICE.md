@@ -131,7 +131,8 @@ OpenCV FFmpeg DLL is LGPL — keep it as a separate DLL.
 - `src/WelcomeScreen.h` — "Visit My Website: https://rmg-engineering.com/" and a contact prompt.
 - File headers naming the author. (These are attribution and should normally stay.)
 
-The icons and logo in `app/resources/` (and the splash picture `app/resources/splash.png`, from `src/SplashScreen.resx`) are the author's, extracted unchanged from the legacy `.resx` files (same licence as the original project).
+The icons and logo in `app/resources/` (and the splash picture `app/resources/splash.png`, from `src/SplashScreen.resx`; the Linux menu icon
+`packaging/linux/openrmh-ircam.png`, the 256 px image of `src/res/MainIcon.ico`) are the author's, extracted unchanged from the legacy `.resx` files (same licence as the original project).
 
 The fonts in `app/resources/fonts/` are bundled unmodified under the SIL Open Font License 1.1 (licence texts next to
 them): Big Shoulders Display (Copyright 2019 The Big Shoulders Project Authors) and Martian Mono (Copyright 2021 The

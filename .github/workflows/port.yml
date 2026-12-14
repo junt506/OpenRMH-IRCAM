@@ -37,6 +37,17 @@ jobs:
         # The renderer tests need OpenGL: a virtual X server and Mesa's software renderer; IRCAM_REQUIRE_GL makes a
         # missing context fail instead of skipping.
         run: xvfb-run -a env IRCAM_REQUIRE_GL=1 LIBGL_ALWAYS_SOFTWARE=1 ctest --preset ${{ matrix.preset }}
+      - name: Install for a user (scripts/install-linux.sh)
+        # The owner's way to install on a Fedora laptop: build, install into a prefix, start the installed program.
+        if: matrix.preset == 'linux-gcc-release'
+        run: |
+          PREFIX="$RUNNER_TEMP/prefix" scripts/install-linux.sh
+          test -x "$RUNNER_TEMP/prefix/bin/openrmh-ircam"
+          grep -q "^Exec=$RUNNER_TEMP/prefix/opt/openrmh-ircam/ircam-viewfinder$" "$RUNNER_TEMP/prefix/share/applications/openrmh-ircam.desktop"
+          test -f "$RUNNER_TEMP/prefix/share/icons/hicolor/256x256/apps/openrmh-ircam.png"
+          timeout 8 xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 "$RUNNER_TEMP/prefix/bin/openrmh-ircam" || [ $? -eq 124 ]
+          PREFIX="$RUNNER_TEMP/prefix" scripts/install-linux.sh --uninstall
+          test ! -e "$RUNNER_TEMP/prefix/bin/openrmh-ircam"
 
   windows-msvc:
     runs-on: windows-2022
