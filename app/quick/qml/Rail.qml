@@ -79,7 +79,8 @@ Item {
                     { name: "plots", label: "PLOTS" },
                     { name: "captures", label: "CAPTURES" },
                     { name: "emissivity", label: "EMISSIVITY" },
-                    { name: "settings", label: "SETTINGS" }
+                    { name: "settings", label: "SETTINGS" },
+                    { name: "about", label: "ABOUT" }
                 ]
                 delegate: Item {
                     id: entry

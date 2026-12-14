@@ -518,6 +518,17 @@ Decision: ADR-032.
   adjustment, the label background and every measurement colour (with the original's start-up messages).
 - **Next:** the welcome, about and user-guide windows; calibration (with HC-4).
 
+### About, user guide, splash, driver notice (2026-12-14, branch `port/about`)
+Design: `docs/superpowers/specs/2026-12-14-about-design.md`. Plan: `docs/superpowers/plans/2026-12-14-about.md`.
+Decision: ADR-033.
+- **Rail → ABOUT:** the author's picture, website and Discord links, USER GUIDE (the manual PDF from the program
+  folder, built from `docs/manual` by `scripts/build-manual.py`; without it, the online address).
+- **The splash** shows for 3 s at start. **The driver notice** opens before Connect on Windows ("Dont Show This
+  Message Again" remembered, and imported from the Windows session file).
+- Parity map: 340 of 370 wirings ported.
+- **Next:** the camera window's remaining items (connect/disconnect wirings, calibration with HC-4); the window and
+  docking items.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

@@ -136,6 +136,7 @@ private slots:
         legacy.fullFrameCsvDelimiter = 2;
         legacy.dataLoggingCsvDelimiter = 1;
         legacy.recordingFrameRate = 12;
+        legacy.popUpDontShow = true;
         QFile f(docs.filePath(QString::fromLatin1(ircam::kSessionFileName.data(), qsizetype(ircam::kSessionFileName.size()))));
         QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
         f.write(QByteArray::fromStdString(ircam::serializeSession(legacy)));
@@ -149,6 +150,7 @@ private slots:
         QCOMPARE(s.value(QStringLiteral("logging/delimiter")).toInt(), 1);
         QCOMPARE(s.value(QStringLiteral("captures/recordingFps")).toInt(), 12);
         QCOMPARE(s.value(QStringLiteral("logging/set2/color")).value<QColor>(), QColor(9, 9, 9));
+        QCOMPARE(s.value(QStringLiteral("help/driverNoticeDismissed")).toBool(), true);  // [76] PopUpDialogDontShowFlag
         LiveSession session;
         StatusLog log;
         MeasurementModel model(&session, &log);

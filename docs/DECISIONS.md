@@ -561,3 +561,19 @@ pop-up's "don't show" come with those features.
 
 **Consequences.** Choices survive a restart.
 
+## ADR-033 — About, user guide, splash and driver notice (2026-12-14)
+
+**Context.** The original's information windows: the WelcomeScreen (About), the user guide (a PDF from the program
+folder), the splash screen and the pop-up shown before Connect. Design: `docs/superpowers/specs/2026-12-14-about-design.md`.
+
+**Decision.** `HelpController` (app) opens the manual and links with the desktop's handlers (as the original) and
+keeps the pop-up's "don't show" in QSettings (`help/driverNoticeDismissed`, imported from the Windows session file's
+index 76). Rail → ABOUT shows the author's splash picture, website, Discord link and USER GUIDE. The splash is an
+overlay in the main window for 3 s after it shows (main() only; inside the window because Wayland places separate
+windows itself). The driver notice (TOPDON TCView drivers) opens before Connect on Windows only: those drivers do not
+exist on Linux. The manual (`docs/manual`, built by `scripts/build-manual.py`) is copied beside the program when built;
+without it the original's error line and the online address are written and shown on the About screen.
+
+**Consequences.** Every information window of the original is reachable. Packaging (Phase 8) must ship the manual
+PDF where `HelpController::manualFolder()` looks (the program folder today).
+

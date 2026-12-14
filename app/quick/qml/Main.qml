@@ -25,7 +25,9 @@ Window {
     required property ViewOptions viewOptions
     required property HistogramModel histogram
     required property SurfaceModel surface
-    // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
+    required property HelpController help
+    property bool showSplash: false  // set by main() only; cleared 3 s after the window is shown
+    // "live", "3d", "plots", "captures", "emissivity", "settings" or "about". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
 
@@ -81,6 +83,7 @@ Window {
         periodic: root.periodic
         logger: root.logger
         cameraConfig: root.cameraConfig
+        help: root.help
     }
 
     CapturesScreen {
@@ -118,12 +121,19 @@ Window {
         captures: root.captures
     }
 
+    AboutScreen {
+        anchors.fill: parent
+        anchors.leftMargin: rail.docked ? rail.width : 0
+        visible: root.currentScreen === "about"
+        help: root.help
+    }
+
     PendingScreen {
         anchors.fill: parent
         anchors.leftMargin: rail.docked ? rail.width : 0
         visible: root.currentScreen !== "live" && root.currentScreen !== "settings" && root.currentScreen !== "captures"
                  && root.currentScreen !== "plots" && root.currentScreen !== "emissivity"
-                 && root.currentScreen !== "3d"
+                 && root.currentScreen !== "3d" && root.currentScreen !== "about"
         name: root.currentScreen === "3d" ? "3D Surface" : root.currentScreen
     }
 
@@ -141,5 +151,25 @@ Window {
         tracking: root.tracking
         options: root.viewOptions
         onScreenChosen: (name) => root.currentScreen = name
+    }
+
+    // The original's SplashScreen: the author's picture over the window for 3 s (SplashTimer), then gone. Inside the
+    // main window, so no window manager can stack it behind (Wayland ignores a separate window's position).
+    Rectangle {
+        id: splash
+        objectName: "splash"
+        anchors.fill: parent
+        z: 100
+        color: "black"
+        visible: root.showSplash  // cleared by the application 3 s after the window is shown (a wall-clock timer)
+        Image {
+            anchors.centerIn: parent
+            width: Math.min(parent.width, 1400)
+            height: Math.min(parent.height, 800)
+            source: splash.visible ? "qrc:/images/splash.png" : ""
+            sourceSize.width: 1400
+            fillMode: Image.PreserveAspectFit
+        }
+        MouseArea { anchors.fill: parent }  // the window is not usable under it, as the original's start
     }
 }

@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "viewfinder_app.h"
 
+#include <QTimer>
+
 #include <QCoreApplication>
 
 #include <QQuickItem>
@@ -88,11 +90,19 @@ bool ViewfinderApp::load() {
         {QStringLiteral("viewOptions"), QVariant::fromValue(&viewOptions_)},
         {QStringLiteral("histogram"), QVariant::fromValue(&histogram_)},
         {QStringLiteral("surface"), QVariant::fromValue(&surface_)},
+        {QStringLiteral("help"), QVariant::fromValue(&help_)},
+        {QStringLiteral("showSplash"), showSplash_},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;
     window_ = qobject_cast<QQuickWindow*>(engine_->rootObjects().front());
     if (!window_) return false;
+    if (showSplash_) {  // SplashTimer: 3000 ms from when the window shows (wall clock, not the animation clock)
+        connect(window_, &QWindow::visibleChanged, this, [this](bool visible) {
+            if (visible && window_->property("showSplash").toBool())
+                QTimer::singleShot(3000, Qt::PreciseTimer, window_, [this] { window_->setProperty("showSplash", false); });
+        });
+    }
     auto* hotkeys = new HotkeyFilter(window_, &tools_, window_);
     connect(hotkeys, &HotkeyFilter::railToggleRequested, window_, [this] {
         if (QObject* rail = window_->findChild<QObject*>(QStringLiteral("rail"))) QMetaObject::invokeMethod(rail, "toggle");

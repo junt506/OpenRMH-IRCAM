@@ -25,6 +25,7 @@
 #include "histogram_model.h"
 #include "surface_model.h"
 #include "session_store.h"
+#include "help_controller.h"
 #include "plot_model.h"
 #include "periodic_triggers.h"
 #include "reading_sources.h"
@@ -71,6 +72,9 @@ public:
     ViewOptions& viewOptions() { return viewOptions_; }
     HistogramModel& histogram() { return histogram_; }
     SurfaceModel& surface() { return surface_; }
+    HelpController& help() { return help_; }
+    // The original's splash (3 s over the window as it opens): main() asks for it, before load().
+    void setShowSplash(bool on) { showSplash_ = on; }
 
 private:
     LiveSession session_;
@@ -94,10 +98,12 @@ private:
     ViewOptions viewOptions_{&session_, &log_};
     HistogramModel histogram_{&session_, &measurements_};
     SurfaceModel surface_{&session_};
+    HelpController help_{&log_};
     SessionStore lastSession_{&session_, &measurements_, &log_};  // RMH_Application_SaveSession
     void performAction(int action);  // an alarm's or a periodic event's action (RMH_ThermalViewer_ExecuteTriggerEventIndex)
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;
+    bool showSplash_ = false;
     QObject* hotkeys_ = nullptr;
     // A grab of the live view panel or the whole live screen as shown, for snapshots and As seen recording.
     QImage grab(CaptureController::GrabArea area, bool withColourBar);

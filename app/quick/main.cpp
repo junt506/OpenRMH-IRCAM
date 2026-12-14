@@ -20,6 +20,7 @@ int main(int argc, char** argv) {
     // settings: only when the port has none of its own yet.
     ircam::app::SessionStore::importLegacy(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
     ircam::app::ViewfinderApp viewfinder;
+    viewfinder.setShowSplash(true);  // the original's SplashScreen, 3 s over the window as it opens
     if (!viewfinder.load()) return 1;
     viewfinder.window()->showMaximized();
     return QGuiApplication::exec();

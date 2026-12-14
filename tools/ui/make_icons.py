@@ -47,6 +47,7 @@ ICONS = {
     "screen-captures": '<rect x="3" y="5" width="18" height="14"/><path d="M3 9h18M7 5v4M11 5v4M15 5v4"/><path d="M10 12l5 2.5-5 2.5z"/>',
     "screen-emissivity": '<path d="M17 6a6 6 0 1 0 0 12"/><path d="M6 12h9"/>',
     "screen-settings": '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    "screen-about": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/>',
 }
 
 def svg(body: str) -> str:

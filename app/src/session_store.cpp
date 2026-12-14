@@ -73,6 +73,7 @@ void SessionStore::importLegacy(const QString& documentsDir) {
     put("captures/csvDelimiter", int(v.fullFrameCsvDelimiter));
     put("logging/delimiter", int(v.dataLoggingCsvDelimiter));
     put("captures/recordingFps", int(v.recordingFrameRate));
+    put("help/driverNoticeDismissed", v.popUpDontShow);  // the pop-up's "Dont Show This Message Again"
     for (std::size_t i = 0; i < kPlotDataSets; i++)
         s.setValue(QStringLiteral("logging/set%1/color").arg(i), colour(v.plotLineColors[i]));
     put("session/saved", true);

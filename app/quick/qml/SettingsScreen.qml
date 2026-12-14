@@ -16,6 +16,7 @@ Rectangle {
     property PeriodicTriggers periodic
     property DataLogger logger
     property CameraConfigModel cameraConfig
+    property HelpController help
     property StatusLog statusLog
     property SourceCatalog sources
     property TrackerModel trackers
@@ -75,7 +76,11 @@ Rectangle {
                 Button2 {
                     objectName: "connect"
                     text: "CONNECT"
-                    onClicked: settings.sources.connectTo(sourcesBox.currentIndex, settings.session, settings.statusLog)
+                    // The original's PopUpDialog comes first (ConnectButton_Click), while not dismissed; OK connects.
+                    onClicked: {
+                        if (settings.help && settings.help.driverNoticeDue) driverNotice.open();
+                        else settings.connectSource();
+                    }
                 }
                 Button2 {
                     objectName: "refresh"
@@ -884,5 +889,13 @@ Rectangle {
         target: settings.statusLog
         function onLineWritten(text, type) { lines.append({ message: text, colour: String(settings.statusLog.colourOf(type)) }); }
         function onCleared() { lines.clear(); }
+    }
+
+    function connectSource() { settings.sources.connectTo(sourcesBox.currentIndex, settings.session, settings.statusLog) }
+
+    DriverNotice {
+        id: driverNotice
+        help: settings.help
+        onAccepted: settings.connectSource()
     }
 }
