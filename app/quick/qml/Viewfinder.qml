@@ -16,6 +16,7 @@ Item {
     property AlarmsModel alarms
     property DataLogger logger
     property ViewOptions viewOptions
+    property HistogramModel histogram
     property alias image: image
 
     // The split view (LiveViewSplitContainer): the live view, and the zoom window beside it while split view is on,
@@ -188,6 +189,31 @@ Item {
             }
 
             Brackets { anchors.fill: parent }
+
+            // The live view histogram (ShowLineHistButton, hotkey 6): the original's 100 px panel beside the colour bar;
+            // right click: its menu.
+            Item {
+                objectName: "histogramPanel"
+                visible: viewfinder.histogram !== null && viewfinder.histogram.enabled
+                width: 100
+                anchors.right: tape.visible ? tape.left : parent.right
+                anchors.top: tape.top
+                anchors.bottom: tape.bottom
+                anchors.rightMargin: 6
+                HistogramView {
+                    anchors.fill: parent
+                    model: viewfinder.histogram
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.RightButton
+                    onClicked: histogramMenu.popup()
+                }
+                HistogramMenu {
+                    id: histogramMenu
+                    model: viewfinder.histogram
+                }
+            }
 
             TemperatureTape {
                 id: tape

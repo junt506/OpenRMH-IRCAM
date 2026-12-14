@@ -45,28 +45,44 @@
   "test": "contextMenuRotatesAndSplits"
  },
  "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem11.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.toolStripMenuItem11",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem12.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.toolStripMenuItem12",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem13.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.toolStripMenuItem13",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem14.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.toolStripMenuItem14",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem15.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.toolStripMenuItem15",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem16.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.toolStripMenuItem16",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem17.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.toolStripMenuItem17",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::HistogramNumberOfBinsContextMenu_Click@toolStripMenuItem18.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.toolStripMenuItem18",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::LiveViewSplitViewToolStripMenuItem_Click@LiveViewSplitViewToolStripMenuItem.Click": {
   "status": "ported",
@@ -268,55 +284,89 @@
   "test": "contextMenuDeletesAndToggles"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@line1SpectrumToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.line1SpectrumToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@line2SpectrumToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.line2SpectrumToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@line3SpectrumToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.line3SpectrumToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@line4SpectrumToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.line4SpectrumToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@line5SpectrumToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.line5SpectrumToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI1AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI1AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI2AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI2AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI3AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI3AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI4AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI4AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI5AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI5AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI6AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI6AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI7AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI7AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI8AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI8AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI9AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI9AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@rOI10AreaToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.rOI10AreaToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@liveViewToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.liveViewToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::liveViewToolStripMenuItem_Click@toolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.toolStripMenuItem1",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::manualHighRangeToolStripMenuItem_Click@manualHighRangeToolStripMenuItem.Click": {
   "status": "ported",
@@ -424,10 +474,14 @@
   "test": "rangeDialogSetsTheRange"
  },
  "LiveViewStream::showFullPaletteToolStripMenuItem_Click@showFullPaletteToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.showFullPaletteToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::showRangedPaletteToolStripMenuItem1_Click@ShowRangedPaletteToolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.ShowRangedPaletteToolStripMenuItem1",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize1ToolStripMenuItem.Click": {
   "status": "ported",
@@ -545,10 +599,14 @@
   "test": "toolsPanelHideAndUndock"
  },
  "LiveViewStream::useDualPaletteToolStripMenuItem_Click@useDualPaletteToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.useDualPaletteToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewStream::useLiveViewPaletteToolStripMenuItem_Click@useLiveViewPaletteToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "histogramMenu.useLiveViewPaletteToolStripMenuItem",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewTools::AddROIMeasButton_Click@AddROIMeasButton.Click": {
   "element": "tool.AddROIMeasButton",
@@ -655,7 +713,9 @@
   "test": "saveTemperaturesTool"
  },
  "LiveViewTools::ShowLineHistButton_Click@ShowLineHistButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.ShowLineHistButton",
+  "test": "histogramToolPanelAndMenu"
  },
  "LiveViewTools::ShowLiveViewStatisticsButton_Click@ShowLiveViewStatisticsButton.Click": {
   "status": "ported",

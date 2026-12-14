@@ -19,6 +19,7 @@
 #include "camera_config_model.h"
 #include "statistics_model.h"
 #include "view_options.h"
+#include "histogram_model.h"
 #include "plot_model.h"
 #include "periodic_triggers.h"
 #include "source_catalog.h"
@@ -129,6 +130,13 @@ struct ViewOptionsForeign {
     Q_GADGET
     QML_FOREIGN(ircam::app::ViewOptions)
     QML_NAMED_ELEMENT(ViewOptions)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct HistogramModelForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::HistogramModel)
+    QML_NAMED_ELEMENT(HistogramModel)
     QML_UNCREATABLE("provided by the application")
 };
 

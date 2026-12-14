@@ -23,6 +23,7 @@ Window {
     required property CameraConfigModel cameraConfig
     required property StatisticsModel statistics
     required property ViewOptions viewOptions
+    required property HistogramModel histogram
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -62,6 +63,7 @@ Window {
         alarms: root.alarms
         logger: root.logger
         viewOptions: root.viewOptions
+        histogram: root.histogram
     }
 
     SettingsScreen {

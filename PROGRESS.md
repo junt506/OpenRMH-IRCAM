@@ -496,6 +496,13 @@ Design: `docs/superpowers/specs/2026-12-14-colorbar-menu-design.md`. Plan:
   (dialog), Edge Focus Assist Mode.
 - **Next:** the histogram; session presets; calibration (with HC-4); 3D Surface.
 
+### Live view histogram (2026-12-14, branch `port/histogram`)
+Design: `docs/superpowers/specs/2026-12-14-histogram-design.md`. Plan: `docs/superpowers/plans/2026-12-14-histogram.md`.
+Decision: ADR-030.
+- **The histogram tool (hotkey 6)** shows the original's histogram panel beside the colour bar; right click: source
+  (lines, ROIs, zoom window, live view), number of bins, ranged / full palette, live / dual palette.
+- **Next:** session presets; calibration (with HC-4); 3D Surface; the remaining window and docking items.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
