@@ -88,7 +88,11 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() > n + 2, 3000);
         session.setRunning(false);
         QTest::qWait(100);
-        QCOMPARE(value(m, QStringLiteral("Camera Resolution, Width:")), QStringLiteral("256 Pixels"));
+        // Ultra Resolution (on by default) shows x2, as the original (StatisticsWindow: UltraResolutionScaleFactor).
+        QCOMPARE(value(m, QStringLiteral("Camera Resolution, Width:")), QStringLiteral("512 Pixels"));
+        QCOMPARE(value(m, QStringLiteral("Camera Resolution, Height:")), QStringLiteral("384 Pixels"));
+        session.setUltraResolution(false);
+        QTRY_COMPARE(value(m, QStringLiteral("Camera Resolution, Width:")), QStringLiteral("256 Pixels"));
         QCOMPARE(value(m, QStringLiteral("Camera Resolution, Height:")), QStringLiteral("192 Pixels"));
         const auto* cam = session.pipeline()->camera();
         QCOMPARE(value(m, QStringLiteral("Sensor Calibration Value 0:")), QString::fromStdString(ircam::formatDotNetSingleFixed(cam->CalValue0, 1)));

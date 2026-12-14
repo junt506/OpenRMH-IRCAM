@@ -285,3 +285,32 @@ TEST_CASE("toEightBit: 16-bit colour to 8-bit, rounded as the original's recordi
     const std::vector<std::uint8_t> want = {0, 0, 0, 1, 2, 255, 255, 255, 255};
     CHECK(out == want);
 }
+
+// Ultra Resolution (ultra resolution design 2026-12-14): RMH_ThermalViewer_SecondaryProcessingSequence.
+TEST_CASE("live pipeline: ultra resolution is the original's 2x bilinear grayscale, then the palette") {
+    Fixture fx;
+    LiveViewSettings s;
+    s.sharpening = false;
+    const auto& f = fx.pipe->process(fx.frame, s);
+    const auto ultra = ircam::ultraResolutionGray(f.agc, f.width, f.height);
+    REQUIRE(ultra.size() == std::size_t(kW) * 2 * kImageH * 2);
+    CHECK(ircam::kUltraResolutionScale == 2u);
+    std::vector<std::uint16_t> in = f.agc, legacy(std::size_t(kW) * 2 * kImageH * 2);
+    RMH_ImageProcessing_2DBilinearInterpolation(in.data(), kW, kImageH, kW * 2, kImageH * 2, legacy.data());
+    CHECK(ultra == legacy);
+    CHECK(ircam::ultraResolutionGray({}, 0, 0).empty());
+    // The clean picture at 2x: the palette applied to the 2x image, the dual box x2.
+    const auto rgb = fx.pipe->mapCpu(0, 0, 0, 0, true);
+    REQUIRE(rgb.size() == ultra.size() * 3);
+    const auto p = ircam::palette(ircam::kDefaultLivePalette);
+    for (std::size_t i : {std::size_t(0), std::size_t(1000), ultra.size() - 1}) CHECK(rgb[i * 3] == p.r[ultra[i]]);
+    s.dualPaletteEnabled = true;
+    fx.pipe->process(fx.frame, s);
+    const auto boxed = fx.pipe->mapCpu(10, 10, 20, 20, true);
+    std::vector<std::uint16_t> expected(ultra.size() * 3);
+    auto u = ircam::ultraResolutionGray(fx.pipe->frame().agc, kW, kImageH);
+    RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData(
+        u.data(), expected.data(), kW * 2, kImageH * 2, const_cast<unsigned short(*)[16384]>(fx.pipe->frame().livePalette->rgb),
+        const_cast<unsigned short(*)[16384]>(fx.pipe->frame().dualPalette->rgb), false, false, 20, 20, 40, 40);
+    CHECK(boxed == expected);
+}

@@ -37,7 +37,7 @@ constexpr Spec kSpecs[ToolController::ToolCount] = {
     {"AddROIMeasButton", "Add Region Of Interest\nAdjustable Box\nHotKey: 7", true},
     {"CursorTempTrackButton", "Track Mouse Cursor \nTemperature\nHotKey: 8", true},
     {"DualColorPaletteButton", "Toggle Live View\nDual Color Palette Box\nHotKey: 9", true},
-    {"UltraResolutionButton", "Toggle Ultra \nResolution Mode\nHotKey: U", false},
+    {"UltraResolutionButton", "Toggle Ultra \nResolution Mode\nHotKey: U", true},
     {"ImageSharpButton", "Toggle Live View \nImage Sharpening\nHotKey: Y", true},
     {"EnhancedResButton", "Toggle Enhanced \nResolution Mode\nHotKey: X", true},
     {"FixedAspectRatioButton", "Toggle Live View \nFixed Aspect Ratio\nHotKey: A", true},
@@ -142,6 +142,7 @@ QColor ToolController::border(int tool) const {
         case Recording: return captures_ && captures_->recording() ? QColor(Qt::red) : kIdle;  // red while recording
         case PeriodicTrigger: return on(periodic_ && periodic_->running());
         case Histogram: return on(histogram_ && histogram_->enabled());  // RMH_ThermalViewer_EnableLiveViewHistogram
+        case UltraRes: return on(s.ultraResolution());  // RMH_ThermalViewer_ToggleLiveViewUltraResolution
         case Calibrate: return on(calibration_ && calibration_->calibrating());  // lime while the shutter is closed
         case TempRange:  // yellow while switching, lime in the high range
             if (calibration_ && calibration_->rangeSwitching()) return kSingle;
@@ -157,8 +158,16 @@ QColor ToolController::border(int tool) const {
     }
 }
 
+bool ToolController::enabled(int tool) const {
+    if (!ported(tool)) return false;
+    // While a recording runs the size is fixed: the original disabled the button only when Ultra was on at the start,
+    // and its U hotkey bypassed even that (frames of the other size went into the open file). Here both, always.
+    if (tool == UltraRes && captures_ && captures_->recording()) return false;
+    return true;
+}
+
 void ToolController::press(int tool) {
-    if (!ported(tool)) return;
+    if (!enabled(tool)) return;
     LiveSession& s = *session_;
     switch (tool) {
         case RunStop:  // RMH_ThermalViewer_ToggleLiveViewStreamRunStop
@@ -188,6 +197,7 @@ void ToolController::press(int tool) {
         case PeriodicTrigger: periodic_->toggle(); break;          // PeriodicTimerTriggerButton_Click
         case Statistics: statistics_->open(); break;               // ShowLiveViewStatisticsButton_Click
         case Histogram: histogram_->toggle(); break;               // ShowLineHistButton_Click
+        case UltraRes: s.setUltraResolution(!s.ultraResolution()); break;  // UltraResolutionButton_Click
         case Calibrate: calibration_->calibrate(); break;          // CalibrateCameraButton_Click
         case TempRange: calibration_->toggleRange(); break;        // TempRangeButton_Click
         default: break;
@@ -270,9 +280,7 @@ bool ToolController::hotKey(const QString& key) {
             return true;
         case 'Q': press(Calibrate); return true;
         case 'T': press(TempRange); return true;
-        // Hotkeys of features not ported yet: taken, so they do nothing else.
-        case 'U':
-            return true;
+        case 'U': press(UltraRes); return true;  // LiveViewStream_KeyPress
         default: return false;
     }
 }

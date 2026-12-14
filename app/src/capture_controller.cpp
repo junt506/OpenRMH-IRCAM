@@ -378,20 +378,22 @@ void CaptureController::onFrame() {
         });
         return;
     }
-    const QImage image = cleanPicture();
+    const QImage image = cleanPicture(session_->ultraResolution());  // PrecessedUltraResolutionImage while on
     if (!image.isNull()) writeVideoFrame(image);
 }
 
 // The original's ProcessedThermalImage (its CPU palette lookup, the dual box included) at the sensor size.
-QImage CaptureController::cleanPicture() const {
+QImage CaptureController::cleanPicture(bool ultra) const {
     LivePipeline* pipe = session_->pipeline();
     if (!pipe) return {};
     const LiveFrame& f = pipe->frame();
     const QRectF box = session_->dualBox();
     const auto rgb = toEightBit(pipe->mapCpu(unsigned(std::lround(box.x())), unsigned(std::lround(box.y())), unsigned(std::lround(box.width())),
-                                             unsigned(std::lround(box.height()))));
-    if (f.width == 0 || rgb.size() != std::size_t(f.width) * f.height * 3) return {};
-    return QImage(rgb.data(), int(f.width), int(f.height), int(f.width) * 3, QImage::Format_RGB888).copy();
+                                             unsigned(std::lround(box.height())), ultra));
+    const int k = ultra ? int(kUltraResolutionScale) : 1;
+    const int w = int(f.width) * k, h = int(f.height) * k;
+    if (f.width == 0 || rgb.size() != std::size_t(w) * std::size_t(h) * 3) return {};
+    return QImage(rgb.data(), w, h, w * 3, QImage::Format_RGB888).copy();
 }
 
 // RMH_ThermalViewer_StartStopVideoRecording (RecordingButton): start opens "Recording_HHmmssddMMyyyy.avi" (MJPG)

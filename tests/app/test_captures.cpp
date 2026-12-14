@@ -24,6 +24,7 @@
 #include "ircam/raw_recording.h"
 #include "ircam/snapshot.h"
 #include "live_session.h"
+#include "tool_controller.h"
 #include "status_log.h"
 
 using ircam::app::CaptureController;
@@ -246,6 +247,33 @@ private slots:
         session.close();
         QSettings().clear();
     }
+    // Ultra Resolution (ultra resolution design 2026-12-14).
+    void recordingFollowsUltraResolution() {  // RMH_ThermalViewer_StartStopVideoRecording: the size, and the button
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        ircam::app::ToolController tools(&session, &log);
+        tools.setCaptures(&c);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        session.setUltraResolution(false);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        QVERIFY(tools.enabled(ircam::app::ToolController::UltraRes));
+        c.toggleRecording();
+        QVERIFY(!tools.enabled(ircam::app::ToolController::UltraRes));  // GlobalUltraResolutionButton->Enabled = false
+        tools.press(ircam::app::ToolController::UltraRes);
+        QVERIFY(!session.ultraResolution());  // ignored while recording
+        tools.hotKey(QStringLiteral("u"));
+        QVERIFY(!session.ultraResolution());
+        QTest::qWait(600);
+        c.toggleRecording();
+        QVERIFY(tools.enabled(ircam::app::ToolController::UltraRes));
+        const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).first()));
+        QCOMPARE(v.firstSize, QSize(256, 192));  // off: the sensor size
+        session.close();
+    }
+
     void recordingWritesBothFiles() {
         LiveSession session;
         StatusLog log;
@@ -271,7 +299,7 @@ private slots:
         const VideoInfo v = readVideo(dir.filePath(videos.first()));
         QCOMPARE(v.compression, ircam::avi::fourcc('M', 'J', 'P', 'G'));
         QVERIFY2(v.frames >= 30 && v.frames <= 60, qPrintable(QString::number(v.frames)));
-        QCOMPARE(v.firstSize, QSize(256, 192));  // the clean picture, at the sensor size
+        QCOMPARE(v.firstSize, QSize(512, 384));  // the clean picture, Ultra Resolution (on by default): 2x
         const QStringList raws = filesLike(dir.path(), QStringLiteral("RAWRecording_*.avi"));
         QCOMPARE(raws.size(), 1);
         ircam::RawRecordingReader reader;
@@ -450,7 +478,7 @@ private slots:
         const auto seen = session.framesProcessed() - before;
         const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).first()));
         QVERIFY2(double(v.frames) >= double(seen) - 3.0, qPrintable(QStringLiteral("%1 of %2").arg(v.frames).arg(seen)));
-        QCOMPARE(v.firstSize, QSize(256, 192));  // still the clean picture
+        QCOMPARE(v.firstSize, QSize(512, 384));  // still the clean picture (Ultra Resolution: 2x)
         QCOMPARE(c.recordingFps(), 5);           // kept for the next one
         session.close();
         QSettings().clear();
@@ -515,7 +543,7 @@ private slots:
         c.toggleRecording();
         const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).value(0)));
         QVERIFY(v.frames > 5);                   // the clean picture instead
-        QCOMPARE(v.firstSize, QSize(256, 192));
+        QCOMPARE(v.firstSize, QSize(512, 384));
         QVERIFY(texts(log).join('\n').contains(QStringLiteral("As Seen")));  // told once
         session.close();
         QSettings().clear();

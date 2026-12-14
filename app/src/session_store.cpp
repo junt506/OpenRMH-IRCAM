@@ -53,6 +53,7 @@ void SessionStore::importLegacy(const QString& documentsDir) {
     put("session/livePalette", int(v.paletteIndex));
     put("session/dualPalette", int(v.dualPaletteIndex));
     put("session/fixedAspect", v.fixedAspectRatio);
+    put("session/ultraResolution", v.ultraResolution);
     put("session/enhancedRes", v.enhancedResolution);
     put("session/adaptFullPaletteRange", v.adaptFullColorBarPaletteRange);
     put("session/labelBackground", v.labelBackground);
@@ -92,6 +93,7 @@ QVariantMap SessionStore::current() const {
     m[QStringLiteral("livePalette")] = session_->livePalette();
     m[QStringLiteral("dualPalette")] = session_->dualPalette();
     m[QStringLiteral("fixedAspect")] = session_->fixedAspect();
+    m[QStringLiteral("ultraResolution")] = session_->ultraResolution();  // [78] UltraResolutionEnableFlag
     m[QStringLiteral("enhancedRes")] = session_->upscale() != render::Upscale::Nearest;  // EnhancedResEnableFlag
     m[QStringLiteral("smoothUpscaleMode")] = session_->smoothUpscaleMode();  // the port's smoothing method
     m[QStringLiteral("adaptFullPaletteRange")] = session_->settings().adaptFullPaletteRange;
@@ -125,6 +127,7 @@ void SessionStore::apply(const QSettings& s) {
     integer("dualPalette", [&](int v) { session_->setDualPalette(v); });
     integer("smoothUpscaleMode", [&](int v) { if (v >= 0 && v <= 3) session_->setSmoothUpscaleMode(v); });
     if (value("fixedAspect").isValid()) session_->setFixedAspect(value("fixedAspect").toBool());
+    if (value("ultraResolution").isValid()) session_->setUltraResolution(value("ultraResolution").toBool());
     if (value("enhancedRes").isValid())
         session_->setUpscale(value("enhancedRes").toBool() ? session_->smoothUpscale() : render::Upscale::Nearest);
     if (value("adaptFullPaletteRange").isValid()) session_->settings().adaptFullPaletteRange = value("adaptFullPaletteRange").toBool();

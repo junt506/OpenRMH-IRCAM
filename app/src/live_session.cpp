@@ -288,6 +288,12 @@ void LiveSession::setCompareOriginal(bool on) {
     emit stateChanged();
 }
 
+void LiveSession::setUltraResolution(bool on) {
+    if (on == ultra_) return;
+    ultra_ = on;
+    emit stateChanged();
+}
+
 void LiveSession::setFixedAspect(bool fixed) {
     fixedAspect_ = fixed;
     emit stateChanged();

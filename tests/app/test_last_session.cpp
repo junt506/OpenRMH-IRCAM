@@ -64,6 +64,8 @@ private slots:
             session.setFixedAspect(false);
             session.setUpscale(ircam::render::Upscale::Nearest);  // enhanced resolution off
             session.settings().adaptFullPaletteRange = false;
+            QVERIFY(session.ultraResolution());  // on by default (UltraResolutionEnableFlag = true)
+            session.setUltraResolution(false);
             model.setLabelBackground(false);
             model.setProperty("maxColour", QColor(1, 2, 3));
             model.setProperty("roiPassive", QColor(4, 5, 6));
@@ -83,6 +85,7 @@ private slots:
         QVERIFY(!session.fixedAspect());
         QCOMPARE(session.upscale(), ircam::render::Upscale::Nearest);
         QVERIFY(!session.settings().adaptFullPaletteRange);
+        QVERIFY(!session.ultraResolution());  // [78]
         QVERIFY(!model.labelBackground());
         QCOMPARE(model.property("maxColour").value<QColor>(), QColor(1, 2, 3));
         QCOMPARE(model.property("roiPassive").value<QColor>(), QColor(4, 5, 6));
@@ -137,6 +140,7 @@ private slots:
         legacy.dataLoggingCsvDelimiter = 1;
         legacy.recordingFrameRate = 12;
         legacy.popUpDontShow = true;
+        legacy.ultraResolution = false;
         QFile f(docs.filePath(QString::fromLatin1(ircam::kSessionFileName.data(), qsizetype(ircam::kSessionFileName.size()))));
         QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
         f.write(QByteArray::fromStdString(ircam::serializeSession(legacy)));
@@ -160,6 +164,7 @@ private slots:
         QVERIFY(t.contains(QStringLiteral("Session Configuration File Found.")));
         QCOMPARE(t.last(), QStringLiteral("Session Configuration Set."));
         QCOMPARE(session.livePalette(), 7);
+        QVERIFY(!session.ultraResolution());
         QCOMPARE(session.dualPalette(), 3);
         QVERIFY(!session.fixedAspect());
         QVERIFY(!model.labelBackground());
