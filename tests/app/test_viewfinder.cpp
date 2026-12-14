@@ -157,6 +157,7 @@ private slots:
         app.session().setUpscale(ircam::render::Upscale::Nearest);
         app.session().setFixedAspect(false);
         app.session().setNoiseReduction(false);  // compare the drawn image with the CPU mapping of this very frame
+        app.session().setUltraResolution(false);  // the native image, pixel for pixel
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
         app.session().setRunning(false);
@@ -720,6 +721,7 @@ private slots:
         app.session().setFixedAspect(false);
         app.session().setNoiseReduction(false);
         app.session().setDualBox(QRectF(60, 60, 64, 48));
+        app.session().setUltraResolution(false);  // the native image (the 2x one: ultraResolutionAtTheEdgesAndInTheZoomPane)
         app.tools().press(ircam::app::ToolController::DualPalette);
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
@@ -1240,6 +1242,63 @@ private slots:
         app.session().close();
     }
 
+    // Final review fix: the 2x texels at the dual box's edge and in the zoom pane turned 90 degrees.
+    void ultraResolutionAtTheEdgesAndInTheZoomPane() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 480);
+        app.session().settings().sharpening = false;
+        app.session().setUpscale(ircam::render::Upscale::Nearest);
+        app.session().setNoiseReduction(false);
+        QVERIFY(app.session().ultraResolution());
+        app.session().setDualBox(QRectF(60, 60, 64, 48));
+        app.tools().press(ircam::app::ToolController::DualPalette);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
+        app.session().setRunning(false);
+        find<QQuickItem>(app, "toasts")->setVisible(false);
+        auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
+        // The colour drawn at image point (x, y) of `item` against the 2x picture at the texel under that screen pixel.
+        auto matches = [&](ircam::app::ThermalImageItem* item, const QImage& shot, const std::vector<std::uint16_t>& rgb, double x,
+                           double y, QString* why) {
+            const QPointF c = item->mapToScene(item->imageToItem(x, y));
+            const double dpr = shot.width() / double(app.window()->width());
+            const int px = int(c.x() * dpr), py = int(c.y() * dpr);
+            const QColor got = shot.pixelColor(px, py);
+            const QPointF centre = item->mapFromScene(QPointF((px + 0.5) / dpr, (py + 0.5) / dpr));
+            const QPointF img = item->itemToImage(centre.x(), centre.y());
+            const std::size_t i = (std::size_t(int(img.y() * 2)) * 512 + std::size_t(int(img.x() * 2))) * 3;
+            *why = QStringLiteral("(%1,%2) got %3,%4,%5 want %6,%7,%8").arg(x).arg(y).arg(got.red()).arg(got.green()).arg(got.blue())
+                       .arg(to8(rgb[i])).arg(to8(rgb[i + 1])).arg(to8(rgb[i + 2]));
+            return std::abs(got.red() - to8(rgb[i])) <= 1 && std::abs(got.green() - to8(rgb[i + 1])) <= 1 &&
+                   std::abs(got.blue() - to8(rgb[i + 2])) <= 1;
+        };
+        QString why;
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QQuickItem* outline = nullptr;
+        QTRY_VERIFY((outline = find<QQuickItem>(app, "dualBox")) != nullptr);
+        outline->setVisible(false);  // its frame is drawn over the edge being checked
+        QTest::qWait(150);
+        QImage shot = app.window()->grabWindow();
+        auto rgb = app.session().pipeline()->mapCpu(60, 60, 64, 48, true);  // the box x2: from 2x texel 120
+        // Either side of the box's left and top edges, a quarter pixel in: the 2x texels 119 / 120.
+        for (auto [x, y] : {std::pair{59.75, 80.25}, {60.25, 80.25}, {80.25, 59.75}, {80.25, 60.25}})
+            QVERIFY2(matches(image, shot, rgb, x, y, &why), qPrintable(why));
+        // The zoom pane, turned 90 degrees, shows the same 2x texels.
+        app.session().setZoomBox(QRectF(60, 40, 64, 48));
+        app.session().setSplitView(true);
+        auto* zoom = find<ircam::app::ThermalImageItem>(app, "zoomImage");
+        QTRY_VERIFY(zoom->isVisible() && zoom->width() >= 200);
+        app.session().rotateCcw();
+        QTRY_COMPARE(app.session().rotation(), 90);
+        QTest::qWait(200);
+        shot = app.window()->grabWindow();
+        rgb = app.session().pipeline()->mapCpu(60, 60, 64, 48, true);
+        for (auto [x, y] : {std::pair{66.25, 44.75}, {115.75, 83.25}, {70.75, 80.25}})
+            QVERIFY2(matches(zoom, shot, rgb, x, y, &why), qPrintable(QStringLiteral("zoom ") + why));
+        app.session().close();
+    }
+
     void dragASpotAtNinetyDegrees() {
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");
@@ -1320,6 +1379,7 @@ private slots:
         app.window()->resize(1000, 480);
         app.session().settings().sharpening = false;
         app.session().setNoiseReduction(false);
+        app.session().setUltraResolution(false);  // the native image
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
         app.session().setRunning(false);

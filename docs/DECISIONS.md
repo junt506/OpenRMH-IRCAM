@@ -608,7 +608,9 @@ and the zoom window and written by the live-view recording. Design:
 **Decision.** Core `ultraResolutionGray()` wraps the original's routine; `LivePipeline::mapCpu(..., ultra)` gives the
 2x picture (the dual box x2). `LiveSession::ultraResolution` (default on, `session/ultraResolution`, imported from
 index 78). The view uploads the 2x image and the renderer's upscale applies on top (as the original's GL_LINEAR on
-its 2x texture with Enhanced Resolution). Recordings are 2x while on; the button is disabled while recording;
+its 2x texture with Enhanced Resolution). Recordings are 2x while on; the button and U are disabled while any
+recording runs (a deliberate deviation: the original disabled the button only when Ultra was on at the start, and
+its U hotkey bypassed that, writing frames of the other size into the open file);
 Statistics shows the resolution x2, as the original. The snapshot's clean-picture fallback stays at the sensor size
 (the original's snapshot is a screen grab). Display only: no temperature reading changes.
 

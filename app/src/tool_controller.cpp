@@ -160,7 +160,8 @@ QColor ToolController::border(int tool) const {
 
 bool ToolController::enabled(int tool) const {
     if (!ported(tool)) return false;
-    // GlobalUltraResolutionButton->Enabled = false while a recording runs (its size was fixed at the start).
+    // While a recording runs the size is fixed: the original disabled the button only when Ultra was on at the start,
+    // and its U hotkey bypassed even that (frames of the other size went into the open file). Here both, always.
     if (tool == UltraRes && captures_ && captures_->recording()) return false;
     return true;
 }
