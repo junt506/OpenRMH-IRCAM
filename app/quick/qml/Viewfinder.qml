@@ -424,7 +424,7 @@ Item {
             visible: split.trackingOn && split.panelWidth > 0
             x: liveArea.width + 3
             y: zoomPane.visible ? zoomPane.height + 3 : 0
-            width: split.panelWidth
+            width: Math.max(0, split.panelWidth - 6)  // clear of the window's edge (cut on a HiDPI laptop)
             height: split.height - y
             tracking: viewfinder.tracking
             session: viewfinder.session
