@@ -577,3 +577,22 @@ without it the original's error line and the online address are written and show
 **Consequences.** Every information window of the original is reachable. Packaging (Phase 8) must ship the manual
 PDF where `HelpController::manualFolder()` looks (the program folder today).
 
+## ADR-034 — Calibration, temperature range and disconnect (2026-12-14)
+
+**Context.** The original's CalibrateCameraButton (Q), TempRangeButton (T), the camera window's automatic shutter and
+temperature-drift-based calibration, its internal camera temperatures and its Disconnect. Design:
+`docs/superpowers/specs/2026-12-14-calibration-design.md`.
+
+**Decision.** `CalibrationController` (app) follows the original by pool: the P2 (pool 4) and pool 2 write "This
+Function Is Not Supported For The Camera In This Version Of IRCAM Thermal Viewer" for both buttons (the original's
+own behaviour); pool 1/3 send the NUC command and rebuild the look-up table from the next frame; pool 5 triggers the
+P3 shutter. The original's `Sleep()` waits are timers (the window stays live; a second press while busy is ignored).
+A backend without the command (`NotSupported`, e.g. UVC zoom on V4L2 today) writes the same warning. Pool 3's
+closed-shutter non-uniformity map is not ported. Disconnect, and choosing another source, close the camera with the
+original's line and turn both automatic calibrations and the high range off. The Thermal Sensor Drift reading
+(source 60) reports `CurrentCalDetectorTemperature − temp_fpa` (0 on the P2, whose detector temperature is the
+original's placeholder 1).
+
+**Consequences.** All the camera window's controls are present. The P2's real calibration and range commands remain
+HC-4 (vendor controls).
+

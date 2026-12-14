@@ -17,6 +17,7 @@ Rectangle {
     property DataLogger logger
     property CameraConfigModel cameraConfig
     property HelpController help
+    property CalibrationController calibration
     property StatusLog statusLog
     property SourceCatalog sources
     property TrackerModel trackers
@@ -61,7 +62,7 @@ Rectangle {
                 font.letterSpacing: 3
             }
 
-            Heading { text: "CAMERA" }
+            Heading { objectName: "settings.camera"; text: "CAMERA" }  // ConnectTCAMMenuButton: "Connect To A Thermal Camera"
             Row {
                 spacing: 8
                 ComboBox {
@@ -72,6 +73,8 @@ Rectangle {
                     currentIndex: settings.sources ? settings.sources.preferredIndex : 0  // the last camera connected
                     font.family: Theme.numberFont
                     font.pixelSize: 12
+                    // CameraSourceDropList_SelectedIndexChanged: choosing a source ends the connection (as Disconnect).
+                    onActivated: settings.sources.disconnectFrom(settings.session, settings.statusLog)
                 }
                 Button2 {
                     objectName: "connect"
@@ -81,6 +84,12 @@ Rectangle {
                         if (settings.help && settings.help.driverNoticeDue) driverNotice.open();
                         else settings.connectSource();
                     }
+                }
+                Button2 {
+                    objectName: "disconnect"
+                    text: "DISCONNECT"
+                    enabled: settings.session !== null && settings.session.open
+                    onClicked: settings.sources.disconnectFrom(settings.session, settings.statusLog)
                 }
                 Button2 {
                     objectName: "refresh"
@@ -379,6 +388,92 @@ Rectangle {
                     text: "RECOVER DEFAULTS"
                     enabled: configGrid.enabled
                     onClicked: settings.cameraConfig.recoverDefaults()
+                }
+            }
+
+            // ThermalCameraGUI's "Thermal Camera Calibration Settings" (AutoCalMenuButton): the automatic shutter and
+            // temperature-drift-based calibrations (a camera connected) and the internal camera temperatures.
+            Heading { objectName: "settings.calibration"; text: "THERMAL CAMERA CALIBRATION" }
+            Column {
+                id: calibrationColumn
+                spacing: 6
+                readonly property CalibrationController cal: settings.calibration
+                readonly property bool connected: cal !== null && cal.connected
+                component Toggle: Button2 {
+                    property bool on: false
+                    background: Rectangle {
+                        implicitWidth: 260
+                        implicitHeight: 34
+                        color: Theme.panel
+                        border.width: 2
+                        border.color: parent.on ? "lime" : Theme.line
+                        opacity: parent.enabled ? 1 : 0.4
+                    }
+                }
+                Small { text: "Press The Button To Enable periodic Shutter Calibration."; width: 520; anchors.verticalCenter: undefined }
+                Row {
+                    spacing: 12
+                    Toggle {
+                        objectName: "settings.autoShutter"
+                        text: "AUTO SHUTTER CALIBRATION"
+                        enabled: calibrationColumn.connected
+                        on: calibrationColumn.cal !== null && calibrationColumn.cal.autoShutter
+                        onClicked: calibrationColumn.cal.toggleAutoShutter()
+                    }
+                    Small { text: "Auto Calibration Period [Sec]:"; width: 230; anchors.verticalCenter: parent.verticalCenter }
+                    DecimalSpin {
+                        objectName: "settings.autoShutterPeriod"
+                        from: 500
+                        to: 60000
+                        stepSize: 50
+                        width: 140
+                        value: calibrationColumn.cal ? Math.round(calibrationColumn.cal.autoPeriod * 100) : 1000
+                        onCommitted: (v) => calibrationColumn.cal.autoPeriod = v
+                    }
+                }
+                Small {
+                    text: "Press The Button To Enable Thermal Camera Sensor Drift Based Calibration."
+                    width: 520
+                    anchors.verticalCenter: undefined
+                }
+                Row {
+                    spacing: 12
+                    Toggle {
+                        objectName: "settings.driftCalibration"
+                        text: "DRIFT BASED CALIBRATION"
+                        enabled: calibrationColumn.connected
+                        on: calibrationColumn.cal !== null && calibrationColumn.cal.driftCalibration
+                        onClicked: calibrationColumn.cal.toggleDriftCalibration()
+                    }
+                    Small {
+                        text: "Maximum Drift Temperature [" + (settings.session ? settings.session.unit : "°C") + "]:"
+                        width: 230
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    DecimalSpin {
+                        objectName: "settings.driftSetPoint"
+                        from: 5
+                        to: 100000
+                        stepSize: 50
+                        width: 140
+                        value: calibrationColumn.cal ? Math.round(calibrationColumn.cal.driftSetPoint * 100) : 100
+                        onCommitted: (v) => calibrationColumn.cal.driftSetPoint = v
+                    }
+                }
+                Row {
+                    spacing: 16
+                    Button2 {
+                        objectName: "settings.readInternalTemps"
+                        text: "READ INTERNAL CAMERA TEMPERATURES"
+                        enabled: settings.session !== null && settings.session.open
+                        onClicked: calibrationColumn.cal.readInternalTemperatures()
+                    }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        Small { anchors.verticalCenter: undefined; objectName: "settings.detectorTemp"; text: calibrationColumn.cal ? calibrationColumn.cal.detectorText : "" }
+                        Small { anchors.verticalCenter: undefined; objectName: "settings.coreTemp"; text: calibrationColumn.cal ? calibrationColumn.cal.coreText : "" }
+                        Small { anchors.verticalCenter: undefined; objectName: "settings.shutterTemp"; text: calibrationColumn.cal ? calibrationColumn.cal.shutterText : "" }
+                    }
                 }
             }
 

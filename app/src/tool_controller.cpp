@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "tool_controller.h"
 
+#include "calibration_controller.h"
+
 #include "histogram_model.h"
 #include "statistics_model.h"
 
@@ -24,8 +26,8 @@ struct Spec {
 
 constexpr Spec kSpecs[ToolController::ToolCount] = {
     {"LiveViewRunStopButton", "Live Vew Run/Stop\nRun/Stop HotKey: H\nSingle Trigger HotKey: O", true},
-    {"CalibrateCameraButton", "Calibrate Camera\nHotKey: Q", false},
-    {"TempRangeButton", "Change Temperature Range\nHotKey: T", false},
+    {"CalibrateCameraButton", "Calibrate Camera\nHotKey: Q", true},
+    {"TempRangeButton", "Change Temperature Range\nHotKey: T", true},
     {"MaxTempTrackButton", "Track Maximum Temperature\nHotKey: 1", true},
     {"MinTempTrackButton", "Track Minimum Temperature\nHotKey: 2", true},
     {"CenterTempTrackButton", "Track Center Temperature\nHotKey: 3", true},
@@ -67,7 +69,8 @@ bool ToolController::ported(int tool) const {
     const bool needsModel = tool == AddSpot || tool == AddLine || tool == AddRoi || tool == CursorTrack;
     const bool needsCaptures = tool == Snapshot || tool == ScreenCapture || tool == Recording || tool == SaveCsv;
     return (!needsModel || measurements_ != nullptr) && (!needsCaptures || captures_ != nullptr) && (tool != PeriodicTrigger || periodic_ != nullptr) &&
-           (tool != Statistics || statistics_ != nullptr) && (tool != Histogram || histogram_ != nullptr);
+           (tool != Statistics || statistics_ != nullptr) && (tool != Histogram || histogram_ != nullptr) &&
+           ((tool != Calibrate && tool != TempRange) || calibration_ != nullptr);
 }
 
 void ToolController::setCaptures(CaptureController* captures) {
@@ -81,6 +84,13 @@ void ToolController::setHistogram(HistogramModel* histogram) {
     if (histogram_) disconnect(histogram_, nullptr, this, nullptr);
     histogram_ = histogram;
     if (histogram_) connect(histogram_, &HistogramModel::changed, this, &ToolController::changed);
+    emit changed();
+}
+
+void ToolController::setCalibration(CalibrationController* calibration) {
+    if (calibration_) disconnect(calibration_, nullptr, this, nullptr);
+    calibration_ = calibration;
+    if (calibration_) connect(calibration_, &CalibrationController::changed, this, &ToolController::changed);
     emit changed();
 }
 
@@ -107,7 +117,7 @@ void ToolController::setMeasurements(MeasurementModel* measurements) {
 QString ToolController::toolTip(int tool) const {
     if (!valid(tool)) return {};
     QString tip = QString::fromLatin1(kSpecs[tool].tip);
-    if (!kSpecs[tool].ported) tip += QStringLiteral("\n(not ported yet)");
+    if (!ported(tool)) tip += QStringLiteral("\n(not ported yet)");  // also when this app has no model for it
     return tip;
 }
 
@@ -132,6 +142,10 @@ QColor ToolController::border(int tool) const {
         case Recording: return captures_ && captures_->recording() ? QColor(Qt::red) : kIdle;  // red while recording
         case PeriodicTrigger: return on(periodic_ && periodic_->running());
         case Histogram: return on(histogram_ && histogram_->enabled());  // RMH_ThermalViewer_EnableLiveViewHistogram
+        case Calibrate: return on(calibration_ && calibration_->calibrating());  // lime while the shutter is closed
+        case TempRange:  // yellow while switching, lime in the high range
+            if (calibration_ && calibration_->rangeSwitching()) return kSingle;
+            return on(calibration_ && calibration_->highRange());
         case CursorTrack: return on(measurements_ && measurements_->cursorEnabled());
         case AddSpot: case AddLine: case AddRoi: {
             if (!measurements_) return kIdle;
@@ -174,6 +188,8 @@ void ToolController::press(int tool) {
         case PeriodicTrigger: periodic_->toggle(); break;          // PeriodicTimerTriggerButton_Click
         case Statistics: statistics_->open(); break;               // ShowLiveViewStatisticsButton_Click
         case Histogram: histogram_->toggle(); break;               // ShowLineHistButton_Click
+        case Calibrate: calibration_->calibrate(); break;          // CalibrateCameraButton_Click
+        case TempRange: calibration_->toggleRange(); break;        // TempRangeButton_Click
         default: break;
     }
     emit changed();
@@ -252,8 +268,10 @@ bool ToolController::hotKey(const QString& key) {
         case 'N':  // RMH_ThermalViewer_StopDataLogging
             if (logger_) logger_->stop();
             return true;
+        case 'Q': press(Calibrate); return true;
+        case 'T': press(TempRange); return true;
         // Hotkeys of features not ported yet: taken, so they do nothing else.
-        case 'Q': case 'T': case 'U':
+        case 'U':
             return true;
         default: return false;
     }

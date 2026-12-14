@@ -624,7 +624,9 @@
   "test": "toolsAddElementsAndShowTheLegacyBorders"
  },
  "LiveViewTools::CalibrateCameraButton_Click@CalibrateCameraButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.CalibrateCameraButton",
+  "test": "theToolsShowTheState"
  },
  "LiveViewTools::CenterTempTrackButton_Click@CenterTempTrackButton.Click": {
   "element": "tool.CenterTempTrackButton",
@@ -728,7 +730,9 @@
   "test": "snapshotHotkeyAndTool"
  },
  "LiveViewTools::TempRangeButton_Click@TempRangeButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.TempRangeButton",
+  "test": "theToolsShowTheState"
  },
  "LiveViewTools::TempUnitCButton_Click@TempUnitKButton.Click": {
   "element": "tool.TempUnitKButton",
@@ -1191,13 +1195,19 @@
   "test": "alarmTriggersAndActs"
  },
  "ThermalCameraGUI::AutoCalMenuButton_Click@AutoCalMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.calibration",
+  "test": "settingsCalibrationSection"
  },
  "ThermalCameraGUI::AutoCalTimer_Tick@AutoCalTimer.Tick": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.autoShutterPeriod",
+  "test": "automaticShutterCalibration"
  },
  "ThermalCameraGUI::AutoShutterCalButton_Click@AutoShutterCalButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.autoShutter",
+  "test": "settingsCalibrationSection"
  },
  "ThermalCameraGUI::CameraConfigMenuButton_Click@CameraConfigMenuButton.Click": {
   "status": "ported",
@@ -1205,7 +1215,9 @@
   "test": "settingsCameraConfiguration"
  },
  "ThermalCameraGUI::CameraSourceDropList_SelectedIndexChanged@CameraSourceDropList.SelectedIndexChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "sources",
+  "test": "settingsDisconnectsAndSourceChangeDisconnects"
  },
  "ThermalCameraGUI::ChangeCSVDefaultPathButton_Click@ChangeCSVDefaultPathButton.Click": {
   "status": "ported",
@@ -1223,7 +1235,9 @@
   "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::ComboBox_MouseWheelDisable@direct": {
-  "status": "pending"
+  "status": "ported",
+  "element": "sources",
+  "test": "settingsDisconnectsAndSourceChangeDisconnects"
  },
  "ThermalCameraGUI::ConnectButton_Click@ConnectButton.Click": {
   "element": "connect",
@@ -1231,7 +1245,9 @@
   "test": "settingsConnectsAndShowsStream"
  },
  "ThermalCameraGUI::ConnectTCAMMenuButton_Click@ConnectTCAMMenuButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.camera",
+  "test": "settingsCalibrationSection"
  },
  "ThermalCameraGUI::DataLoggingCSVDelimiterCombiBox_SelectedIndexChanged@DataLoggingCSVDelimiterCombiBox.SelectedIndexChanged": {
   "status": "ported",
@@ -1444,10 +1460,14 @@
   "test": "settingsDataSetColourAndWidth"
  },
  "ThermalCameraGUI::DisconnectButton_Click@DisconnectButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "disconnect",
+  "test": "settingsDisconnectsAndSourceChangeDisconnects"
  },
  "ThermalCameraGUI::DriftCalTimer_Tick@DriftCalTimer.Tick": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.driftCalibration",
+  "test": "driftBasedCalibration"
  },
  "ThermalCameraGUI::EnableAlarmTriggerEventsCheckBox_CheckedChanged@EnableAlarmTriggerEventsCheckBox.CheckedChanged": {
   "status": "ported",
@@ -1505,7 +1525,9 @@
   "test": "settingsCameraConfiguration"
  },
  "ThermalCameraGUI::ReadIntCameraTempsButton_Click@ReadIntCameraTempsButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.readInternalTemps",
+  "test": "settingsCalibrationSection"
  },
  "ThermalCameraGUI::RecoverDefaultCameraSettingsButton_Click@RecoverDefaultCameraSettingsButton.Click": {
   "status": "ported",
@@ -1523,10 +1545,14 @@
   "test": "settingsCapturesSection"
  },
  "ThermalCameraGUI::SensorDriftCalButton_Click@SensorDriftCalButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.driftCalibration",
+  "test": "settingsCalibrationSection"
  },
  "ThermalCameraGUI::SensorDriftCalUpDown_ValueChanged@SensorDriftCalUpDown.ValueChanged": {
-  "status": "pending"
+  "status": "ported",
+  "element": "settings.driftSetPoint",
+  "test": "settingsCalibrationSection"
  },
  "ThermalCameraGUI::SetCameraConfigButton_Click@SetCameraConfigButton.Click": {
   "status": "ported",

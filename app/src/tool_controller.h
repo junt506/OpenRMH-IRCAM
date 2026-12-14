@@ -20,6 +20,7 @@ class PeriodicTriggers;
 class DataLogger;
 class StatisticsModel;
 class HistogramModel;
+class CalibrationController;
 class StatusLog;
 
 class ToolController : public QObject {
@@ -52,6 +53,7 @@ public:
     void setAutomation(PeriodicTriggers* periodic, DataLogger* logger);  // P (the periodic trigger timer), M / N (logging)
     void setStatistics(StatisticsModel* statistics);  // ShowLiveViewStatisticsButton
     void setHistogram(HistogramModel* histogram);     // ShowLineHistButton (hotkey 6)
+    void setCalibration(CalibrationController* calibration);  // CalibrateCameraButton (Q), TempRangeButton (T)
 
 signals:
     void changed();
@@ -67,6 +69,7 @@ private:
     DataLogger* logger_ = nullptr;
     StatisticsModel* statistics_ = nullptr;
     HistogramModel* histogram_ = nullptr;
+    CalibrationController* calibration_ = nullptr;
     StatusLog* log_;
     Unit unit_ = Unit::Celsius;
     bool single_ = false;

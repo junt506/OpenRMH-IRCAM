@@ -15,6 +15,7 @@
 #include "reading_sources.h"
 #include "source_catalog.h"
 #include "status_log.h"
+#include "tool_controller.h"
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/cameras.h"
 
@@ -300,6 +301,29 @@ private slots:
         const auto count = log.lines().size();
         sources.disconnectFrom(&s, &log);  // nothing connected: no line
         QCOMPARE(log.lines().size(), count);
+    }
+
+    void theToolsShowTheState() {  // CalibrateCameraButton lime while calibrating; TempRangeButton yellow, then lime
+        using ircam::app::ToolController;
+        LiveSession s;
+        StatusLog log;
+        CalibrationController c(&s, &log);
+        ToolController tools(&s, &log);
+        QVERIFY(!tools.ported(ToolController::Calibrate));
+        tools.setCalibration(&c);
+        QVERIFY(tools.ported(ToolController::Calibrate) && tools.ported(ToolController::TempRange));
+        const Opened o = open(s, kT2SPlus);
+        QVERIFY(tools.hotKey(QStringLiteral("q")));
+        QCOMPARE(*o.calibrations, 1);
+        QCOMPARE(tools.border(ToolController::Calibrate), ToolController::kOn);
+        QTRY_COMPARE_WITH_TIMEOUT(tools.border(ToolController::Calibrate), ToolController::kIdle, 2000);
+        QVERIFY(tools.hotKey(QStringLiteral("T")));
+        QCOMPARE(tools.border(ToolController::TempRange), ToolController::kSingle);  // yellow while switching
+        QTRY_COMPARE_WITH_TIMEOUT(tools.border(ToolController::TempRange), ToolController::kOn, 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.calibrating(), 2000);
+        tools.press(ToolController::TempRange);
+        QTRY_COMPARE_WITH_TIMEOUT(tools.border(ToolController::TempRange), ToolController::kIdle, 2000);
+        s.close();
     }
 
     void theSensorDriftIsAReading() {  // _2DPlotDataSource_ThermalSensorDrift / SensorTemperatureCalDrift
