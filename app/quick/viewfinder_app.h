@@ -24,6 +24,7 @@
 #include "view_options.h"
 #include "histogram_model.h"
 #include "surface_model.h"
+#include "session_store.h"
 #include "plot_model.h"
 #include "periodic_triggers.h"
 #include "reading_sources.h"
@@ -93,6 +94,7 @@ private:
     ViewOptions viewOptions_{&session_, &log_};
     HistogramModel histogram_{&session_, &measurements_};
     SurfaceModel surface_{&session_};
+    SessionStore lastSession_{&session_, &measurements_, &log_};  // RMH_Application_SaveSession
     void performAction(int action);  // an alarm's or a periodic event's action (RMH_ThermalViewer_ExecuteTriggerEventIndex)
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;

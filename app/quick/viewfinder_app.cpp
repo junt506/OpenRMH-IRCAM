@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "viewfinder_app.h"
 
+#include <QCoreApplication>
+
 #include <QQuickItem>
 
 #include <QPointer>
@@ -42,6 +44,11 @@ ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     tools_.setAutomation(&periodic_, &logger_);
     tools_.setStatistics(&statistics_);
     tools_.setHistogram(&histogram_);
+    // RMH_Application_SetSavedSessionConfigToApplication at start; RMH_Application_SaveLastSessionConfigToFile when the
+    // program ends (and on every change, in SessionStore).
+    lastSession_.load();
+    connect(&viewOptions_, &ViewOptions::changed, this, [this] { lastSession_.saveIfChanged(); });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { lastSession_.save(); });
     alarms_.setActionHandler([this](int action) { performAction(action); });
     periodic_.setActionHandler([this](int action) { performAction(action); });
     captures_.setGrabber([this](CaptureController::GrabArea area, bool withColourBar, std::function<void(const QImage&)> done) {
