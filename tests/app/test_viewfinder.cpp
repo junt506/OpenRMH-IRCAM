@@ -3288,7 +3288,10 @@ private slots:
         app.session().close();
     }
 
-    void linksJoinOutlinesToTiles() {
+    // Owner, on the laptop (2026-12-14): "i dont know what exactly the line is supposed to be pointing to" - a close
+    // person's box covers most of the image, so the link now starts at a dot on the target itself (its centroid) and
+    // each outline carries its tile's number.
+    void linksJoinTargetsToTiles() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         app.window()->resize(1200, 700);
@@ -3296,19 +3299,40 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
         app.session().setRunning(false);
         app.tracking().setEnabled(true);
-        app.tracking().setTestTracks(testTracks(3));
-        QTest::qWait(700);
-        for (int n = 1; n <= 3; n++) {
-            auto* link = find<QQuickItem>(app, QByteArray("tracking.link.").append(QByteArray::number(n)).constData());
-            auto* outline = find<QQuickItem>(app, QByteArray("tracking.outline.").append(QByteArray::number(n)).constData());
-            auto* tile = find<QQuickItem>(app, QByteArray("tracking.tile.").append(QByteArray::number(n)).constData());
-            QVERIFY(link && outline && tile);
-            const QPointF a = link->property("from").toPointF(), b = link->property("to").toPointF();  // scene
-            const QPointF outlineEnd = outline->mapToScene(QPointF(outline->width(), outline->height() / 2));
-            const QPointF tileEnd = tile->mapToScene(QPointF(0, tile->height() / 2));
-            QVERIFY2(QLineF(a, outlineEnd).length() < 3 && QLineF(b, tileEnd).length() < 3,
-                     qPrintable(QStringLiteral("link %1: %2,%3 -> %4,%5").arg(n).arg(a.x()).arg(a.y()).arg(b.x()).arg(b.y())));
+        QVariantList tracks = testTracks(3);
+        for (int i = 0; i < 3; i++) {  // the centroid off the box's centre, as for a real body
+            QVariantMap t = tracks[i].toMap();
+            t[QStringLiteral("centre")] = t.value(QStringLiteral("box")).toRectF().topLeft() + QPointF(3, 9);
+            tracks[i] = t;
         }
+        app.tracking().setTestTracks(tracks);
+        QTest::qWait(700);
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        for (int n = 1; n <= 3; n++) {
+            const QByteArray k = QByteArray::number(n);
+            auto* link = find<QQuickItem>(app, QByteArray("tracking.link.").append(k).constData());
+            auto* dot = find<QQuickItem>(app, QByteArray("tracking.dot.").append(k).constData());
+            auto* badge = find<QQuickItem>(app, QByteArray("tracking.badge.").append(k).constData());
+            auto* outline = find<QQuickItem>(app, QByteArray("tracking.outline.").append(k).constData());
+            auto* tile = find<QQuickItem>(app, QByteArray("tracking.tile.").append(k).constData());
+            QVERIFY(link && dot && badge && outline && tile);
+            const QPointF centre = tracks[n - 1].toMap().value(QStringLiteral("centre")).toPointF();
+            const QPointF target = image->mapToScene(image->imageToItem(centre.x(), centre.y()));
+            const QPointF dotCentre = dot->mapToScene(QPointF(dot->width() / 2, dot->height() / 2));
+            const QPointF a = link->property("from").toPointF(), b = link->property("to").toPointF();  // scene
+            const QPointF tileEnd = tile->mapToScene(QPointF(0, tile->height() / 2));
+            QVERIFY2(QLineF(dotCentre, target).length() < 3 && QLineF(a, target).length() < 3 && QLineF(b, tileEnd).length() < 3,
+                     qPrintable(QStringLiteral("link %1: %2,%3 -> %4,%5; target %6,%7").arg(n).arg(a.x()).arg(a.y()).arg(b.x()).arg(b.y())
+                                    .arg(target.x()).arg(target.y())));
+            QVERIFY(dot->isVisible() && badge->isVisible());
+            QCOMPARE(badge->property("text").toString(), QString::number(n));
+            const QRectF o(outline->mapToScene(QPointF(0, 0)), outline->size());
+            QVERIFY(o.adjusted(-30, -30, 30, 30).contains(badge->mapToScene(QPointF(0, 0))));  // at the outline
+        }
+        // The panel keeps clear of the window's right edge (on the owner's HiDPI laptop its last pixels were cut).
+        auto* panel = find<QQuickItem>(app, "trackingPanel");
+        const double right = panel->mapToScene(QPointF(panel->width(), 0)).x();
+        QVERIFY2(right <= app.window()->width() - 4, qPrintable(QString::number(right)));
         app.session().close();
     }
 

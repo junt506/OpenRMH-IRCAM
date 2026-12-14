@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
 // Smart tracking's outlines and links (design 2026-12-12 Part B): each target outlined on the live image in its
-// tile's colour, easing between camera frames (80 ms, about one frame behind at most), and a thin line from the outline
-// to its tile in the panel. In Hottest mode the other targets show as thin grey outlines with a LOCK chip; only the
+// tile's colour with its tile's number, easing between camera frames (80 ms, about one frame behind at most), and a
+// thin line from a dot on the target itself (its centroid) to its tile in the panel: a close person's box covers most
+// of the image, so a line from the box's edge pointed at nothing (owner, 2026-12-14). In Hottest mode the other targets show as thin grey outlines with a LOCK chip; only the
 // chips take clicks (the image stays free for measurements).
 import QtQuick
 import IrcamUi
@@ -101,6 +102,8 @@ Item {
             required property real by
             required property real bw
             required property real bh
+            required property real cx
+            required property real cy
             required property bool ending
             opacity: ending ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 1000 } }
@@ -126,21 +129,59 @@ Item {
                 Behavior on height { NumberAnimation { duration: 80 } }
                 Rectangle { anchors.fill: parent; anchors.margins: -2; radius: 4; color: "transparent"; border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.6) }
             }
-            // The link from the outline's right side to the tile's left side.
+            // Its tile's number, at the outline's top-left corner (inside it when the box reaches the image's top).
+            Rectangle {
+                objectName: "tracking.badge." + (target.slot + 1)
+                readonly property string text: String(target.slot + 1)
+                x: outline.x
+                y: outline.y >= height + 2 ? outline.y - height - 2 : outline.y + 2
+                width: badgeText.implicitWidth + 8
+                height: badgeText.implicitHeight + 2
+                radius: 3
+                color: target.colour
+                visible: outline.visible
+                Text {
+                    id: badgeText
+                    anchors.centerIn: parent
+                    text: parent.text
+                    color: Theme.charcoal
+                    font.family: Theme.numberFont
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+            }
+            // The dot on the target (its centroid), where the link starts.
+            readonly property point centre: { overlay.image.imageRect; return overlay.image.mapToItem(overlay, overlay.image.imageToItem(cx, cy)); }
+            Rectangle {
+                id: dot
+                objectName: "tracking.dot." + (target.slot + 1)
+                x: target.centre.x - width / 2
+                y: target.centre.y - height / 2
+                width: 10
+                height: 10
+                radius: 5
+                color: target.colour
+                border.width: 2
+                border.color: Qt.rgba(0, 0, 0, 0.7)
+                visible: overlay.liveArea ? target.centre.x < overlay.liveArea.width : true
+                Behavior on x { NumberAnimation { duration: 80 } }
+                Behavior on y { NumberAnimation { duration: 80 } }
+            }
+            // The link from the dot to the tile's left side.
             readonly property rect tile: {
                 overlay.panel.layoutColumns; overlay.panel.width; overlay.panel.tileWidth; overlay.panel.y;
                 const r = overlay.panel.tileRect(index);
                 const p = overlay.panel.mapToItem(overlay, r.x, r.y);
                 return Qt.rect(p.x, p.y, r.width, r.height);
             }
-            readonly property point start: Qt.point(outline.x + outline.width, outline.y + outline.height / 2)
+            readonly property point start: Qt.point(dot.x + dot.width / 2, dot.y + dot.height / 2)
             readonly property point end: Qt.point(tile.x, tile.y + tile.height / 2)
             Rectangle {
                 objectName: "tracking.link." + (target.slot + 1)
                 readonly property point from: overlay.mapToItem(null, target.start.x, target.start.y)
                 readonly property point to: overlay.mapToItem(null, target.end.x, target.end.y)
                 readonly property real length: Math.hypot(target.end.x - target.start.x, target.end.y - target.start.y)
-                visible: outline.visible && length > 1
+                visible: dot.visible && length > 1
                 x: (target.start.x + target.end.x) / 2 - width / 2
                 y: (target.start.y + target.end.y) / 2 - height / 2
                 width: length
