@@ -26,6 +26,7 @@ Item {
         id: panel
         property SurfaceModel surface
         property string prefix: "surface."
+        readonly property string menuName: prefix === "surface." ? "surfaceMenu." : "surfaceWindowMenu."
         function openMenu() { menu.popup() }
         SurfaceView {
             id: view
@@ -38,7 +39,7 @@ Item {
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             property point down
             property bool dragged: false
-            onPressed: (mouse) => { down = Qt.point(mouse.x, mouse.y); dragged = false; panel.surface.press(mouse.button, mouse.x, mouse.y) }
+            onPressed: (mouse) => { down = Qt.point(mouse.x, mouse.y); dragged = false; panel.surface.setPanelSize(width, height); panel.surface.press(mouse.button, mouse.x, mouse.y) }
             onPositionChanged: (mouse) => {
                 if (Math.abs(mouse.x - down.x) + Math.abs(mouse.y - down.y) > 3) dragged = true;
                 panel.surface.move(mouse.x, mouse.y);
@@ -56,58 +57,59 @@ Item {
             MenuSeparator {}
             Menu {
                 title: "Polygon Mode"
-                MenuItem { objectName: "surfaceMenu.pointModeToolStripMenuItem"; text: "Point Mode"; font.bold: panel.surface && panel.surface.polygonMode === 0; onTriggered: panel.surface.polygonMode = 0 }
-                MenuItem { objectName: "surfaceMenu.lineModeToolStripMenuItem"; text: "Line Mode"; font.bold: panel.surface && panel.surface.polygonMode === 1; onTriggered: panel.surface.polygonMode = 1 }
-                MenuItem { objectName: "surfaceMenu.fillModeToolStripMenuItem"; text: "Fill Mode"; font.bold: panel.surface && panel.surface.polygonMode === 2; onTriggered: panel.surface.polygonMode = 2 }
+                MenuItem { objectName: panel.menuName + "pointModeToolStripMenuItem"; text: "Point Mode"; font.bold: panel.surface && panel.surface.polygonMode === 0; onTriggered: panel.surface.polygonMode = 0 }
+                MenuItem { objectName: panel.menuName + "lineModeToolStripMenuItem"; text: "Line Mode"; font.bold: panel.surface && panel.surface.polygonMode === 1; onTriggered: panel.surface.polygonMode = 1 }
+                MenuItem { objectName: panel.menuName + "fillModeToolStripMenuItem"; text: "Fill Mode"; font.bold: panel.surface && panel.surface.polygonMode === 2; onTriggered: panel.surface.polygonMode = 2 }
             }
             Menu {
                 title: "Point Mode Size"
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem2"; text: "Size: 1"; font.bold: panel.surface && panel.surface.pointSize === 1; onTriggered: panel.surface.pointSize = 1 }
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem3"; text: "Size: 2"; font.bold: panel.surface && panel.surface.pointSize === 2; onTriggered: panel.surface.pointSize = 2 }
-            MenuItem { objectName: "surfaceMenu.size3ToolStripMenuItem"; text: "Size: 3"; font.bold: panel.surface && panel.surface.pointSize === 3; onTriggered: panel.surface.pointSize = 3 }
-            MenuItem { objectName: "surfaceMenu.size4ToolStripMenuItem"; text: "Size: 4"; font.bold: panel.surface && panel.surface.pointSize === 4; onTriggered: panel.surface.pointSize = 4 }
-            MenuItem { objectName: "surfaceMenu.size5ToolStripMenuItem"; text: "Size: 5"; font.bold: panel.surface && panel.surface.pointSize === 5; onTriggered: panel.surface.pointSize = 5 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem2"; text: "Size: 1"; font.bold: panel.surface && panel.surface.pointSize === 1; onTriggered: panel.surface.pointSize = 1 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem3"; text: "Size: 2"; font.bold: panel.surface && panel.surface.pointSize === 2; onTriggered: panel.surface.pointSize = 2 }
+            MenuItem { objectName: panel.menuName + "size3ToolStripMenuItem"; text: "Size: 3"; font.bold: panel.surface && panel.surface.pointSize === 3; onTriggered: panel.surface.pointSize = 3 }
+            MenuItem { objectName: panel.menuName + "size4ToolStripMenuItem"; text: "Size: 4"; font.bold: panel.surface && panel.surface.pointSize === 4; onTriggered: panel.surface.pointSize = 4 }
+            MenuItem { objectName: panel.menuName + "size5ToolStripMenuItem"; text: "Size: 5"; font.bold: panel.surface && panel.surface.pointSize === 5; onTriggered: panel.surface.pointSize = 5 }
             }
             Menu {
                 title: "Line Mode Size"
-            MenuItem { objectName: "surfaceMenu.size1ToolStripMenuItem"; text: "Size: 1"; font.bold: panel.surface && panel.surface.lineSize === 1; onTriggered: panel.surface.lineSize = 1 }
-            MenuItem { objectName: "surfaceMenu.size2ToolStripMenuItem"; text: "Size: 2"; font.bold: panel.surface && panel.surface.lineSize === 2; onTriggered: panel.surface.lineSize = 2 }
-            MenuItem { objectName: "surfaceMenu.size3ToolStripMenuItem1"; text: "Size: 3"; font.bold: panel.surface && panel.surface.lineSize === 3; onTriggered: panel.surface.lineSize = 3 }
-            MenuItem { objectName: "surfaceMenu.size4ToolStripMenuItem1"; text: "Size: 4"; font.bold: panel.surface && panel.surface.lineSize === 4; onTriggered: panel.surface.lineSize = 4 }
-            MenuItem { objectName: "surfaceMenu.size5ToolStripMenuItem1"; text: "Size: 5"; font.bold: panel.surface && panel.surface.lineSize === 5; onTriggered: panel.surface.lineSize = 5 }
+            MenuItem { objectName: panel.menuName + "size1ToolStripMenuItem"; text: "Size: 1"; font.bold: panel.surface && panel.surface.lineSize === 1; onTriggered: panel.surface.lineSize = 1 }
+            MenuItem { objectName: panel.menuName + "size2ToolStripMenuItem"; text: "Size: 2"; font.bold: panel.surface && panel.surface.lineSize === 2; onTriggered: panel.surface.lineSize = 2 }
+            MenuItem { objectName: panel.menuName + "size3ToolStripMenuItem1"; text: "Size: 3"; font.bold: panel.surface && panel.surface.lineSize === 3; onTriggered: panel.surface.lineSize = 3 }
+            MenuItem { objectName: panel.menuName + "size4ToolStripMenuItem1"; text: "Size: 4"; font.bold: panel.surface && panel.surface.lineSize === 4; onTriggered: panel.surface.lineSize = 4 }
+            MenuItem { objectName: panel.menuName + "size5ToolStripMenuItem1"; text: "Size: 5"; font.bold: panel.surface && panel.surface.lineSize === 5; onTriggered: panel.surface.lineSize = 5 }
             }
             MenuSeparator {}
-            MenuItem { objectName: "surfaceMenu.resetToDefaultViewToolStripMenuItem"; text: "Reset To Default View"; onTriggered: panel.surface.reset() }
+            MenuItem { objectName: panel.menuName + "resetToDefaultViewToolStripMenuItem"; text: "Reset To Default View"; onTriggered: panel.surface.reset() }
             MenuSeparator {}
             MenuItem {
-                objectName: "surfaceMenu.saveSnapshotToolStripMenuItem"
+                objectName: panel.menuName + "saveSnapshotToolStripMenuItem"
                 text: "Save Snapshot"
-                onTriggered: view.grabToImage((result) => screen.captures.saveSnapshotImage(result.image))
+                // A grab that cannot start (the window not shown) still gives the original's error line.
+                onTriggered: if (!view.grabToImage((result) => screen.captures.saveSnapshotImage(result.image))) screen.captures.saveSnapshotImage(undefined)
             }
             MenuSeparator {}
             Menu {
                 title: "Surface Z Height Scale"
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem8"; text: "-90%"; font.bold: panel.surface && panel.surface.zScaleIndex === 0; onTriggered: panel.surface.zScaleIndex = 0 }
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem7"; text: "-80%"; font.bold: panel.surface && panel.surface.zScaleIndex === 1; onTriggered: panel.surface.zScaleIndex = 1 }
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem6"; text: "-70%"; font.bold: panel.surface && panel.surface.zScaleIndex === 2; onTriggered: panel.surface.zScaleIndex = 2 }
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem4"; text: "-60%"; font.bold: panel.surface && panel.surface.zScaleIndex === 3; onTriggered: panel.surface.zScaleIndex = 3 }
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem5"; text: "-50% - Default"; font.bold: panel.surface && panel.surface.zScaleIndex === 4; onTriggered: panel.surface.zScaleIndex = 4 }
-            MenuItem { objectName: "surfaceMenu.ZDataScaleMenuItem2"; text: "-40%"; font.bold: panel.surface && panel.surface.zScaleIndex === 5; onTriggered: panel.surface.zScaleIndex = 5 }
-            MenuItem { objectName: "surfaceMenu.ZDataScaleMenuItem3"; text: "-30%"; font.bold: panel.surface && panel.surface.zScaleIndex === 6; onTriggered: panel.surface.zScaleIndex = 6 }
-            MenuItem { objectName: "surfaceMenu.ZDataScaleMenuItem4"; text: "-20%"; font.bold: panel.surface && panel.surface.zScaleIndex === 7; onTriggered: panel.surface.zScaleIndex = 7 }
-            MenuItem { objectName: "surfaceMenu.ZDataScaleMenuItem5"; text: "-10%"; font.bold: panel.surface && panel.surface.zScaleIndex === 8; onTriggered: panel.surface.zScaleIndex = 8 }
-            MenuItem { objectName: "surfaceMenu.ZDataScaleMenuItem6"; text: "-5%"; font.bold: panel.surface && panel.surface.zScaleIndex === 9; onTriggered: panel.surface.zScaleIndex = 9 }
-            MenuItem { objectName: "surfaceMenu.ZDataScaleMenuItem7"; text: "0%"; font.bold: panel.surface && panel.surface.zScaleIndex === 10; onTriggered: panel.surface.zScaleIndex = 10 }
-            MenuItem { objectName: "surfaceMenu.xToolStripMenuItem"; text: "+5%"; font.bold: panel.surface && panel.surface.zScaleIndex === 11; onTriggered: panel.surface.zScaleIndex = 11 }
-            MenuItem { objectName: "surfaceMenu.xToolStripMenuItem1"; text: "+10%"; font.bold: panel.surface && panel.surface.zScaleIndex === 12; onTriggered: panel.surface.zScaleIndex = 12 }
-            MenuItem { objectName: "surfaceMenu.xToolStripMenuItem2"; text: "+20%"; font.bold: panel.surface && panel.surface.zScaleIndex === 13; onTriggered: panel.surface.zScaleIndex = 13 }
-            MenuItem { objectName: "surfaceMenu.xToolStripMenuItem3"; text: "+30%"; font.bold: panel.surface && panel.surface.zScaleIndex === 14; onTriggered: panel.surface.zScaleIndex = 14 }
-            MenuItem { objectName: "surfaceMenu.ZDataScaleMenuItem8"; text: "+40%"; font.bold: panel.surface && panel.surface.zScaleIndex === 15; onTriggered: panel.surface.zScaleIndex = 15 }
-            MenuItem { objectName: "surfaceMenu.ZDataScaleMenuItem9"; text: "+50%"; font.bold: panel.surface && panel.surface.zScaleIndex === 16; onTriggered: panel.surface.zScaleIndex = 16 }
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem9"; text: "+60%"; font.bold: panel.surface && panel.surface.zScaleIndex === 17; onTriggered: panel.surface.zScaleIndex = 17 }
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem10"; text: "+70%"; font.bold: panel.surface && panel.surface.zScaleIndex === 18; onTriggered: panel.surface.zScaleIndex = 18 }
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem11"; text: "+80%"; font.bold: panel.surface && panel.surface.zScaleIndex === 19; onTriggered: panel.surface.zScaleIndex = 19 }
-            MenuItem { objectName: "surfaceMenu.toolStripMenuItem12"; text: "+90%"; font.bold: panel.surface && panel.surface.zScaleIndex === 20; onTriggered: panel.surface.zScaleIndex = 20 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem8"; text: "-90%"; font.bold: panel.surface && panel.surface.zScaleIndex === 0; onTriggered: panel.surface.zScaleIndex = 0 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem7"; text: "-80%"; font.bold: panel.surface && panel.surface.zScaleIndex === 1; onTriggered: panel.surface.zScaleIndex = 1 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem6"; text: "-70%"; font.bold: panel.surface && panel.surface.zScaleIndex === 2; onTriggered: panel.surface.zScaleIndex = 2 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem4"; text: "-60%"; font.bold: panel.surface && panel.surface.zScaleIndex === 3; onTriggered: panel.surface.zScaleIndex = 3 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem5"; text: "-50% - Default"; font.bold: panel.surface && panel.surface.zScaleIndex === 4; onTriggered: panel.surface.zScaleIndex = 4 }
+            MenuItem { objectName: panel.menuName + "ZDataScaleMenuItem2"; text: "-40%"; font.bold: panel.surface && panel.surface.zScaleIndex === 5; onTriggered: panel.surface.zScaleIndex = 5 }
+            MenuItem { objectName: panel.menuName + "ZDataScaleMenuItem3"; text: "-30%"; font.bold: panel.surface && panel.surface.zScaleIndex === 6; onTriggered: panel.surface.zScaleIndex = 6 }
+            MenuItem { objectName: panel.menuName + "ZDataScaleMenuItem4"; text: "-20%"; font.bold: panel.surface && panel.surface.zScaleIndex === 7; onTriggered: panel.surface.zScaleIndex = 7 }
+            MenuItem { objectName: panel.menuName + "ZDataScaleMenuItem5"; text: "-10%"; font.bold: panel.surface && panel.surface.zScaleIndex === 8; onTriggered: panel.surface.zScaleIndex = 8 }
+            MenuItem { objectName: panel.menuName + "ZDataScaleMenuItem6"; text: "-5%"; font.bold: panel.surface && panel.surface.zScaleIndex === 9; onTriggered: panel.surface.zScaleIndex = 9 }
+            MenuItem { objectName: panel.menuName + "ZDataScaleMenuItem7"; text: "0%"; font.bold: panel.surface && panel.surface.zScaleIndex === 10; onTriggered: panel.surface.zScaleIndex = 10 }
+            MenuItem { objectName: panel.menuName + "xToolStripMenuItem"; text: "+5%"; font.bold: panel.surface && panel.surface.zScaleIndex === 11; onTriggered: panel.surface.zScaleIndex = 11 }
+            MenuItem { objectName: panel.menuName + "xToolStripMenuItem1"; text: "+10%"; font.bold: panel.surface && panel.surface.zScaleIndex === 12; onTriggered: panel.surface.zScaleIndex = 12 }
+            MenuItem { objectName: panel.menuName + "xToolStripMenuItem2"; text: "+20%"; font.bold: panel.surface && panel.surface.zScaleIndex === 13; onTriggered: panel.surface.zScaleIndex = 13 }
+            MenuItem { objectName: panel.menuName + "xToolStripMenuItem3"; text: "+30%"; font.bold: panel.surface && panel.surface.zScaleIndex === 14; onTriggered: panel.surface.zScaleIndex = 14 }
+            MenuItem { objectName: panel.menuName + "ZDataScaleMenuItem8"; text: "+40%"; font.bold: panel.surface && panel.surface.zScaleIndex === 15; onTriggered: panel.surface.zScaleIndex = 15 }
+            MenuItem { objectName: panel.menuName + "ZDataScaleMenuItem9"; text: "+50%"; font.bold: panel.surface && panel.surface.zScaleIndex === 16; onTriggered: panel.surface.zScaleIndex = 16 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem9"; text: "+60%"; font.bold: panel.surface && panel.surface.zScaleIndex === 17; onTriggered: panel.surface.zScaleIndex = 17 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem10"; text: "+70%"; font.bold: panel.surface && panel.surface.zScaleIndex === 18; onTriggered: panel.surface.zScaleIndex = 18 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem11"; text: "+80%"; font.bold: panel.surface && panel.surface.zScaleIndex === 19; onTriggered: panel.surface.zScaleIndex = 19 }
+            MenuItem { objectName: panel.menuName + "toolStripMenuItem12"; text: "+90%"; font.bold: panel.surface && panel.surface.zScaleIndex === 20; onTriggered: panel.surface.zScaleIndex = 20 }
             }
         }
     }

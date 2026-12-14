@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 #include "surface_model.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "ircam/live_pipeline.h"
@@ -54,9 +55,24 @@ QStringList SurfaceModel::zScaleLabels() const {
     return out;
 }
 
+void SurfaceModel::setPanelSize(double width, double height) {
+    if (width > 0) panelW_ = width;
+    if (height > 0) panelH_ = height;
+}
+
+float SurfaceModel::mapX(double x) const {
+    const double w = data_.width ? data_.width : 256.0;  // ImageDataPixelWidth
+    return float(std::round(std::clamp(x * w / panelW_, 0.0, w)));
+}
+
+float SurfaceModel::mapY(double y) const {
+    const double h = data_.height ? data_.height : 192.0;
+    return float(std::round(std::clamp(y * h / panelH_, 0.0, h)));
+}
+
 void SurfaceModel::press(int button, double x, double y) {
     button_ = button;
-    const float mx = float(x), my = float(y);
+    const float mx = mapX(x), my = mapY(y);
     if (button == Qt::RightButton) grabX_ = mx - view_.yxAngle;  // SurfacePlotYXTranstaledPosClickOffset
     if (button == Qt::MiddleButton) {
         grabX_ = mx - view_.x;
@@ -70,7 +86,7 @@ void SurfaceModel::press(int button, double x, double y) {
 
 void SurfaceModel::move(double x, double y) {
     if (button_ == 0) return;  // OverlayPanelIsClick
-    const float mx = float(x), my = float(y);
+    const float mx = mapX(x), my = mapY(y);
     if (button_ == Qt::RightButton) view_.yxAngle = mx - grabX_;
     if (button_ == Qt::MiddleButton) {
         view_.x = mx - grabX_;
@@ -85,10 +101,19 @@ void SurfaceModel::move(double x, double y) {
 
 void SurfaceModel::release() { button_ = 0; }
 
+// TexturePanel_MouseWheel: 25 nearer or further per notch (120); parts of a notch add up first, as a touchpad sends
+// many small steps where a WinForms wheel sent one.
 void SurfaceModel::wheel(int delta) {
     if (delta == 0) return;
-    view_.z += delta < 0 ? -25.0f : 25.0f;
-    emit updated();
+    if (wheelRest_ != 0 && (delta < 0) != (wheelRest_ < 0)) wheelRest_ = 0;
+    wheelRest_ += delta;
+    bool moved = false;
+    while (std::abs(wheelRest_) >= 120) {
+        view_.z += wheelRest_ < 0 ? -25.0f : 25.0f;
+        wheelRest_ += wheelRest_ < 0 ? 120 : -120;
+        moved = true;
+    }
+    if (moved) emit updated();
 }
 
 void SurfaceModel::reset() {

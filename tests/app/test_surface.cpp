@@ -51,9 +51,29 @@ private slots:
         QCOMPARE(m.maxZHeight(), 1.6f);
     }
 
+    void mouseIsMappedToImagePixels() {  // RMH_OpenGL_TranslateOverlayPanelMouseX/YPosToTextureX/YPos
+        LiveSession session;
+        SurfaceModel m(&session);
+        m.setPanelSize(1024, 768);  // 4 x the 256 x 192 image: 4 item pixels per image pixel
+        m.press(Qt::LeftButton, 40, 80);  // (10, 20) in image pixels
+        m.move(160, 280);                 // (40, 70)
+        QCOMPARE(m.view().xAngle, 30.0f);
+        QCOMPARE(m.view().yAngle, 50.0f);
+        m.move(5000, 280);  // past the edge: clamped to 256
+        QCOMPARE(m.view().xAngle, 246.0f);
+        m.release();
+        m.wheel(-30);  // a part of a notch (touchpad): nothing yet
+        QCOMPARE(m.view().z, 0.0f);
+        m.wheel(-30);
+        m.wheel(-30);
+        m.wheel(-30);  // a whole notch: one step of 25
+        QCOMPARE(m.view().z, -25.0f);
+    }
+
     void mouseAsTheOriginal() {  // TexturePanel_MouseDown / MouseMove / MouseWheel; ResetSurfacePlotView
         LiveSession session;
         SurfaceModel m(&session);
+        m.setPanelSize(256, 192);  // 1:1
         m.press(Qt::LeftButton, 10, 20);
         m.move(40, 70);
         QCOMPARE(m.view().xAngle, 30.0f);
@@ -65,8 +85,8 @@ private slots:
         m.move(55, 50);
         QCOMPARE(m.view().xAngle, 35.0f);
         m.release();
-        m.press(Qt::MiddleButton, 0, 0);
-        m.move(12, -8);
+        m.press(Qt::MiddleButton, 20, 20);
+        m.move(32, 12);  // inside the panel (pointers outside are clamped to its edges, as the original)
         QCOMPARE(m.view().x, 12.0f);
         QCOMPARE(m.view().y, -8.0f);
         m.release();

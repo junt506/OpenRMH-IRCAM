@@ -58,6 +58,9 @@ public:
     Q_INVOKABLE void release();
     Q_INVOKABLE void wheel(int delta);
     Q_INVOKABLE void reset();  // RMH_OpenGL_ResetSurfacePlotView
+    // The panel's size in item pixels: the pointer is mapped into image pixels as the original's
+    // RMH_OpenGL_TranslateOverlayPanelMouseX/YPosToTextureX/YPos (x * imageWidth / panelWidth, clamped, rounded).
+    Q_INVOKABLE void setPanelSize(double width, double height);
 
 signals:
     void changed();
@@ -72,6 +75,10 @@ private:
     SurfaceViewState view_;
     int button_ = 0;  // the button held (0 none)
     float grabX_ = 0, grabY_ = 0;  // the click offsets
+    double panelW_ = 256, panelH_ = 192;
+    int wheelRest_ = 0;  // parts of a notch (touchpads, high-resolution wheels)
+    float mapX(double x) const;
+    float mapY(double y) const;
     Data data_;
 };
 

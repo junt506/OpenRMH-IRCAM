@@ -2674,6 +2674,8 @@ private slots:
             return drawn;
         };
         QVERIFY2(drawnPixels() > 50, "the surface is drawn, not only the background");
+        // The docked menu's own items (the pop-out window's menu has its own names).
+        QVERIFY(find<QObject>(app, "surfaceWindowMenu.pointModeToolStripMenuItem"));
         const auto trigger = [&](const char* name) {
             auto* item = find<QObject>(app, name);
             QVERIFY2(item, name);
