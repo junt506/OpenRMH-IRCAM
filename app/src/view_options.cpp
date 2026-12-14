@@ -58,6 +58,29 @@ void ViewOptions::rangeDialogAlreadyOpen() {
     if (log_) log_->writeLine("Colorbar Range Dialog Is Already Open!", StatusType::Normal);
 }
 
+void ViewOptions::toggleToolsPanel() {
+    if (toolsUndocked_) {
+        if (log_) log_->writeLine("Live View Tools Panel Is Undocked.", StatusType::Warning);
+        return;
+    }
+    setToolsVisible(!toolsVisible_);
+}
+
+void ViewOptions::undockTools() {
+    toolsUndocked_ = true;
+    toolsVisible_ = false;  // LiveViewToolsPanelVisibilityFlag = false: the docked panel hides
+    emit changed();
+}
+
+void ViewOptions::toolsWindowClosed() {
+    toolsUndocked_ = false;
+    toolsVisible_ = true;
+    emit changed();
+}
+
+double ViewOptions::frameMaximum() const { return session_->lastFrame() ? session_->lastFrame()->maximum : 0.0; }
+double ViewOptions::frameMinimum() const { return session_->lastFrame() ? session_->lastFrame()->minimum : 0.0; }
+
 double ViewOptions::manualMax() const { return session_->settings().manualMax; }
 double ViewOptions::manualMin() const { return session_->settings().manualMin; }
 

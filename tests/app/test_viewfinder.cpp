@@ -2437,6 +2437,136 @@ private slots:
         app.session().close();
     }
 
+    // The colour bar menu, sharpening options and tools panel (colorbar-menu design 2026-12-14).
+    void colorBarMenuEntries() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        auto& o = app.viewOptions();
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        QTest::mouseClick(app.window(), Qt::RightButton, {}, tape->mapToScene(QPointF(tape->width() / 2, tape->height() / 2)).toPoint());
+        QObject* menu = nullptr;
+        QTRY_VERIFY((menu = find<QObject>(app, "colorBarMenu")) && menu->property("visible").toBool());  // the tape's own menu
+        const auto trigger = [&](const char* name) {
+            auto* item = find<QObject>(app, name);
+            QVERIFY2(item, name);
+            QVERIFY(QMetaObject::invokeMethod(item, "triggered"));
+        };
+        auto* setRanges = find<QObject>(app, "colorBarMenu.setColorBarRangesToolStripMenuItem");
+        QVERIFY(setRanges && !setRanges->property("enabled").toBool());  // Auto: disabled
+        trigger("colorBarMenu.manualHighRangeToolStripMenuItem");
+        QCOMPARE(o.rangeMode(), 2);
+        QVERIFY(setRanges->property("enabled").toBool());
+        trigger("colorBarMenu.manualToolStripMenuItem");
+        QCOMPARE(o.rangeMode(), 1);
+        trigger("colorBarMenu.manualLowRangeToolStripMenuItem");
+        QCOMPARE(o.rangeMode(), 3);
+        trigger("colorBarMenu.autoToolStripMenuItem");
+        QCOMPARE(o.rangeMode(), 0);
+        trigger("colorBarMenu.ticksToolStripMenuItem");  // 5 Ticks
+        QCOMPARE(tape->property("minorTicks").toInt(), 5);
+        trigger("colorBarMenu.ticksToolStripMenuItem3");  // 20 Ticks
+        QCOMPARE(o.colorBarTicks(), 20);
+        trigger("colorBarMenu.stepSize01ToolStripMenuItem1");  // 0.1
+        QCOMPARE(o.wheelStep(), 0.1);
+        trigger("colorBarMenu.stepSize1ToolStripMenuItem");  // 10
+        QCOMPARE(o.wheelStep(), 10.0);
+        trigger("colorBarMenu.enableToolStripMenuItem");
+        QVERIFY(tape->property("centreArrow").toBool());
+        trigger("colorBarMenu.disableToolStripMenuItem");
+        QVERIFY(!o.centreTrack());
+        trigger("colorBarMenu.disableToolStripMenuItem1");
+        QVERIFY(!o.fullPaletteAdjust());
+        trigger("colorBarMenu.enableToolStripMenuItem1");
+        QVERIFY(o.fullPaletteAdjust());
+        trigger("colorBarMenu.disableToolStripMenuItem2");
+        QVERIFY(!o.livePaletteRange());
+        trigger("colorBarMenu.enableDefaultToolStripMenuItem");
+        QVERIFY(o.livePaletteRange());
+        trigger("colorBarMenu.enableToolStripMenuItem2");
+        QVERIFY(o.dualPaletteRange());
+        trigger("colorBarMenu.disableDefaultToolStripMenuItem");
+        QVERIFY(!o.dualPaletteRange());
+        for (const char* n : {"colorBarMenu.stepSize01ToolStripMenuItem", "colorBarMenu.stepSizeToolStripMenuItem",
+                              "colorBarMenu.stepSize05ToolStripMenuItem", "colorBarMenu.stepSize02ToolStripMenuItem",
+                              "colorBarMenu.ticksToolStripMenuItem1", "colorBarMenu.ticksToolStripMenuItem2"})
+            QVERIFY2(find<QObject>(app, n), n);
+        app.session().close();
+    }
+
+    void rangeDialogSetsTheRange() {  // ColorBarRangeDialog
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.viewOptions().setRangeMode(1);
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "colorBarMenu.setColorBarRangesToolStripMenuItem"), "triggered"));
+        QObject* dialog = nullptr;
+        QTRY_VERIFY((dialog = find<QObject>(app, "colorBarRangeDialog")) && dialog->property("visible").toBool());
+        QCOMPARE(dialog->property("title").toString(), QStringLiteral("Set ColorBar Temperature Ranges:"));
+        find<QObject>(app, "colorBarRangeDialog.max")->setProperty("value", 4050);  // x 100
+        find<QObject>(app, "colorBarRangeDialog.min")->setProperty("value", 1225);
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "colorBarRangeDialog.apply"), "clicked"));
+        QCOMPARE(app.session().settings().manualMax, 40.5);
+        QCOMPARE(app.session().settings().manualMin, 12.25);
+        QVERIFY(dialog->property("visible").toBool());  // Apply keeps it open
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "colorBarMenu.setColorBarRangesToolStripMenuItem"), "triggered"));
+        QCOMPARE(app.statusLog().lines().back().text, QStringLiteral("Colorbar Range Dialog Is Already Open!"));
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "colorBarRangeDialog.ok"), "clicked"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        app.session().close();
+    }
+
+    void sharpeningDialogs() {  // InputValueDialog for the strength and the deviation; Edge Focus Assist
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.imageSharpeningStrengthToolStripMenuItem"), "triggered"));
+        QObject* dialog = nullptr;
+        QTRY_VERIFY((dialog = find<QObject>(app, "valueDialog")) && dialog->property("visible").toBool());
+        QCOMPARE(dialog->property("title").toString(), QStringLiteral("Please Enter A Value"));
+        QCOMPARE(find<QObject>(app, "valueDialog.info1")->property("text").toString(), QStringLiteral("Set Sharpening Strength"));
+        QCOMPARE(find<QObject>(app, "valueDialog.info2")->property("text").toString(), QStringLiteral("Value Range: 0 To 10"));
+        find<QObject>(app, "valueDialog.value")->setProperty("value", 300);  // x 100
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "valueDialog.ok"), "clicked"));
+        QCOMPARE(app.viewOptions().sharpeningStrength(), 3.0);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.SetSharpStdDivToolStripMenuItem"), "triggered"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QCOMPARE(find<QObject>(app, "valueDialog.info1")->property("text").toString(), QStringLiteral("Set UnSharp Standart Deviation"));
+        QCOMPARE(find<QObject>(app, "valueDialog.info2")->property("text").toString(), QStringLiteral("Value Range: 0.2 To 2"));
+        find<QObject>(app, "valueDialog.value")->setProperty("value", 80);
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "valueDialog.apply"), "clicked"));
+        QCOMPARE(app.viewOptions().sharpeningDeviation(), 0.8);
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.ShowUnsharpTrueToolStripMenuItem"), "triggered"));
+        QVERIFY(app.viewOptions().edgeFocusAssist());
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.ShowUnsharpFalseToolStripMenuItem"), "triggered"));
+        QVERIFY(!app.viewOptions().edgeFocusAssist());
+        app.session().close();
+    }
+
+    void toolsPanelHideAndUndock() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        auto* grid = find<QQuickItem>(app, "toolGrid");
+        QVERIFY(grid);
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.toggleToolsPanelVisibilityToolStripMenuItem"), "triggered"));
+        QVERIFY(!app.viewOptions().toolsVisible());
+        QTRY_VERIFY(!grid->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.toggleToolsPanelVisibilityToolStripMenuItem"), "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.undockToolsPanelToolStripMenuItem"), "triggered"));
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = find<QQuickWindow>(app, "toolsWindow")) && w->isVisible());
+        QCOMPARE(w->title(), QStringLiteral("Live View Tools"));
+        w->close();
+        QTRY_VERIFY(!app.viewOptions().toolsUndocked());
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.toggleColorBarVisibilityToolStripMenuItem"), "triggered"));
+        QTRY_VERIFY(!find<QQuickItem>(app, "temperatureTape")->isVisible());
+        app.session().close();
+    }
+
     void pTogglesPeriodicTriggers() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

@@ -141,6 +141,24 @@ private slots:
         QVERIFY(session.settings().dualPaletteRangeScaling);
         session.close();
     }
+
+    void toolsPanelToggleAndUndock() {  // toggleToolsPanelVisibility..., undockToolsPanel...
+        LiveSession session;
+        StatusLog log;
+        ViewOptions o(&session, &log);
+        o.toggleToolsPanel();
+        QVERIFY(!o.toolsVisible());
+        o.toggleToolsPanel();
+        QVERIFY(o.toolsVisible());
+        o.undockTools();
+        QVERIFY(o.toolsUndocked());
+        o.toggleToolsPanel();  // undocked: only the warning
+        QVERIFY(o.toolsUndocked());
+        QCOMPARE(log.lines().last().text, QStringLiteral("Live View Tools Panel Is Undocked."));
+        o.toolsWindowClosed();  // the tools come back to the rail
+        QVERIFY(!o.toolsUndocked());
+        QVERIFY(o.toolsVisible());
+    }
 };
 
 QTEST_MAIN(TestViewOptions)

@@ -1,9 +1,13 @@
 {
  "ColorBarRangeDialog::ApplyValueButton_Click@ApplyValueButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarRangeDialog.apply",
+  "test": "rangeDialogSetsTheRange"
  },
  "ColorBarRangeDialog::SetColorBarTempRangesButton_Click@SetColorBarTempRangesButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarRangeDialog.ok",
+  "test": "rangeDialogSetsTheRange"
  },
  "EmissivityTableGUI::EmissivityDataGridView_CellDoubleClick@EmissivityDataGridView.CellDoubleClick": {
   "status": "ported",
@@ -21,10 +25,14 @@
   "test": "emissivityScreenLoadsAMaterial"
  },
  "InputValueDialog::ApplyValueButton_Click@ApplyValueButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "valueDialog.apply",
+  "test": "sharpeningDialogs"
  },
  "InputValueDialog::SetInputValueButton_Click@SetInputValueButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "valueDialog.ok",
+  "test": "sharpeningDialogs"
  },
  "LiveViewStream::EnableDisableMouseWheelRotation_Click@toolStripMenuItem2.Click": {
   "status": "ported",
@@ -85,16 +93,24 @@
   "test": "contextMenuRotatesAndSplits"
  },
  "LiveViewStream::SetSharpStdDivToolStripMenuItem_Click@SetSharpStdDivToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.SetSharpStdDivToolStripMenuItem",
+  "test": "sharpeningDialogs"
  },
  "LiveViewStream::ShowUnsharpFalseToolStripMenuItem_Click@ShowUnsharpFalseToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.ShowUnsharpFalseToolStripMenuItem",
+  "test": "sharpeningDialogs"
  },
  "LiveViewStream::ShowUnsharpTrueToolStripMenuItem_Click@ShowUnsharpTrueToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.ShowUnsharpTrueToolStripMenuItem",
+  "test": "sharpeningDialogs"
  },
  "LiveViewStream::autoToolStripMenuItem_Click@autoToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.autoToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::bringToFrontToolStripMenuItem1_Click@bringToFrontToolStripMenuItem1.Click": {
   "element": "menu.bringToFrontToolStripMenuItem1",
@@ -147,13 +163,19 @@
   "test": "contextMenuDeletesAndToggles"
  },
  "LiveViewStream::disableDefaultToolStripMenuItem_Click@disableDefaultToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.disableDefaultToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::disableToolStripMenuItem2_Click@disableToolStripMenuItem2.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.disableToolStripMenuItem2",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::disableToolStripMenuItem_Click@disableToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.disableToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::enableBackgroundToolStripMenuItem_Click@enableBackgroundToolStripMenuItem.Click": {
   "element": "menu.enableBackgroundToolStripMenuItem",
@@ -166,22 +188,34 @@
   "test": "contextMenuDeletesAndToggles"
  },
  "LiveViewStream::enableDefaultToolStripMenuItem_Click@enableDefaultToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.enableDefaultToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::enableToolStripMenuItem1_Click@enableToolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.enableToolStripMenuItem1",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::enableToolStripMenuItem1_Click@disableToolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.disableToolStripMenuItem1",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::enableToolStripMenuItem2_Click@enableToolStripMenuItem2.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.enableToolStripMenuItem2",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::enableToolStripMenuItem_Click@enableToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.enableToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::imageSharpeningStrengthToolStripMenuItem_Click@imageSharpeningStrengthToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.imageSharpeningStrengthToolStripMenuItem",
+  "test": "sharpeningDialogs"
  },
  "LiveViewStream::invertLiveViewPaletteToolStripMenuItem_Click@invertLiveViewPaletteToolStripMenuItem.Click": {
   "element": "menu.invertLiveViewPaletteToolStripMenuItem",
@@ -285,13 +319,19 @@
   "status": "pending"
  },
  "LiveViewStream::manualHighRangeToolStripMenuItem_Click@manualHighRangeToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.manualHighRangeToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::manualLowRangeToolStripMenuItem_Click@manualLowRangeToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.manualLowRangeToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::manualToolStripMenuItem_Click@manualToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.manualToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::maxLabelToolStripMenuItem_Click@maxLabelToolStripMenuItem.Click": {
   "element": "menu.maxLabelToolStripMenuItem",
@@ -379,7 +419,9 @@
   "test": "contextMenuDeletesAndToggles"
  },
  "LiveViewStream::setColorBarRangesToolStripMenuItem_Click@setColorBarRangesToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.setColorBarRangesToolStripMenuItem",
+  "test": "rangeDialogSetsTheRange"
  },
  "LiveViewStream::showFullPaletteToolStripMenuItem_Click@showFullPaletteToolStripMenuItem.Click": {
   "status": "pending"
@@ -388,22 +430,34 @@
   "status": "pending"
  },
  "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize1ToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.stepSize1ToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize01ToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.stepSize01ToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSizeToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.stepSizeToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize05ToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.stepSize05ToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize02ToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.stepSize02ToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::stepSize1ToolStripMenuItem_Click@stepSize01ToolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.stepSize01ToolStripMenuItem1",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::tempMeas1ToolStripMenuItem_Click@tempMeas1ToolStripMenuItem.Click": {
   "element": "menu.tempMeas1ToolStripMenuItem",
@@ -456,25 +510,39 @@
   "test": "contextMenuDeletesAndToggles"
  },
  "LiveViewStream::ticksToolStripMenuItem_Click@ticksToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.ticksToolStripMenuItem",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::ticksToolStripMenuItem_Click@ticksToolStripMenuItem1.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.ticksToolStripMenuItem1",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::ticksToolStripMenuItem_Click@ticksToolStripMenuItem2.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.ticksToolStripMenuItem2",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::ticksToolStripMenuItem_Click@ticksToolStripMenuItem3.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "colorBarMenu.ticksToolStripMenuItem3",
+  "test": "colorBarMenuEntries"
  },
  "LiveViewStream::toggleColorBarVisibilityToolStripMenuItem_Click_1@toggleColorBarVisibilityToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.toggleColorBarVisibilityToolStripMenuItem",
+  "test": "toolsPanelHideAndUndock"
  },
  "LiveViewStream::toggleToolsPanelVisibilityToolStripMenuItem_Click@toggleToolsPanelVisibilityToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.toggleToolsPanelVisibilityToolStripMenuItem",
+  "test": "toolsPanelHideAndUndock"
  },
  "LiveViewStream::undockToolsPanelToolStripMenuItem_Click@undockToolsPanelToolStripMenuItem.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "menu.undockToolsPanelToolStripMenuItem",
+  "test": "toolsPanelHideAndUndock"
  },
  "LiveViewStream::useDualPaletteToolStripMenuItem_Click@useDualPaletteToolStripMenuItem.Click": {
   "status": "pending"

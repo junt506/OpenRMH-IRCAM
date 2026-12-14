@@ -21,6 +21,7 @@
 #include "data_logger.h"
 #include "camera_config_model.h"
 #include "statistics_model.h"
+#include "view_options.h"
 #include "plot_model.h"
 #include "periodic_triggers.h"
 #include "reading_sources.h"
@@ -64,6 +65,7 @@ public:
     PlotModel& plots() { return plots_; }
     CameraConfigModel& cameraConfig() { return cameraConfig_; }
     StatisticsModel& statistics() { return statistics_; }
+    ViewOptions& viewOptions() { return viewOptions_; }
 
 private:
     LiveSession session_;
@@ -84,6 +86,7 @@ private:
     PlotModel plots_{&session_, &readings_, &logger_};
     CameraConfigModel cameraConfig_{&session_, &log_};
     StatisticsModel statistics_{&session_, &log_};
+    ViewOptions viewOptions_{&session_, &log_};
     void performAction(int action);  // an alarm's or a periodic event's action (RMH_ThermalViewer_ExecuteTriggerEventIndex)
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;

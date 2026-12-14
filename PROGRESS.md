@@ -486,6 +486,16 @@ Decision: ADR-028; defect D36.
   captured frames, span, average, range usage, drift, drift error, max / min peaks (click to reset), "Always In Front".
 - **Next:** the dialogs (colour bar range, input value, pop-up); session presets; calibration (with HC-4); 3D Surface.
 
+### Colour bar menu, sharpening options and the tools panel (2026-12-14, branch `port/colorbar-menu`)
+Design: `docs/superpowers/specs/2026-12-14-colorbar-menu-design.md`. Plan:
+`docs/superpowers/plans/2026-12-14-colorbar-menu.md`. Decision: ADR-029.
+- **Right click on the temperature tape:** the original's colour bar menu — range mode (Auto, Manual, Manual High,
+  Manual Low), full palette adjustment, ticks, Set ColorBar Temp Range (dialog), wheel step, centre track, live / dual
+  palette range.
+- **Live view menu:** Undock / Toggle Tools Panel, Toggle ColorBar Visibility, the sharpening deviation and strength
+  (dialog), Edge Focus Assist Mode.
+- **Next:** the histogram; session presets; calibration (with HC-4); 3D Surface.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

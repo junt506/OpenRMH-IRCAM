@@ -77,6 +77,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("plots"), QVariant::fromValue(&plots_)},
         {QStringLiteral("cameraConfig"), QVariant::fromValue(&cameraConfig_)},
         {QStringLiteral("statistics"), QVariant::fromValue(&statistics_)},
+        {QStringLiteral("viewOptions"), QVariant::fromValue(&viewOptions_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;

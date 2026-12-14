@@ -3,8 +3,8 @@
 // The live view's right-click menu (LiveViewStream.h LiveViewContextStrip): the entries for the palettes' inversion,
 // the measurement elements, their colours, the label background and the drawing order, with the original's captions,
 // order and enabling (the groups once a camera is open, each delete entry while its element exists). Each entry's
-// objectName is "menu.<the original's item name>" for the parity map. The tools-panel, colour-bar and sharpening
-// entries come with their own plans.
+// objectName is "menu.<the original's item name>" for the parity map. The tools-panel, colour-bar visibility and
+// sharpening entries came with the colorbar-menu design (2026-12-14).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -14,6 +14,8 @@ Menu {
     id: liveMenu
     property LiveSession session
     property MeasurementModel measurements
+    property ViewOptions options
+    property var valueDialog  // ValueDialog: the sharpening strength and deviation
     readonly property bool live: session !== null && session.open
 
     objectName: "liveContextMenu"
@@ -73,6 +75,22 @@ Menu {
         onTriggered: liveMenu.session.splitView = !liveMenu.session.splitView
     }
     MenuSeparator {}
+    MenuItem {
+        objectName: "menu.undockToolsPanelToolStripMenuItem"
+        text: "Undock Tools Panel"
+        onTriggered: liveMenu.options.undockTools()
+    }
+    MenuItem {
+        objectName: "menu.toggleToolsPanelVisibilityToolStripMenuItem"
+        text: "Toggle Tools Panel Visibility"
+        onTriggered: liveMenu.options.toggleToolsPanel()
+    }
+    MenuItem {
+        objectName: "menu.toggleColorBarVisibilityToolStripMenuItem"
+        text: "Toggle ColorBar Visibility"
+        onTriggered: liveMenu.options.colorBarVisible = !liveMenu.options.colorBarVisible
+    }
+    MenuSeparator {}
 
     Menu {
         objectName: "menu.invertColorPaletteToolStripMenuItem"
@@ -121,6 +139,35 @@ Menu {
         text: "Rotate Live View Image CCW"
         enabled: liveMenu.live
         onTriggered: liveMenu.session.rotateCcw()
+    }
+    MenuSeparator {}
+    MenuItem {
+        objectName: "menu.SetSharpStdDivToolStripMenuItem"
+        text: "Set Sharpening Standard Deviation"
+        onTriggered: liveMenu.valueDialog.openFor("Set UnSharp Standart Deviation", "Value Range: 0.2 To 2", 0.2, 2,
+                                                  liveMenu.options.sharpeningDeviation, (v) => liveMenu.options.sharpeningDeviation = v)
+    }
+    MenuItem {
+        objectName: "menu.imageSharpeningStrengthToolStripMenuItem"
+        text: "Set Image Sharpening Strength"
+        onTriggered: liveMenu.valueDialog.openFor("Set Sharpening Strength", "Value Range: 0 To 10", 0, 10,
+                                                  liveMenu.options.sharpeningStrength, (v) => liveMenu.options.sharpeningStrength = v)
+    }
+    Menu {
+        objectName: "menu.showUnsharpMaskToolStripMenuItem"
+        title: "Edge Focus Assist Mode"
+        MenuItem {
+            objectName: "menu.ShowUnsharpTrueToolStripMenuItem"
+            text: "Enable"
+            font.bold: liveMenu.options !== null && liveMenu.options.edgeFocusAssist
+            onTriggered: liveMenu.options.edgeFocusAssist = true
+        }
+        MenuItem {
+            objectName: "menu.ShowUnsharpFalseToolStripMenuItem"
+            text: "Disable"
+            font.bold: liveMenu.options !== null && !liveMenu.options.edgeFocusAssist
+            onTriggered: liveMenu.options.edgeFocusAssist = false
+        }
     }
     MenuSeparator {}
 

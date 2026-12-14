@@ -483,3 +483,21 @@ the P2 vendor commands (HC-4).
 
 **Consequences.** 4 more legacy handlers are ported (226 of 370).
 
+## ADR-029 — The colour bar menu, sharpening options and the tools panel (2026-12-14)
+
+**Context.** The original's colour bar has its own right-click menu (range mode, full palette adjustment, ticks, the
+range dialog, wheel step, centre track, live / dual palette range), and its live view menu holds the tools panel and
+colour bar visibility, the two sharpening dialogs and Edge Focus Assist. Design:
+`docs/superpowers/specs/2026-12-14-colorbar-menu-design.md`.
+
+**Decision.**
+- **`ViewOptions`** (app) holds and applies these options with the original's choices, defaults and side effects (a
+  manual mode starts from the frame's max / min and resets the wheel offsets); the wheel step and the unsharp
+  deviation reach each camera opened. In memory, as the original without its session presets.
+- **QML:** `ColorBarMenu.qml` on the tape's right click; the live menu's new entries; `ValueDialog.qml`
+  (InputValueDialog) and `ColorBarRangeDialog.qml`; the rail's tools hide or move to a "Live View Tools" window.
+- Closing the undocked tools window brings the tools back to the rail (the original left the docked panel hidden
+  until toggled).
+
+**Consequences.** 34 more legacy handlers are ported (260 of 370).
+

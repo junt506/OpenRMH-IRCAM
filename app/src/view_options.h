@@ -69,6 +69,11 @@ public:
     Q_INVOKABLE void setManualRange(double maxTemperature, double minTemperature);
     // ShowColorbarTemperatureRangeDialogForm when the dialog is already shown.
     Q_INVOKABLE void rangeDialogAlreadyOpen();
+    Q_INVOKABLE double frameMaximum() const;  // MaximumTemperature (0 without a frame): the range dialog's start
+    Q_INVOKABLE double frameMinimum() const;
+    Q_INVOKABLE void toggleToolsPanel();   // toggleToolsPanelVisibilityToolStripMenuItem_Click
+    Q_INVOKABLE void undockTools();        // undockToolsPanelToolStripMenuItem_Click: its own window
+    Q_INVOKABLE void toolsWindowClosed();  // the tools return to the rail
 
     static QVariantList tickChoices() { return {5, 10, 15, 20}; }
     static QVariantList stepChoices() { return {10.0, 5.0, 1.0, 0.5, 0.2, 0.1}; }

@@ -22,6 +22,7 @@ Window {
     required property PlotModel plots
     required property CameraConfigModel cameraConfig
     required property StatisticsModel statistics
+    required property ViewOptions viewOptions
     // "live", "3d", "plots", "captures", "emissivity" or "settings". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -52,6 +53,7 @@ Window {
         playback: root.playback
         alarms: root.alarms
         logger: root.logger
+        viewOptions: root.viewOptions
     }
 
     SettingsScreen {
@@ -117,6 +119,7 @@ Window {
         tools: root.tools
         session: root.session
         tracking: root.tracking
+        options: root.viewOptions
         onScreenChosen: (name) => root.currentScreen = name
     }
 }

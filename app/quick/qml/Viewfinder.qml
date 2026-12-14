@@ -15,6 +15,7 @@ Item {
     property PlaybackModel playback
     property AlarmsModel alarms
     property DataLogger logger
+    property ViewOptions viewOptions
     property alias image: image
 
     // The split view (LiveViewSplitContainer): the live view, and the zoom window beside it while split view is on,
@@ -128,7 +129,15 @@ Item {
                     }
                 }
             }
-            LiveContextMenu { id: contextMenu; session: viewfinder.session; measurements: viewfinder.measurements }
+            LiveContextMenu {
+                id: contextMenu
+                session: viewfinder.session
+                measurements: viewfinder.measurements
+                options: viewfinder.viewOptions
+                valueDialog: valueDialog
+            }
+            ValueDialog { id: valueDialog }
+            ColorBarRangeDialog { id: rangeDialog; options: viewfinder.viewOptions }
 
             // The measurement elements, in front of the trackers and the temperature tape (so one dropped under the tape can
             // still be grabbed): the dual box, then ROIs, lines and spots stacked as "Change Drawing Order" says
@@ -189,6 +198,25 @@ Item {
                 anchors.topMargin: 46
                 anchors.bottomMargin: 46
                 session: viewfinder.session
+                visible: !viewfinder.viewOptions || viewfinder.viewOptions.colorBarVisible  // Toggle ColorBar Visibility
+                minorTicks: viewfinder.viewOptions ? viewfinder.viewOptions.colorBarTicks : 15
+                centreArrow: viewfinder.viewOptions !== null && viewfinder.viewOptions.centreTrack
+                // The colour bar's own right-click menu (ColorBarContextStrip); the left button and the wheel stay the
+                // tape's (the tags, the wheel offsets).
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.RightButton
+                    onClicked: colorBarMenu.popup()
+                }
+                ColorBarMenu {
+                    id: colorBarMenu
+                    options: viewfinder.viewOptions
+                    onRangeDialogRequested: {
+                        if (rangeDialog.visible) { viewfinder.viewOptions.rangeDialogAlreadyOpen(); return; }
+                        const f = viewfinder.session;
+                        rangeDialog.openWith(viewfinder.viewOptions.frameMaximum(), viewfinder.viewOptions.frameMinimum(), f ? f.unit : "°C");
+                    }
+                }
             }
 
             // While B is held: the original processing, labelled.
