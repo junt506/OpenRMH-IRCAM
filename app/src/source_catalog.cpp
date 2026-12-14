@@ -2,6 +2,8 @@
 // Copyright (c) 2026 qewave and contributors
 #include "source_catalog.h"
 
+#include <QSettings>
+
 #include <memory>
 
 #include <QRegularExpression>
@@ -20,6 +22,20 @@
 #endif
 
 namespace ircam::app {
+
+int SourceCatalog::preferredIndex(const QStringList& keys, const QString& saved) {
+    if (!saved.isEmpty()) {
+        const int i = int(keys.indexOf(saved));
+        if (i >= 0) return i;
+    }
+    for (int i = 0; i < keys.size(); i++)
+        if (keys[i].startsWith(QLatin1String("v4l2:")) || keys[i].startsWith(QLatin1String("directshow:"))) return i;
+    return 0;
+}
+
+int SourceCatalog::preferredIndex() const {
+    return preferredIndex(keys_, QSettings().value(QStringLiteral("session/lastSource")).toString());
+}
 
 void SourceCatalog::refresh() {
     names_.clear();
@@ -66,7 +82,11 @@ bool SourceCatalog::openFile(const QString& path, LiveSession* session, StatusLo
 bool SourceCatalog::connectTo(int index, LiveSession* session, StatusLog* log) {
     if (!session || !log) return false;
     QString error;
-    if (connect(index, *session, *log, &error)) return true;
+    if (connect(index, *session, *log, &error)) {
+        if (index >= 0 && index < keys_.size() && !keys_[index].startsWith(QLatin1String("file:")))
+            QSettings().setValue(QStringLiteral("session/lastSource"), keys_[index]);  // SelectedThermalCameraIndex
+        return true;
+    }
     log->writeLine(error.toStdString(), StatusType::Error);
     return false;
 }

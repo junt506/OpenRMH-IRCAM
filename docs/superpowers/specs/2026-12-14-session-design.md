@@ -23,5 +23,8 @@ restart are something the owner will notice at once.
 - **`SessionStore` (app):** the rest — live and dual palette, fixed aspect, enhanced resolution (on / off), full
   palette range adjustment, the label background and every measurement colour (and the port's classic-colours switch)
   — saved at exit and whenever one changes (so a crash keeps them), set at start with the original's messages.
-- **Not saved:** the camera index (the port finds the camera itself); the temperature correction (the P2's connect
-  reads the defaults over it, as the original); ultra resolution and the pop-up (not ported yet).
+- **The camera choice** (index 1): the last source connected, by key, preselected (else the first real camera).
+- **The Windows original's file** (`IRCAMApplicationPreset.txt` in Documents) is imported at the first start (final
+  review: HANDOVER Phase 4 "plus import of the legacy session file").
+- **Not saved:** the temperature correction (the P2's connect reads the defaults over it, as the original); ultra
+  resolution and the pop-up (not ported yet).

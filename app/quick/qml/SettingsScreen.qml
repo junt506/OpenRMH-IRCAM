@@ -68,6 +68,7 @@ Rectangle {
                     objectName: "sources"
                     width: column.width - 260
                     model: settings.sources ? settings.sources.names : []
+                    currentIndex: settings.sources ? settings.sources.preferredIndex : 0  // the last camera connected
                     font.family: Theme.numberFont
                     font.pixelSize: 12
                 }

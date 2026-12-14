@@ -571,6 +571,7 @@ private slots:
         auto* connect = find<QQuickItem>(app, "connect");
         QVERIFY(connect);
         QTRY_VERIFY(connect->isVisible());
+        find<QQuickItem>(app, "sources")->setProperty("currentIndex", 0);  // the synthetic source, never a real camera here
         click(app, connect);
         QTRY_VERIFY_WITH_TIMEOUT(app.session().isOpen() && app.session().framesProcessed() >= 1, 5000);
         app.session().close();

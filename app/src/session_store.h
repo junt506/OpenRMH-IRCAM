@@ -10,6 +10,8 @@
 #include <QObject>
 #include <QVariantMap>
 
+class QSettings;
+
 namespace ircam::app {
 
 class LiveSession;
@@ -23,10 +25,17 @@ public:
 
     void load();       // RMH_Application_SetSavedSessionConfigToApplication
     void save() const;  // RMH_Application_SaveLastSessionConfigToFile
+    void saveIfChanged();  // another option changed (ViewOptions)
+
+    // The Windows original's "IRCAMApplicationPreset.txt" in documentsDir (ircam::loadSession), when the port has no
+    // saved session yet: its values become the port's settings (session/*, the folders, delimiters, recording frame
+    // rate, the plot set colours). Run before the app's parts read their settings (main()); load() then writes the
+    // original's messages for it.
+    static void importLegacy(const QString& documentsDir);
 
 private:
     QVariantMap current() const;
-    void saveIfChanged();
+    void apply(const QSettings& s);
 
     LiveSession* session_;
     MeasurementModel* measurements_;

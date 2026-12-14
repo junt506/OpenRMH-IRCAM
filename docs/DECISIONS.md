@@ -552,8 +552,12 @@ plot set colours with their features. Design: `docs/superpowers/specs/2026-12-14
 **Decision.** `SessionStore` (app) remembers the rest in QSettings (`session/*`): the live and dual palettes, fixed
 aspect, enhanced resolution, full palette range adjustment, the label background and every measurement colour (and
 the classic-colours switch). Saved at exit and whenever one changes (only when a value differs), set at start with
-the original's messages. Not saved: the camera index (found automatically), the temperature correction (the P2's
-connect reads the defaults over it, as the original), ultra resolution and the pop-up (not ported yet).
+the original's messages. The smoothing method is saved too. The last camera connected is remembered by its key and
+preselected in Settings (else the first real camera, never the made-up one). At the first start, the Windows
+original's `Documents/IRCAMApplicationPreset.txt` is imported (core `loadSession`) into all these settings and the
+folders, delimiters, recording frame rate and plot colours, with its messages (HANDOVER Phase 4). Not saved: the
+temperature correction (the P2's connect reads the defaults over it, as the original); ultra resolution and the
+pop-up's "don't show" come with those features.
 
 **Consequences.** Choices survive a restart.
 

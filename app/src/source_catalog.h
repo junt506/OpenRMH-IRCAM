@@ -19,10 +19,14 @@ class SourceCatalog : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList names READ names NOTIFY changed)
     Q_PROPERTY(QString problem READ problem NOTIFY changed)
+    Q_PROPERTY(int preferredIndex READ preferredIndex NOTIFY changed)  // the last camera connected, else the first real one
 public:
     explicit SourceCatalog(QObject* parent = nullptr) : QObject(parent) {}
 
     Q_INVOKABLE void refresh();
+    int preferredIndex() const;
+    // ThermalCameraGUI's saved camera (session index 1), by key: that source if listed, else the first real camera, else 0.
+    static int preferredIndex(const QStringList& keys, const QString& saved);
     const QStringList& names() const { return names_; }
     const QStringList& keys() const { return keys_; }  // "synthetic", "v4l2:<id>", "directshow:<id>", "file:<path>"
     Q_INVOKABLE void setOpenedFile(const QString& path) { openedFile_ = path; }

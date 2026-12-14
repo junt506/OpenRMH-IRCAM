@@ -47,6 +47,7 @@ ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     // RMH_Application_SetSavedSessionConfigToApplication at start; RMH_Application_SaveLastSessionConfigToFile when the
     // program ends (and on every change, in SessionStore).
     lastSession_.load();
+    connect(&viewOptions_, &ViewOptions::changed, this, [this] { lastSession_.saveIfChanged(); });
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { lastSession_.save(); });
     alarms_.setActionHandler([this](int action) { performAction(action); });
     periodic_.setActionHandler([this](int action) { performAction(action); });

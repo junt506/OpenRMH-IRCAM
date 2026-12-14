@@ -5,9 +5,13 @@
 #include <QColor>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
+#include "ircam/session.h"
 #include "live_session.h"
+#include "source_catalog.h"
 #include "measurement_model.h"
 #include "session_store.h"
 #include "status_log.h"
@@ -15,6 +19,7 @@
 using ircam::app::LiveSession;
 using ircam::app::MeasurementModel;
 using ircam::app::SessionStore;
+using ircam::app::SourceCatalog;
 using ircam::app::StatusLog;
 
 namespace {
@@ -113,6 +118,99 @@ private slots:
         SessionStore store(&session, &model, &log);
         store.load();
         QCOMPARE(session.livePalette(), 44);
+    }
+
+    // Final review fixes (2026-12-14).
+    void importsTheWindowsSessionFile() {  // HANDOVER Phase 4: "plus import of the legacy session file"
+        QTemporaryDir docs;
+        ircam::Session legacy;
+        legacy.paletteIndex = 7;
+        legacy.dualPaletteIndex = 3;
+        legacy.fixedAspectRatio = false;
+        legacy.labelBackground = false;
+        legacy.maxCrosshairColor = {1, 2, 3};
+        legacy.plotLineColors[2] = {9, 9, 9};
+        legacy.snapshotPath = docs.filePath(QStringLiteral("shots")).toStdString();
+        legacy.loggingPath = docs.filePath(QStringLiteral("logs")).toStdString();
+        legacy.recordingPath = docs.filePath(QStringLiteral("videos")).toStdString();
+        legacy.fullFrameCsvDelimiter = 2;
+        legacy.dataLoggingCsvDelimiter = 1;
+        legacy.recordingFrameRate = 12;
+        QFile f(docs.filePath(QString::fromLatin1(ircam::kSessionFileName.data(), qsizetype(ircam::kSessionFileName.size()))));
+        QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+        f.write(QByteArray::fromStdString(ircam::serializeSession(legacy)));
+        f.close();
+        SessionStore::importLegacy(docs.path());  // main(), before the app's parts read their settings
+        QSettings s;
+        QCOMPARE(s.value(QStringLiteral("captures/snapshotFolder")).toString(), docs.filePath(QStringLiteral("shots")));
+        QCOMPARE(s.value(QStringLiteral("captures/recordingFolder")).toString(), docs.filePath(QStringLiteral("videos")));
+        QCOMPARE(s.value(QStringLiteral("logging/folder")).toString(), docs.filePath(QStringLiteral("logs")));
+        QCOMPARE(s.value(QStringLiteral("captures/csvDelimiter")).toInt(), 2);
+        QCOMPARE(s.value(QStringLiteral("logging/delimiter")).toInt(), 1);
+        QCOMPARE(s.value(QStringLiteral("captures/recordingFps")).toInt(), 12);
+        QCOMPARE(s.value(QStringLiteral("logging/set2/color")).value<QColor>(), QColor(9, 9, 9));
+        LiveSession session;
+        StatusLog log;
+        MeasurementModel model(&session, &log);
+        SessionStore store(&session, &model, &log);
+        store.load();
+        const QStringList t = texts(log);
+        QVERIFY(t.contains(QStringLiteral("Session Configuration File Found.")));
+        QCOMPARE(t.last(), QStringLiteral("Session Configuration Set."));
+        QCOMPARE(session.livePalette(), 7);
+        QCOMPARE(session.dualPalette(), 3);
+        QVERIFY(!session.fixedAspect());
+        QVERIFY(!model.labelBackground());
+        QCOMPARE(model.property("maxColour").value<QColor>(), QColor(1, 2, 3));
+        SessionStore::importLegacy(docs.path());  // a second start: the port's own settings win
+        QCOMPARE(QSettings().value(QStringLiteral("session/livePalette")).toInt(), 7);
+    }
+
+    void aShortWindowsSessionFileIsReported() {
+        QTemporaryDir docs;
+        QFile f(docs.filePath(QStringLiteral("IRCAMApplicationPreset.txt")));
+        QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+        f.write("- IRCAM Thermal Viewer: Application Configuration Data -\n5\n");
+        f.close();
+        SessionStore::importLegacy(docs.path());
+        LiveSession session;
+        StatusLog log;
+        MeasurementModel model(&session, &log);
+        SessionStore store(&session, &model, &log);
+        store.load();
+        QVERIFY(texts(log).contains(QStringLiteral("Session Configuration File Is Empty Or Length Error!")));
+        QCOMPARE(session.livePalette(), 44);
+    }
+
+    void smoothingMethodAndCorruptValues() {
+        {
+            LiveSession session;
+            StatusLog log;
+            MeasurementModel model(&session, &log);
+            SessionStore store(&session, &model, &log);
+            store.load();
+            session.setSmoothUpscaleMode(2);
+            session.setUpscale(session.smoothUpscale());
+            store.save();
+        }
+        QSettings().setValue(QStringLiteral("session/dualPalette"), QStringLiteral("garbage"));
+        LiveSession session;
+        StatusLog log;
+        MeasurementModel model(&session, &log);
+        SessionStore store(&session, &model, &log);
+        store.load();
+        QCOMPARE(session.smoothUpscaleMode(), 2);
+        QCOMPARE(session.upscale(), session.smoothUpscale());
+        QCOMPARE(session.dualPalette(), 10);  // a non-number is ignored (not palette 0)
+    }
+
+    void theLastCameraIsPreselected() {  // ThermalCameraGUI: the saved camera index back in the list
+        const QStringList keys = {QStringLiteral("synthetic"), QStringLiteral("v4l2:a"), QStringLiteral("v4l2:b")};
+        QCOMPARE(SourceCatalog::preferredIndex(keys, QStringLiteral("v4l2:b")), 2);
+        QCOMPARE(SourceCatalog::preferredIndex(keys, QStringLiteral("v4l2:gone")), 1);  // the first real camera
+        QCOMPARE(SourceCatalog::preferredIndex(keys, QString()), 1);
+        QCOMPARE(SourceCatalog::preferredIndex({QStringLiteral("synthetic")}, QString()), 0);  // no camera plugged in
+        QCOMPARE(SourceCatalog::preferredIndex(keys, QStringLiteral("synthetic")), 0);  // chosen last time
     }
 };
 
