@@ -511,6 +511,13 @@ Decision: ADR-031; defects D38–D40.
   save snapshot, Z height scale; POP OUT.
 - **Next:** session presets; calibration (with HC-4); the remaining window, welcome and user-guide items.
 
+### Last session settings (2026-12-14, branch `port/session`)
+Design: `docs/superpowers/specs/2026-12-14-session-design.md`. Plan: `docs/superpowers/plans/2026-12-14-session.md`.
+Decision: ADR-032.
+- **Remembered across restarts:** the live and dual palettes, fixed aspect, enhanced resolution, full palette range
+  adjustment, the label background and every measurement colour (with the original's start-up messages).
+- **Next:** the welcome, about and user-guide windows; calibration (with HC-4).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

@@ -127,7 +127,7 @@ private slots:
 
     void init() {  // what one test turns on (an alarm, a logging set, RAW recording) must not run in the next
         QSettings s;
-        for (const char* group : {"alarms", "periodic", "logging", "captures", "plots"}) s.remove(QLatin1String(group));
+        for (const char* group : {"alarms", "periodic", "logging", "captures", "plots", "session"}) s.remove(QLatin1String(group));
     }
 
     void fitImageMatchesLiveView() {

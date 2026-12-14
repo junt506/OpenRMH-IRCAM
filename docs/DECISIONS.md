@@ -543,3 +543,17 @@ polygon modes, sizes, a Z height scale, a view reset and a snapshot. Design:
 
 **Consequences.** 40 more legacy handlers are ported (330 of 370).
 
+## ADR-032 — The last session's settings (2026-12-14)
+
+**Context.** The original saves its last session's settings at exit and sets them again at start
+(`RMH_Application_SaveSession.cpp`). The port already remembers the paths, CSV delimiters, recording frame rate and
+plot set colours with their features. Design: `docs/superpowers/specs/2026-12-14-session-design.md`.
+
+**Decision.** `SessionStore` (app) remembers the rest in QSettings (`session/*`): the live and dual palettes, fixed
+aspect, enhanced resolution, full palette range adjustment, the label background and every measurement colour (and
+the classic-colours switch). Saved at exit and whenever one changes (only when a value differs), set at start with
+the original's messages. Not saved: the camera index (found automatically), the temperature correction (the P2's
+connect reads the defaults over it, as the original), ultra resolution and the pop-up (not ported yet).
+
+**Consequences.** Choices survive a restart.
+
