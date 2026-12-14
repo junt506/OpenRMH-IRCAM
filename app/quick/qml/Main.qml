@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Window
 import IrcamUi
 
@@ -42,6 +43,10 @@ Window {
     function closeSecondaryWindows() {
         if (root.viewOptions && root.viewOptions.toolsUndocked) root.viewOptions.toolsWindowClosed();
         if (root.statistics) root.statistics.shown = false;
+        if (root.viewOptions) {
+            root.viewOptions.liveUndocked = false;
+            root.viewOptions.settingsUndocked = false;
+        }
     }
     onClosing: closeSecondaryWindows()
 
@@ -54,9 +59,16 @@ Window {
         }
     }
 
+    readonly property bool liveOut: root.viewOptions !== null && root.viewOptions.liveUndocked
+    readonly property bool settingsOut: root.viewOptions !== null && root.viewOptions.settingsUndocked
+    // MainGUI_KeyPress: the live view's hotkeys while it is open, here or popped out.
+    readonly property string hotkeyScreen: root.liveOut ? "live" : root.currentScreen
+
+    // The one live view: in the main window, or moved into its own window (LiveViewUndockButton).
     Viewfinder {
+        parent: root.liveOut ? liveWindow.contentItem : root.contentItem
         anchors.fill: parent
-        visible: root.currentScreen === "live"
+        visible: root.liveOut || root.currentScreen === "live"
         session: root.session
         statusLog: root.statusLog
         trackers: root.trackers
@@ -70,10 +82,13 @@ Window {
         histogram: root.histogram
     }
 
+    // The one camera (settings) screen: in the main window, or in its own window (ThermalCAMUndockButton).
     SettingsScreen {
+        objectName: "settingsScreen"
+        parent: root.settingsOut ? settingsWindow.contentItem : root.contentItem
         anchors.fill: parent
-        anchors.leftMargin: rail.docked ? rail.width : 0
-        visible: root.currentScreen === "settings"
+        anchors.leftMargin: !root.settingsOut && rail.docked ? rail.width : 0
+        visible: root.settingsOut || root.currentScreen === "settings"
         session: root.session
         statusLog: root.statusLog
         sources: root.sources
@@ -130,6 +145,75 @@ Window {
         help: root.help
     }
 
+    // Where the live view or the settings went, with DOCK to bring them back.
+    component UndockedNote: Rectangle {
+        id: note
+        property string what
+        property string prefix
+        signal dock()
+        anchors.fill: parent
+        anchors.leftMargin: rail.docked ? rail.width : 0
+        color: Theme.charcoal
+        Column {
+            anchors.centerIn: parent
+            spacing: 14
+            Text {
+                text: note.what + " IS IN ITS OWN WINDOW"
+                color: Theme.text
+                font.family: Theme.labelFont
+                font.pixelSize: 22
+                font.letterSpacing: 2
+            }
+            Button {
+                objectName: note.prefix + ".dock"
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "DOCK"
+                font.family: Theme.labelFont
+                onClicked: note.dock()
+            }
+        }
+    }
+    UndockedNote {
+        objectName: "live.undocked"
+        what: "THE LIVE VIEW"
+        prefix: "live"
+        visible: root.liveOut && root.currentScreen === "live"
+        onDock: root.viewOptions.liveUndocked = false
+    }
+    UndockedNote {
+        objectName: "settings.undocked"
+        what: "THE CAMERA SETTINGS"
+        prefix: "settings"
+        visible: root.settingsOut && root.currentScreen === "settings"
+        onDock: root.viewOptions.settingsUndocked = false
+    }
+
+    Window {
+        id: liveWindow
+        objectName: "liveWindow"
+        readonly property string currentScreen: "live"  // the hotkeys act here, as in the original's live view form
+        title: qsTr("IRCAM Thermal Viewer - Live View")
+        width: 1000
+        height: 700
+        color: Theme.charcoal
+        transientParent: null
+        visible: root.liveOut
+        // LiveViewStream_FormClosing: hidden, and the docking flags cleared: back in the main window.
+        onClosing: root.viewOptions.liveUndocked = false
+    }
+
+    Window {
+        id: settingsWindow
+        objectName: "settingsWindow"
+        title: qsTr("IRCAM Thermal Viewer - Thermal Camera")
+        width: 900
+        height: 800
+        color: Theme.charcoal
+        transientParent: null
+        visible: root.settingsOut
+        onClosing: root.viewOptions.settingsUndocked = false  // ThermalCameraGUI_FormClosing
+    }
+
     PendingScreen {
         anchors.fill: parent
         anchors.leftMargin: rail.docked ? rail.width : 0
@@ -145,6 +229,7 @@ Window {
 
     Rail {
         id: rail
+        z: 10  // above the screens, also once one comes back from its own window (it is then the last child)
         height: parent.height
         docked: root.currentScreen !== "live"
         currentScreen: root.currentScreen

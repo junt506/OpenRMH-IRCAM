@@ -36,8 +36,10 @@ bool HotkeyFilter::eventFilter(QObject* watched, QEvent* event) {
         emit railToggleRequested();
         return true;
     }
-    // isLiveViewStreamFormOpen || isTempMeasurementsFormOpen || isSurfacePlotFormOpen.
-    const QString screen = window_->property("currentScreen").toString();
+    // isLiveViewStreamFormOpen || isTempMeasurementsFormOpen || isSurfacePlotFormOpen. A window may say which screen
+    // its keys are for (hotkeyScreen: the main window while the live view is popped out, as MainGUI_KeyPress).
+    const QVariant forScreen = window_->property("hotkeyScreen");
+    const QString screen = forScreen.isValid() ? forScreen.toString() : window_->property("currentScreen").toString();
     if (screen != QStringLiteral("live") && screen != QStringLiteral("3d") && screen != QStringLiteral("plots")) return false;
     // Hold B to compare with the original processing (design 2026-12-12 Part C).
     if (key->key() == Qt::Key_B && (event->type() == QEvent::KeyRelease || key->modifiers() == Qt::NoModifier)) {

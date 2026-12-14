@@ -105,15 +105,27 @@ bool ViewfinderApp::load() {
                 QTimer::singleShot(3000, Qt::PreciseTimer, window_, [this] { window_->setProperty("showSplash", false); });
         });
     }
-    auto* hotkeys = new HotkeyFilter(window_, &tools_, window_);
-    connect(hotkeys, &HotkeyFilter::railToggleRequested, window_, [this] {
-        if (QObject* rail = window_->findChild<QObject*>(QStringLiteral("rail"))) QMetaObject::invokeMethod(rail, "toggle");
-    });
-    connect(hotkeys, &HotkeyFilter::undoRequested, &undo_, &UndoHistory::undo);
-    connect(hotkeys, &HotkeyFilter::redoRequested, &undo_, &UndoHistory::redo);
-    connect(hotkeys, &HotkeyFilter::compareRequested, &session_, &LiveSession::setCompareOriginal);
-    connect(hotkeys, &HotkeyFilter::trackingToggleRequested, &tracking_, [this] { tracking_.setEnabled(!tracking_.enabled()); });
-    hotkeys_ = hotkeys;
+    // The hotkeys: in the main window (MainGUI_KeyPress) and in the live view's own window when it is popped out
+    // (LiveViewStream_KeyPress; that window's currentScreen is always "live").
+    auto install = [this](QQuickWindow* w, bool rail) {
+        auto* hotkeys = new HotkeyFilter(w, &tools_, w);
+        if (rail)
+            connect(hotkeys, &HotkeyFilter::railToggleRequested, window_, [this] {
+                if (QObject* r = window_->findChild<QObject*>(QStringLiteral("rail"))) QMetaObject::invokeMethod(r, "toggle");
+            });
+        connect(hotkeys, &HotkeyFilter::undoRequested, &undo_, &UndoHistory::undo);
+        connect(hotkeys, &HotkeyFilter::redoRequested, &undo_, &UndoHistory::redo);
+        connect(hotkeys, &HotkeyFilter::compareRequested, &session_, &LiveSession::setCompareOriginal);
+        connect(hotkeys, &HotkeyFilter::trackingToggleRequested, &tracking_, [this] { tracking_.setEnabled(!tracking_.enabled()); });
+        return hotkeys;
+    };
+    hotkeys_ = install(window_, true);
+    if (auto* live = window_->findChild<QQuickWindow*>(QStringLiteral("liveWindow"))) install(live, false);
+    // MainGUI_FormClosing: the session's settings saved (RMH_Application_SaveLastSessionConfigToFile).
+    connect(window_, &QQuickWindow::closing, this, [this] { lastSession_.save(); });
+    // MainGUI_Shown.
+    log_.writeLine("Sellect A Thermal Camera Or Mode, In The Settings Menu, & Press The 'Connect' or 'Open File' Button.",
+                   StatusType::Normal);
     return true;
 }
 
@@ -139,15 +151,18 @@ void ViewfinderApp::performAction(int action) {
 // toasts, the rail; for the panel also the status pill and the B badge) and, unless included, the colour bar are made
 // transparent for the grab only: grabWindow renders off screen, so nothing flickers. Null when the live screen is not showing.
 QImage ViewfinderApp::grab(CaptureController::GrabArea area, bool withColourBar) {
-    if (!window_ || !window_->isVisible() || window_->property("currentScreen").toString() != QStringLiteral("live")) return {};
+    if (!window_) return {};
     auto* target = window_->findChild<QQuickItem*>(area == CaptureController::Panel ? QStringLiteral("liveArea") : QStringLiteral("liveScreen"));
-    if (!target || target->width() < 2 || target->height() < 2) return {};
+    // The live view where it is: the main window's live screen, or its own window when popped out.
+    QQuickWindow* shown = target ? target->window() : nullptr;
+    if (!shown || !shown->isVisible() || shown->property("currentScreen").toString() != QStringLiteral("live")) return {};
+    if (!target->isVisible() || target->width() < 2 || target->height() < 2) return {};
     // Transparent, not invisible: hiding an item would take the mouse from it, so a click in progress on the rail (the
     // Recording tool that stops an As seen recording) would be lost. A C++ opacity write neither breaks the QML
     // bindings nor runs the Behaviors, and it is restored before the next frame is drawn on screen.
     QList<QPair<QPointer<QQuickItem>, qreal>> hidden;
     auto hide = [&](const QString& name) {
-        auto* item = window_->findChild<QQuickItem*>(name);
+        auto* item = window_->findChild<QQuickItem*>(name);  // the rail and toasts are the main window's
         if (item && item->isVisible() && item->opacity() > 0.0) {
             hidden << qMakePair(QPointer<QQuickItem>(item), item->opacity());
             item->setOpacity(0.0);
@@ -161,11 +176,11 @@ QImage ViewfinderApp::grab(CaptureController::GrabArea area, bool withColourBar)
         hide(QStringLiteral("compareBadge"));
     }
     if (!withColourBar) hide(QStringLiteral("temperatureTape"));
-    const QImage full = window_->grabWindow();
+    const QImage full = shown->grabWindow();
     for (const auto& [item, opacity] : hidden)
         if (item) item->setOpacity(opacity);
     if (full.isNull()) return {};
-    const qreal dpr = full.devicePixelRatio() > 0 ? full.devicePixelRatio() : window_->effectiveDevicePixelRatio();
+    const qreal dpr = full.devicePixelRatio() > 0 ? full.devicePixelRatio() : shown->effectiveDevicePixelRatio();
     const QRectF r = target->mapRectToScene(QRectF(0, 0, target->width(), target->height()));
     const QRect pixels(qRound(r.x() * dpr), qRound(r.y() * dpr), qRound(r.width() * dpr), qRound(r.height() * dpr));
     QImage out = full.copy(pixels);

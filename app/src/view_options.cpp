@@ -166,4 +166,16 @@ void ViewOptions::setSharpeningDeviation(double v) {
     emit changed();
 }
 
+void ViewOptions::setLiveUndocked(bool on) {
+    if (on == liveUndocked_) return;
+    liveUndocked_ = on;
+    emit changed();
+}
+
+void ViewOptions::setSettingsUndocked(bool on) {
+    if (on == settingsUndocked_) return;
+    settingsUndocked_ = on;
+    emit changed();
+}
+
 }  // namespace ircam::app

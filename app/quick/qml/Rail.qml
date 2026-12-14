@@ -109,6 +109,22 @@ Item {
                         font.letterSpacing: 1.5
                     }
                     MouseArea { anchors.fill: parent; onClicked: rail.screenChosen(entry.modelData.name) }
+                    // LiveViewUndockButton / ThermalCAMUndockButton: the screen in its own window.
+                    Button {
+                        objectName: "screen." + entry.modelData.name + ".undock"
+                        visible: entry.modelData.name === "live" || entry.modelData.name === "settings"
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 24
+                        text: "POP OUT"
+                        font.family: Theme.labelFont
+                        font.pixelSize: 11
+                        onClicked: {
+                            if (!rail.options) return;
+                            if (entry.modelData.name === "live") rail.options.liveUndocked = true;
+                            else rail.options.settingsUndocked = true;
+                        }
+                    }
                 }
             }
 
