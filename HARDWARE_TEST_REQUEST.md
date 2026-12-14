@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Camera check: snapshots, recording, playback, alarms, logging, plots, emissivity, statistics, colour bar menu and Fit (≈ 25 min, no sudo)
+# Camera check: snapshots, recording, playback, alarms, logging, plots, emissivity, statistics, colour bar menu, histogram and Fit (≈ 26 min, no sudo)
 
 > The earlier cable check is no longer needed: the owner found a cable that works (2026-12-11). HC-0 and HC-1
 > passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`. The tracking check
@@ -109,6 +109,12 @@ not a port bug. "Always In Front" may do nothing on some Wayland desktops.
    only the edges show; Disable.
 3. Toggle Tools Panel Visibility hides the tools in the side panel; Undock Tools Panel opens them in their own window.
 
+## 11. Histogram (≈ 1 min)
+
+Press **6** on the live screen: a narrow histogram appears left of the temperature tape, coloured like the palette.
+Hold your hand in view: bars grow at the top (warm). Right click it: try Number Of Bins → 32, and Histogram Source →
+ROI 1 Area after adding an ROI (7). Press 6 again to hide it.
+
 ## What to tell me
 
 - Did every file save, and open?
@@ -120,6 +126,7 @@ not a port bug. "Always In Front" may do nothing on some Wayland desktops.
 - Emissivity: which way did the reading move, and how far from the thermometer was it at 0.98 and at the water value?
 - Statistics: did the window open and update, at about 25 FPS?
 - Colour bar menu: did Manual / the range dialog and the sharpening options work as described?
+- Histogram: did it show and follow the scene?
 
 **Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
 what you see.

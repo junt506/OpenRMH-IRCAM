@@ -505,3 +505,23 @@ colour bar visibility, the two sharpening dialogs and Edge Focus Assist. Design:
 
 **Consequences.** 34 more legacy handlers are ported (260 of 370).
 
+## ADR-030 — The live view histogram (2026-12-14)
+
+**Context.** The original's histogram tool (hotkey 6) shows a 100 px panel beside the colour bar, binned every frame
+from a line, the whole image, the zoom box or an ROI over the colour bar's range, with its own right-click menu.
+Design: `docs/superpowers/specs/2026-12-14-histogram-design.md`.
+
+**Decision.**
+- **`HistogramModel`** (app) bins with the core's histogramRaw / histogramTemperature / histogramLine, the range per
+  colour bar mode as the original (raw in Auto; the bar's manual ends; the frame's max / min for the other end in
+  Manual High / Low), and paints as the original (bars from the right, the highest bin on top, the palette's hot end
+  on top unless inverted). The zoom box counts only with the split view on, as the original's zoom pixels.
+- **`HistogramView`** in a panel left of the temperature tape; `HistogramMenu.qml` with the original's items.
+- While stopped, it re-bins the frozen frame on every change (source, bins, elements, unit), as the original's loop.
+- A missing element, the zoom box with the split view off, or an element deleted while shown gives an empty panel
+  (the original binned stale buffers); "Use Dual Palette" with the dual palette off uses the full dual palette (the
+  original's formatted dual table was stale, all black at start-up). With Clear View on (port-only), the Auto bins
+  span the raw extremes while the bar uses the robust ones, as the original's range.
+
+**Consequences.** 30 more legacy handlers are ported (290 of 370).
+

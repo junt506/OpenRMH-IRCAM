@@ -41,6 +41,7 @@ ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     tools_.setCaptures(&captures_);
     tools_.setAutomation(&periodic_, &logger_);
     tools_.setStatistics(&statistics_);
+    tools_.setHistogram(&histogram_);
     alarms_.setActionHandler([this](int action) { performAction(action); });
     periodic_.setActionHandler([this](int action) { performAction(action); });
     captures_.setGrabber([this](CaptureController::GrabArea area, bool withColourBar, std::function<void(const QImage&)> done) {
@@ -78,6 +79,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("cameraConfig"), QVariant::fromValue(&cameraConfig_)},
         {QStringLiteral("statistics"), QVariant::fromValue(&statistics_)},
         {QStringLiteral("viewOptions"), QVariant::fromValue(&viewOptions_)},
+        {QStringLiteral("histogram"), QVariant::fromValue(&histogram_)},
     });
     engine_->loadFromModule("IrcamUi", "Main");
     if (engine_->rootObjects().isEmpty()) return false;

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 #include "tool_controller.h"
 
+#include "histogram_model.h"
 #include "statistics_model.h"
 
 #include "capture_controller.h"
@@ -30,7 +31,7 @@ constexpr Spec kSpecs[ToolController::ToolCount] = {
     {"CenterTempTrackButton", "Track Center Temperature\nHotKey: 3", true},
     {"AddTempMeasButton", "Add Temperature Measurement\nHotKey: 4", true},
     {"AddTempSpecLineButton", "Add Temperature Spectrum Line\nHotKey: 5", true},
-    {"ShowLineHistButton", "Show Live View Histogram\nHotKey: 6", false},
+    {"ShowLineHistButton", "Show Live View Histogram\nHotKey: 6", true},
     {"AddROIMeasButton", "Add Region Of Interest\nAdjustable Box\nHotKey: 7", true},
     {"CursorTempTrackButton", "Track Mouse Cursor \nTemperature\nHotKey: 8", true},
     {"DualColorPaletteButton", "Toggle Live View\nDual Color Palette Box\nHotKey: 9", true},
@@ -66,13 +67,20 @@ bool ToolController::ported(int tool) const {
     const bool needsModel = tool == AddSpot || tool == AddLine || tool == AddRoi || tool == CursorTrack;
     const bool needsCaptures = tool == Snapshot || tool == ScreenCapture || tool == Recording || tool == SaveCsv;
     return (!needsModel || measurements_ != nullptr) && (!needsCaptures || captures_ != nullptr) && (tool != PeriodicTrigger || periodic_ != nullptr) &&
-           (tool != Statistics || statistics_ != nullptr);
+           (tool != Statistics || statistics_ != nullptr) && (tool != Histogram || histogram_ != nullptr);
 }
 
 void ToolController::setCaptures(CaptureController* captures) {
     if (captures_) disconnect(captures_, nullptr, this, nullptr);
     captures_ = captures;
     if (captures_) connect(captures_, &CaptureController::recordingChanged, this, &ToolController::changed);
+    emit changed();
+}
+
+void ToolController::setHistogram(HistogramModel* histogram) {
+    if (histogram_) disconnect(histogram_, nullptr, this, nullptr);
+    histogram_ = histogram;
+    if (histogram_) connect(histogram_, &HistogramModel::changed, this, &ToolController::changed);
     emit changed();
 }
 
@@ -123,6 +131,7 @@ QColor ToolController::border(int tool) const {
         case DualPalette: return on(s.dualPaletteEnabled());
         case Recording: return captures_ && captures_->recording() ? QColor(Qt::red) : kIdle;  // red while recording
         case PeriodicTrigger: return on(periodic_ && periodic_->running());
+        case Histogram: return on(histogram_ && histogram_->enabled());  // RMH_ThermalViewer_EnableLiveViewHistogram
         case CursorTrack: return on(measurements_ && measurements_->cursorEnabled());
         case AddSpot: case AddLine: case AddRoi: {
             if (!measurements_) return kIdle;
@@ -164,6 +173,7 @@ void ToolController::press(int tool) {
         case SaveCsv: captures_->saveTemperatures(); break;        // ..._SaveFullFrameTemperatureDataToCSVFile
         case PeriodicTrigger: periodic_->toggle(); break;          // PeriodicTimerTriggerButton_Click
         case Statistics: statistics_->open(); break;               // ShowLiveViewStatisticsButton_Click
+        case Histogram: histogram_->toggle(); break;               // ShowLineHistButton_Click
         default: break;
     }
     emit changed();
@@ -220,6 +230,7 @@ bool ToolController::hotKey(const QString& key) {
         case '3': press(CentreTrack); return true;
         case '4': press(AddSpot); return true;
         case '5': press(AddLine); return true;
+        case '6': press(Histogram); return true;
         case '7': press(AddRoi); return true;
         case '8': press(CursorTrack); return true;
         case '9': press(DualPalette); return true;
@@ -242,7 +253,6 @@ bool ToolController::hotKey(const QString& key) {
             if (logger_) logger_->stop();
             return true;
         // Hotkeys of features not ported yet: taken, so they do nothing else.
-        case '6':
         case 'Q': case 'T': case 'U':
             return true;
         default: return false;

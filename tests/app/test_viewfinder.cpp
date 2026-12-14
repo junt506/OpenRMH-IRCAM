@@ -2585,6 +2585,71 @@ private slots:
         QTRY_VERIFY(!find<QQuickWindow>(app, "toolsWindow")->isVisible());
     }
 
+    // The live view histogram (histogram design 2026-12-14).
+    void histogramToolPanelAndMenu() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        auto* panel = find<QQuickItem>(app, "histogramPanel");
+        QVERIFY(panel);
+        QVERIFY(!panel->isVisible());
+        QVERIFY(app.tools().ported(ircam::app::ToolController::Histogram));
+        app.tools().press(ircam::app::ToolController::Histogram);
+        QTRY_VERIFY(panel->isVisible());
+        QCOMPARE(app.tools().border(ircam::app::ToolController::Histogram), QColor(Qt::green));  // Lime
+        QTRY_VERIFY_WITH_TIMEOUT(!app.histogram().counts().empty(), 3000);
+        QTest::keyClick(app.window(), Qt::Key_6);  // hotkey 6
+        QTRY_VERIFY(!panel->isVisible());
+        QTest::keyClick(app.window(), Qt::Key_6);
+        QTRY_VERIFY(panel->isVisible());
+        const auto trigger = [&](const QString& name) {
+            auto* item = app.window()->findChild<QObject*>(name);
+            QVERIFY2(item, qPrintable(name));
+            QVERIFY(QMetaObject::invokeMethod(item, "triggered"));
+        };
+        // Line / ROI items follow their elements; Zoom Window follows the split view (the original's enabling).
+        auto* line1 = app.window()->findChild<QObject*>(QStringLiteral("histogramMenu.line1SpectrumToolStripMenuItem"));
+        auto* roi1 = app.window()->findChild<QObject*>(QStringLiteral("histogramMenu.rOI1AreaToolStripMenuItem"));
+        auto* zoom = app.window()->findChild<QObject*>(QStringLiteral("histogramMenu.liveViewToolStripMenuItem"));
+        QVERIFY(line1 && roi1 && zoom);
+        QVERIFY(!line1->property("enabled").toBool());
+        QVERIFY(!roi1->property("enabled").toBool());
+        QVERIFY(!zoom->property("enabled").toBool());
+        app.measurements().add(1);
+        app.measurements().add(2);
+        app.session().setSplitView(true);
+        QTRY_VERIFY(line1->property("enabled").toBool());
+        QVERIFY(roi1->property("enabled").toBool());
+        QVERIFY(zoom->property("enabled").toBool());
+        app.measurements().remove(1, 0);
+        QTRY_VERIFY(!line1->property("enabled").toBool());
+        trigger(QStringLiteral("histogramMenu.toolStripMenuItem18"));  // 4 Bins
+        QCOMPARE(app.histogram().bins(), 4);
+        trigger(QStringLiteral("histogramMenu.toolStripMenuItem11"));  // 512 Bins
+        QCOMPARE(app.histogram().bins(), 512);
+        trigger(QStringLiteral("histogramMenu.rOI3AreaToolStripMenuItem"));
+        QCOMPARE(app.histogram().source(), 12);
+        trigger(QStringLiteral("histogramMenu.line2SpectrumToolStripMenuItem"));
+        QCOMPARE(app.histogram().source(), 1);
+        trigger(QStringLiteral("histogramMenu.liveViewToolStripMenuItem"));  // Zoom Window
+        QCOMPARE(app.histogram().source(), 6);
+        trigger(QStringLiteral("histogramMenu.toolStripMenuItem1"));  // Live View Spectrum
+        QCOMPARE(app.histogram().source(), 5);
+        trigger(QStringLiteral("histogramMenu.showFullPaletteToolStripMenuItem"));
+        QVERIFY(!app.histogram().ranged());
+        trigger(QStringLiteral("histogramMenu.ShowRangedPaletteToolStripMenuItem1"));
+        QVERIFY(app.histogram().ranged());
+        trigger(QStringLiteral("histogramMenu.useDualPaletteToolStripMenuItem"));
+        QVERIFY(app.histogram().dual());
+        trigger(QStringLiteral("histogramMenu.useLiveViewPaletteToolStripMenuItem"));
+        QVERIFY(!app.histogram().dual());
+        QTest::mouseClick(app.window(), Qt::RightButton, {}, panel->mapToScene(QPointF(panel->width() / 2, panel->height() / 2)).toPoint());
+        QObject* menu = nullptr;
+        QTRY_VERIFY((menu = find<QObject>(app, "histogramMenu")) && menu->property("visible").toBool());
+        app.session().close();
+    }
+
     void pTogglesPeriodicTriggers() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
