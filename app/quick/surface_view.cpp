@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+#include "surface_view.h"
+
+#include <algorithm>
+
+#include <QOpenGLContext>
+#include <QOpenGLFramebufferObject>
+#include <QOpenGLFramebufferObjectFormat>
+#include <QOpenGLFunctions_3_3_Core>
+#include <QOpenGLVersionFunctionsFactory>
+#include <QQuickOpenGLUtils>
+
+namespace ircam::app {
+namespace {
+
+const char* kVertex = R"(#version 330 core
+layout(location = 0) in vec3 position;
+layout(location = 1) in vec3 colour;
+uniform mat4 mvp;
+out vec3 c;
+void main() { c = colour; gl_Position = mvp * vec4(position, 1.0); })";
+
+const char* kFragment = R"(#version 330 core
+in vec3 c;
+out vec4 fragment;
+void main() { fragment = vec4(c, 1.0); })";
+
+class SurfaceRenderer final : public QQuickFramebufferObject::Renderer {
+public:
+    ~SurfaceRenderer() override {
+        if (gl_ && vao_) {
+            gl_->glDeleteVertexArrays(1, &vao_);
+            gl_->glDeleteBuffers(1, &vbo_);
+            gl_->glDeleteProgram(program_);
+        }
+    }
+
+    QOpenGLFramebufferObject* createFramebufferObject(const QSize& size) override {
+        QOpenGLFramebufferObjectFormat format;
+        format.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);  // the original's depth test
+        fbSize_ = size;
+        return new QOpenGLFramebufferObject(size, format);
+    }
+
+    void synchronize(QQuickFramebufferObject* item) override {
+        auto* self = static_cast<SurfaceView*>(item);
+        SurfaceModel* m = self->model();
+        itemSize_ = QSizeF(item->width(), item->height());
+        if (!m) return;
+        view_ = m->view();
+        mode_ = m->polygonMode();
+        pointSize_ = m->pointSize();
+        lineSize_ = m->lineSize();
+        const float z = m->maxZHeight();
+        const SurfaceModel::Data& d = m->data();
+        if (d.serial != serial_ || z != maxZ_ || itemSize_.height() != meshHeight_) {
+            serial_ = d.serial;
+            maxZ_ = z;
+            meshHeight_ = itemSize_.height();
+            mesh_ = d.width ? surfaceMesh(d.rgb.data(), d.raw.data(), d.width, d.height, d.rawMax, d.rawMin, float(meshHeight_), maxZ_)
+                            : std::vector<float>();
+            meshDirty_ = true;
+        }
+    }
+
+    void render() override {
+        if (!gl_) {
+            gl_ = QOpenGLVersionFunctionsFactory::get<QOpenGLFunctions_3_3_Core>(QOpenGLContext::currentContext());
+            if (gl_) init();
+        }
+        if (!gl_) return;
+        gl_->glViewport(0, 0, fbSize_.width(), fbSize_.height());
+        gl_->glClearColor(0.13725f, 0.13725f, 0.13725f, 1.0f);  // RMH_OpenGL_Init
+        gl_->glClearDepth(1.0);
+        gl_->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        if (!mesh_.empty() && program_ && itemSize_.width() > 0 && itemSize_.height() > 0) {
+            if (meshDirty_) {
+                gl_->glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+                gl_->glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(mesh_.size() * sizeof(float)), mesh_.data(), GL_DYNAMIC_DRAW);
+                meshDirty_ = false;
+            }
+            const auto mvp = surfaceMvp(float(itemSize_.width()), float(itemSize_.height()), view_);
+            gl_->glEnable(GL_DEPTH_TEST);
+            gl_->glDepthFunc(GL_LESS);
+            gl_->glUseProgram(program_);
+            gl_->glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, mvp.data());
+            gl_->glBindVertexArray(vao_);
+            // RMH_OpenGL_SetSurfacePlotPolygonMode: points or lines at their sizes (within the driver's range), or fill.
+            if (mode_ == 0) {
+                gl_->glPolygonMode(GL_FRONT_AND_BACK, GL_POINT);
+                gl_->glPointSize(float(pointSize_));
+            } else if (mode_ == 1) {
+                gl_->glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+                GLfloat range[2] = {1.0f, 1.0f};
+                gl_->glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, range);
+                gl_->glLineWidth(std::clamp(float(lineSize_), range[0], range[1]));
+            }
+            gl_->glDrawArrays(GL_TRIANGLES, 0, GLsizei(mesh_.size() / 6));
+            gl_->glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+            gl_->glLineWidth(1.0f);
+            gl_->glPointSize(1.0f);
+            gl_->glBindVertexArray(0);
+            gl_->glUseProgram(0);
+            gl_->glDisable(GL_DEPTH_TEST);
+        }
+        QQuickOpenGLUtils::resetOpenGLState();
+    }
+
+private:
+    void init() {
+        const auto shader = [&](GLenum type, const char* src) {
+            const GLuint s = gl_->glCreateShader(type);
+            gl_->glShaderSource(s, 1, &src, nullptr);
+            gl_->glCompileShader(s);
+            return s;
+        };
+        const GLuint vs = shader(GL_VERTEX_SHADER, kVertex), fs = shader(GL_FRAGMENT_SHADER, kFragment);
+        program_ = gl_->glCreateProgram();
+        gl_->glAttachShader(program_, vs);
+        gl_->glAttachShader(program_, fs);
+        gl_->glLinkProgram(program_);
+        gl_->glDeleteShader(vs);
+        gl_->glDeleteShader(fs);
+        GLint ok = 0;
+        gl_->glGetProgramiv(program_, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            gl_->glDeleteProgram(program_);
+            program_ = 0;
+            return;
+        }
+        mvpLocation_ = gl_->glGetUniformLocation(program_, "mvp");
+        gl_->glGenVertexArrays(1, &vao_);
+        gl_->glGenBuffers(1, &vbo_);
+        gl_->glBindVertexArray(vao_);
+        gl_->glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+        gl_->glEnableVertexAttribArray(0);
+        gl_->glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
+        gl_->glEnableVertexAttribArray(1);
+        gl_->glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), reinterpret_cast<void*>(3 * sizeof(float)));
+        gl_->glBindVertexArray(0);
+    }
+
+    QOpenGLFunctions_3_3_Core* gl_ = nullptr;
+    GLuint program_ = 0, vao_ = 0, vbo_ = 0;
+    GLint mvpLocation_ = -1;
+    QSize fbSize_;
+    QSizeF itemSize_;
+    SurfaceViewState view_;
+    int mode_ = 2, pointSize_ = 1, lineSize_ = 1;
+    float maxZ_ = -1.0f;
+    double meshHeight_ = -1.0;
+    std::uint64_t serial_ = ~std::uint64_t(0);
+    std::vector<float> mesh_;
+    bool meshDirty_ = false;
+};
+
+}  // namespace
+
+SurfaceView::SurfaceView(QQuickItem* parent) : QQuickFramebufferObject(parent) {}
+
+QQuickFramebufferObject::Renderer* SurfaceView::createRenderer() const { return new SurfaceRenderer(); }
+
+void SurfaceView::setModel(SurfaceModel* model) {
+    if (model_ == model) return;
+    disconnect(updated_);
+    model_ = model;
+    if (model_) updated_ = connect(model_, &SurfaceModel::updated, this, [this] { update(); });
+    emit modelChanged();
+    update();
+}
+
+}  // namespace ircam::app

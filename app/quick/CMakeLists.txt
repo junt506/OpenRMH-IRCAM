@@ -9,6 +9,7 @@ add_library(ircam_quick STATIC
     temperature_tape_item.h temperature_tape_item.cpp
     plot_view.h plot_view.cpp
     histogram_view.h histogram_view.cpp
+    surface_view.h surface_view.cpp
     thermal_image_item.h thermal_image_item.cpp
     tracker_model.h tracker_model.cpp
     hotkey_filter.h hotkey_filter.cpp
