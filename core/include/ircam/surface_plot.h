@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The 3D surface plot's geometry from the author's OpenGL surface plot (src/RMH_OpenGL_SurfacePlot.h), without GL:
+// the mesh (one quad per pixel in its colour, corner heights from the raw frame) and the projection / view / model
+// matrices the original built with gluPerspective, gluLookAt, glTranslatef and glRotatef. D38–D40 fixed (surface
+// design 2026-12-14): every pixel is drawn, and the Z scale menu's "+60%" and "0%" have their intended values.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace ircam {
+
+// The view the mouse moves (SurfacePlotX/Y/ZTranstaledPos, SurfacePlotXAngle / YAngle / YXAngle); all 0 by default.
+struct SurfaceViewState {
+    float x = 0, y = 0, z = 0;
+    float xAngle = 0, yAngle = 0, yxAngle = 0;
+};
+
+// Two triangles per pixel quad, six floats per vertex (x y z r g b). The mesh is (w / h) * panelHeight wide and
+// panelHeight high, centred; corner heights z = (raw - rawMin) * 1 / ((rawMax - rawMin) / (panelHeight * maxZHeight)),
+// drawn at -z (0 for a flat frame); colours are RGB16 / 65536. The last row / column repeat their neighbours' heights.
+std::vector<float> surfaceMesh(const std::uint16_t* rgb16, const std::uint16_t* raw, unsigned w, unsigned h, float rawMax,
+                               float rawMin, float panelHeight, float maxZHeight);
+
+// projection * lookAt * model, column-major, for a panel W x H.
+std::array<float, 16> surfaceMvp(float W, float H, const SurfaceViewState& view);
+
+// "Surface Z Height Scale": 21 entries, -90% .. +90% (SurfacePlotMaxZHeight); index 4 is the default 0.5.
+int surfaceZScaleCount();
+float surfaceZScale(int index);
+std::string surfaceZScaleLabel(int index);
+
+}  // namespace ircam
