@@ -61,6 +61,8 @@ Window {
 
     readonly property bool liveOut: root.viewOptions !== null && root.viewOptions.liveUndocked
     readonly property bool settingsOut: root.viewOptions !== null && root.viewOptions.settingsUndocked
+    // MainGUI_KeyPress: the live view's hotkeys while it is open, here or popped out.
+    readonly property string hotkeyScreen: root.liveOut ? "live" : root.currentScreen
 
     // The one live view: in the main window, or moved into its own window (LiveViewUndockButton).
     Viewfinder {
@@ -227,6 +229,7 @@ Window {
 
     Rail {
         id: rail
+        z: 10  // above the screens, also once one comes back from its own window (it is then the last child)
         height: parent.height
         docked: root.currentScreen !== "live"
         currentScreen: root.currentScreen

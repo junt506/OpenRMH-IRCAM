@@ -23,6 +23,7 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <QDir>
+#include <QSet>
 #include <QImage>
 #include <QTemporaryDir>
 #include <QSettings>
@@ -2981,15 +2982,67 @@ private slots:
         auto* area = find<QQuickItem>(app, "liveArea");
         const qreal dpr = popOut->devicePixelRatio();
         QCOMPARE(shot.size(), QSize(int(area->width() * dpr), int(area->height() * dpr)));  // not the fallback picture
+        // MainGUI_KeyPress: while the live view is out, the main window passes the hotkeys on too.
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        QTest::keyClick(app.window(), Qt::Key_H);
+        QTRY_VERIFY(!app.session().running());
+        QTest::keyClick(app.window(), Qt::Key_H);
+        QTRY_VERIFY(app.session().running());
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        // The rail stays on top of the live view once it is back (the left edge is the rail's).
+        // The rail stays usable over the live view: open, its SETTINGS row takes a click (nothing covers it).
+        auto railOnTop = [&] {
+            const QString was = app.window()->property("currentScreen").toString();
+            app.window()->setProperty("currentScreen", QStringLiteral("live"));
+            auto* r = find<QQuickItem>(app, "rail");
+            r->setProperty("open", true);
+            auto* row = find<QQuickItem>(app, "screen.settings");
+            if (!QTest::qWaitFor([&] { return row->mapToScene(QPointF(0, 0)).x() >= 0; }, 2000)) return false;  // slid in
+            QTest::qWait(400);
+            // Drawn on top: the rail's panel colour (20, 21, 19) at its row, not the image.
+            const QImage g = app.window()->grabWindow();
+            const double gdpr = g.width() / double(app.window()->width());
+            const QPointF c = row->mapToScene(QPointF(row->width() / 2, 2));  // above the label and the POP OUT button
+            const QColor seen(g.pixel(int(c.x() * gdpr), int(c.y() * gdpr)));
+            if (std::abs(seen.red() - 20) > 4 || std::abs(seen.green() - 21) > 4 || std::abs(seen.blue() - 19) > 4) {
+                qWarning() << "the rail is covered:" << seen;
+                return false;
+            }
+            click(app, row);
+            const bool ok = QTest::qWaitFor([&] { return app.window()->property("currentScreen").toString() == QStringLiteral("settings"); }, 1000);
+            app.window()->setProperty("currentScreen", was);
+            r->setProperty("open", false);
+            return ok;
+        };
+        QVERIFY(railOnTop());
         // DOCK brings it back; so does closing the window.
         QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "live.dock"), "clicked"));
         QTRY_VERIFY(live->window() == app.window());
         QVERIFY(!app.viewOptions().liveUndocked());
         QTRY_VERIFY(!popOut->isVisible());
+        QVERIFY(railOnTop());
         app.viewOptions().setLiveUndocked(true);
         QTRY_VERIFY(popOut->isVisible() && live->window() == popOut);
         popOut->close();
         QTRY_VERIFY(!app.viewOptions().liveUndocked() && live->window() == app.window());
+        QVERIFY(railOnTop());
+        // Out again after the user closed it: the image is drawn there (not an empty frame).
+        app.viewOptions().setLiveUndocked(true);
+        QTRY_VERIFY(popOut->isVisible() && live->window() == popOut);
+        QVERIFY(QTest::qWaitForWindowExposed(popOut));
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        QTest::qWait(200);
+        const QImage drawn = popOut->grabWindow();
+        const qreal pdpr = drawn.width() / double(popOut->width());
+        QSet<QRgb> colours;
+        for (int i = 1; i < 10; i++) {
+            const QPointF c = image->mapToScene(image->imageToItem(25.6 * i, 96));
+            colours.insert(drawn.pixel(int(c.x() * pdpr), int(c.y() * pdpr)));
+        }
+        QVERIFY2(colours.size() >= 4, qPrintable(QString::number(colours.size())));  // the synthetic scene's gradient
+        app.viewOptions().setLiveUndocked(false);
+        QTRY_VERIFY(live->window() == app.window());
+        QVERIFY(railOnTop());
         app.session().close();
         QSettings().remove(QStringLiteral("captures"));
     }
@@ -3014,8 +3067,8 @@ private slots:
     void startUpLineAndClosingSaves() {  // MainGUI_Shown, MainGUI_FormClosing
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
-        QVERIFY(app.statusLog().lines().back().text ==
-                QStringLiteral("Sellect A Thermal Camera Or Mode, In The Settings Menu, & Press The 'Connect' or 'Open File' Button."));
+        QCOMPARE(app.statusLog().lines().back().text,
+                 QStringLiteral("Sellect A Thermal Camera Or Mode, In The Settings Menu, & Press The 'Connect' or 'Open File' Button."));
         app.viewOptions().setLiveUndocked(true);
         auto* popOut = app.window()->findChild<QQuickWindow*>(QStringLiteral("liveWindow"));
         QTRY_VERIFY(popOut && popOut->isVisible());
