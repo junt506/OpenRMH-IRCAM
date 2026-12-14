@@ -73,8 +73,15 @@ Rectangle {
                     currentIndex: settings.sources ? settings.sources.preferredIndex : 0  // the last camera connected
                     font.family: Theme.numberFont
                     font.pixelSize: 12
-                    // CameraSourceDropList_SelectedIndexChanged: choosing a source ends the connection (as Disconnect).
-                    onActivated: settings.sources.disconnectFrom(settings.session, settings.statusLog)
+                    // CameraSourceDropList_SelectedIndexChanged: choosing another source ends the connection (as
+                    // Disconnect). Only another one: a ComboBox reports choosing the shown item again too.
+                    property int heldIndex: -1
+                    onCurrentIndexChanged: Qt.callLater(() => heldIndex = currentIndex)  // after any activated()
+                    Component.onCompleted: heldIndex = currentIndex
+                    onActivated: (index) => {
+                        if (index !== heldIndex) settings.sources.disconnectFrom(settings.session, settings.statusLog);
+                        heldIndex = index;
+                    }
                 }
                 Button2 {
                     objectName: "connect"

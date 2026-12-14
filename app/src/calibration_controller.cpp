@@ -26,6 +26,10 @@ CalibrationController::CalibrationController(LiveSession* session, StatusLog* lo
     shutter_ = QStringLiteral("Camera Shutter: N/A");
     connect(&autoTimer_, &QTimer::timeout, this, &CalibrationController::autoTick);
     connect(&driftTimer_, &QTimer::timeout, this, &CalibrationController::driftTick);
+    // RMH_IRThermalCamera_InitIRCamera: a camera starts in the low range (SetIRCameraTemperatureRange(LowRange)).
+    connect(session_, &LiveSession::opened, this, &CalibrationController::setLowRangeOnConnect);
+    // The original's lost connection runs RMH_ThermalViewer_HandleSellectedDeviceOrModeChange: the timers stop.
+    connect(session_, &LiveSession::cameraError, this, &CalibrationController::reset);
     connect(session_, &LiveSession::stateChanged, this, [this] {
         // A new camera (or none) starts in the low range with the automatic calibrations off.
         const int generation = session_->isOpen() ? int(session_->generation()) : -1;
@@ -49,12 +53,21 @@ void CalibrationController::reset() {
     emit changed();
 }
 
+void CalibrationController::setLowRangeOnConnect() {
+    const auto model = camera(session_->cameraIndex());
+    const int pool = session_->pool();
+    if (!model || !model->supportsHighRange || (pool != 1 && pool != 3 && pool != 5)) return;  // pools 2/4/6: nothing sent
+    cam::ICameraBackend* backend = session_->backend();
+    if (backend && backend->setRange(false) == cam::ControlResult::Failed && pool == 5)
+        log_->writeLine("P3 setTemperatureRange(low) failed: the camera did not accept the command", StatusType::Error);
+}
+
 void CalibrationController::notSupported() {
     log_->writeLine("This Function Is Not Supported For The Camera In This Version Of IRCAM Thermal Viewer", StatusType::Warning);
 }
 
 void CalibrationController::calibrate() {
-    if (!available() || calibrating_) return;
+    if (!available() || calibrating_ || rangeSwitching_) return;  // the original's Sleep() kept everything out
     const int pool = session_->pool();
     if (pool == 2 || pool == 4) {
         notSupported();
@@ -108,6 +121,15 @@ void CalibrationController::toggleRange() {
     const cam::ControlResult result = backend ? backend->setRange(high) : cam::ControlResult::NotSupported;
     if (result == cam::ControlResult::NotSupported) {
         notSupported();
+        return;
+    }
+    if (result == cam::ControlResult::Failed) {  // the range did not change: say so, change nothing
+        if (pool == 5)
+            log_->writeLine(high ? "P3 setTemperatureRange(high) failed: the camera did not accept the command"
+                                 : "P3 setTemperatureRange(low) failed: the camera did not accept the command",
+                            StatusType::Error);
+        else
+            log_->writeLine("Thermal Camera Temperature Range Change Failed!", StatusType::Error);
         return;
     }
     highRange_ = high;  // ThermalCameraHighRangeFlag toggles before the command, as the original

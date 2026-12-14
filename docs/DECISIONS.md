@@ -587,7 +587,9 @@ temperature-drift-based calibration, its internal camera temperatures and its Di
 Function Is Not Supported For The Camera In This Version Of IRCAM Thermal Viewer" for both buttons (the original's
 own behaviour); pool 1/3 send the NUC command and rebuild the look-up table from the next frame; pool 5 triggers the
 P3 shutter. The original's `Sleep()` waits are timers (the window stays live; a second press while busy is ignored).
-A backend without the command (`NotSupported`, e.g. UVC zoom on V4L2 today) writes the same warning. Pool 3's
+A backend without the command (`NotSupported`, e.g. UVC zoom on V4L2 today) writes the same warning; a failed
+command writes an error and changes nothing. A camera with the high range gets the low-range command at connect (the
+original's InitIRCamera; its silent NUC there is not sent). Calibration waits for a range switch to finish. Pool 3's
 closed-shutter non-uniformity map is not ported. Disconnect, and choosing another source, close the camera with the
 original's line and turn both automatic calibrations and the high range off. The Thermal Sensor Drift reading
 (source 60) reports `CurrentCalDetectorTemperature − temp_fpa` (0 on the P2, whose detector temperature is the

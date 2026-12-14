@@ -171,8 +171,9 @@ private slots:
         StatusLog log;
         CalibrationController c(&s, &log);
         const Opened o = open(s, kT2SPlus);
+        QCOMPARE(*o.ranges, std::vector<bool>{false});  // the connect sets the low range
         c.toggleRange();
-        QCOMPARE(*o.ranges, std::vector<bool>{true});
+        QCOMPARE(*o.ranges, (std::vector<bool>{false, true}));
         QVERIFY(c.rangeSwitching());  // yellow
         QCOMPARE(log.lines().back().text, QStringLiteral("Changing Thermal Camera Temperature Range... Please Wait..."));
         QTRY_VERIFY_WITH_TIMEOUT(!c.rangeSwitching(), 2000);
@@ -183,9 +184,79 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!c.calibrating(), 2000);
         c.toggleRange();
         QTRY_VERIFY_WITH_TIMEOUT(!c.rangeSwitching(), 2000);
-        QCOMPARE(*o.ranges, (std::vector<bool>{true, false}));
+        QCOMPARE(*o.ranges, (std::vector<bool>{false, true, false}));
         QVERIFY(!c.highRange());
         QCOMPARE(s.rangeFlag(), 1);
+        s.close();
+    }
+
+    // Final review fixes (2026-12-14).
+    void aFailedRangeCommandChangesNothing() {  // the original: "P3 setTemperatureRange(high) failed: ..." (error)
+        LiveSession s;
+        StatusLog log;
+        CalibrationController c(&s, &log);
+        const Opened o = open(s, kP3, ControlResult::Failed);
+        c.toggleRange();
+        QVERIFY(log.lines().back().text.startsWith(QStringLiteral("P3 setTemperatureRange(high) failed: ")));
+        QCOMPARE(log.lines().back().type, ircam::StatusType::Error);
+        QVERIFY(!c.highRange() && !c.rangeSwitching());
+        QCOMPARE(s.rangeFlag(), 1);
+        QCOMPARE(*o.calibrations, 0);  // no calibration for a range that did not change
+        s.close();
+        LiveSession s1;
+        CalibrationController c1(&s1, &log);
+        open(s1, kT2SPlus, ControlResult::Failed);
+        c1.toggleRange();
+        QCOMPARE(log.lines().back().text, QStringLiteral("Thermal Camera Temperature Range Change Failed!"));
+        QVERIFY(!c1.highRange() && !c1.rangeSwitching());
+        QCOMPARE(s1.rangeFlag(), 1);
+        s1.close();
+    }
+
+    void connectingSetsTheLowRange() {  // RMH_IRThermalCamera_InitIRCamera: SetIRCameraTemperatureRange(LowRange)
+        LiveSession s;
+        StatusLog log;
+        CalibrationController c(&s, &log);
+        Opened o = open(s, kP3);
+        QCOMPARE(*o.ranges, std::vector<bool>{false});
+        s.close();
+        o = open(s, kT2L);  // no high range: nothing sent
+        QVERIFY(o.ranges->empty());
+        s.close();
+        o = open(s, ircam::kThermalMasterP2);  // pool 4: the original sends nothing
+        QVERIFY(o.ranges->empty());
+        s.close();
+    }
+
+    void aLostCameraTurnsTheTimersOff() {  // the original's lost connection runs HandleSellectedDeviceOrModeChange
+        LiveSession s;
+        StatusLog log;
+        CalibrationController c(&s, &log);
+        open(s, kT2SPlus);
+        c.toggleAutoShutter();
+        c.toggleDriftCalibration();
+        QVERIFY(c.autoShutter() && c.driftCalibration());
+        emit s.cameraError(QStringLiteral("Connection To The Thermal Camera Was Lost!"));
+        QVERIFY(!c.autoShutter() && !c.driftCalibration() && !c.highRange());
+        s.close();
+    }
+
+    void calibrationWaitsForTheRangeSwitch() {  // the original's Sleep() kept Q and the timers out until it was done
+        LiveSession s;
+        StatusLog log;
+        CalibrationController c(&s, &log);
+        const Opened o = open(s, kT2SPlus);
+        QTRY_VERIFY_WITH_TIMEOUT(s.framesProcessed() >= 1, 5000);
+        c.toggleRange();
+        c.calibrate();  // Q during the switch
+        c.toggleAutoShutter();
+        c.autoTick();
+        QCOMPARE(*o.calibrations, 0);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.rangeSwitching(), 2000);
+        QCOMPARE(*o.calibrations, 1);  // the one after the range change, which rebuilds the table
+        QVERIFY(c.calibrating());
+        QTRY_VERIFY_WITH_TIMEOUT(!c.calibrating(), 2000);
+        QCOMPARE(log.lines().back().text, QStringLiteral("Generated New Temperature Look-Up Tabel."));
         s.close();
     }
 

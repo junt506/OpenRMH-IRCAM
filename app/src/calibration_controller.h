@@ -64,6 +64,7 @@ signals:
 
 private:
     void notSupported();
+    void setLowRangeOnConnect();
     void reset();  // RMH_ThermalViewer_HandleSellectedDeviceOrModeChange
     LiveSession* session_;
     StatusLog* log_;

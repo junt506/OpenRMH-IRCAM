@@ -2786,7 +2786,12 @@ private slots:
         QTRY_VERIFY(!app.session().isOpen());
         QCOMPARE(app.statusLog().lines().back().text, QStringLiteral("Thermal Camera Has Been Disconnected And The Video Stream Has Stopped!"));
         QVERIFY(openSynthetic(app));
-        QVERIFY(QMetaObject::invokeMethod(sources, "activated", Q_ARG(int, 0)));  // choosing a source disconnects
+        QTest::qWait(50);
+        QVERIFY(QMetaObject::invokeMethod(sources, "activated", Q_ARG(int, 0)));  // the same source again: nothing
+        QTest::qWait(50);
+        QVERIFY(app.session().isOpen());
+        QVERIFY(sources->setProperty("heldIndex", 5));  // the source shown before was another one
+        QVERIFY(QMetaObject::invokeMethod(sources, "activated", Q_ARG(int, 0)));  // a different source: disconnect
         QTRY_VERIFY(!app.session().isOpen());
         // ComboBox_MouseWheelDisable: the wheel does not change the source.
         const int index = sources->property("currentIndex").toInt();

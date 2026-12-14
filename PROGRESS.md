@@ -533,7 +533,9 @@ Decision: ADR-033.
 Design: `docs/superpowers/specs/2026-12-14-calibration-design.md`. Plan: `docs/superpowers/plans/2026-12-14-calibration.md`.
 Decision: ADR-034.
 - **Q / T** (Calibrate, Temperature Range) work as the original: on the P2 they say the function is not supported
-  (the original's own message); other cameras send their commands where the backend has them.
+  (the original's own message); other cameras send their commands where the backend has them (DirectShow UVC zoom,
+  the P3's vendor commands), and a camera with the high range is put in the low range at connect, as the original.
+  **None of this is hardware-verified** (no such camera here): open item for HC-4.
 - **Settings:** DISCONNECT (choosing another source disconnects too); THERMAL CAMERA CALIBRATION: automatic shutter
   calibration with its period, drift-based calibration with its set point, READ INTERNAL CAMERA TEMPERATURES.
 - The Thermal Sensor Drift source of plots, logging and alarms now has a value.
