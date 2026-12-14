@@ -11,7 +11,10 @@
 #include <QStandardPaths>
 #include <QTest>
 
+#include <RMH_ThermalCameraSupport_Core.h>
+
 #include "histogram_model.h"
+#include "ircam/line_analysis.h"
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/live_pipeline.h"
 #include "live_session.h"
@@ -164,6 +167,119 @@ private slots:
         const auto to8 = [](unsigned v) { return int((v * 255 + 32767) / 65535); };  // glColor3f(v / 65535)
         QVERIFY(std::abs(top.red() - to8(pal->rgb[0][at])) <= 1 && std::abs(top.green() - to8(pal->rgb[1][at])) <= 1 &&
                 std::abs(top.blue() - to8(pal->rgb[2][at])) <= 1);
+        r.session.close();
+    }
+
+    // Final review fixes (2026-12-14).
+    void stoppedFrameFollowsChanges() {  // the original re-bins the frozen frame on every loop
+        Rig r;
+        QVERIFY(r.start());
+        r.session.setRunning(false);
+        QTest::qWait(100);
+        r.histogram.setEnabled(true);  // enabled while stopped: the frozen frame
+        QCOMPARE(int(r.histogram.counts().size()), 256);
+        QVERIFY(r.total() > 0);
+        r.histogram.setBins(32);
+        QCOMPARE(int(r.histogram.counts().size()), 32);
+        QCOMPARE(r.model.add(2), 0);  // ROI 1, while stopped
+        r.histogram.setSource(10);
+        QVERIFY(r.total() > 0);
+        r.model.remove(2, 0);  // removed while it is the source: empty
+        QCOMPARE(r.total(), 0u);
+        r.session.close();
+    }
+
+    void rangesPinnedToTheCore() {  // the per-mode ranges, as the original's calls
+        Rig r;
+        QVERIFY(r.start());
+        r.session.setRunning(false);
+        QTest::qWait(100);
+        r.histogram.setEnabled(true);
+        auto* cam = r.session.pipeline()->camera();
+        const auto* f = r.session.lastFrame();
+        auto* raw = const_cast<unsigned short*>(f->thermal.data());
+        const unsigned n = f->width * f->height;
+        auto& s = r.session.settings();
+        auto& bar = r.session.pipeline()->colorBar();
+        // Manual High: the bar's maximum, the frame's minimum.
+        s.range = ircam::ColorBarModel::RangeFlags{false, true, false};
+        s.manualMax = f->maximum - 2.0;
+        r.session.triggerSingleFrame();
+        r.frames(1);
+        f = r.session.lastFrame();
+        raw = const_cast<unsigned short*>(f->thermal.data());
+        auto expected = ircam::histogramTemperature(cam, raw, n, bar.maxRange(), float(f->minimum), 1.0f, 0.0f, cam->ThermalCameraSupportPool, 256);
+        QCOMPARE(r.histogram.counts(), expected.bins);
+        // Manual Low: the frame's maximum, the bar's minimum.
+        s.range = ircam::ColorBarModel::RangeFlags{false, false, true};
+        s.manualMin = f->minimum + 2.0;
+        r.session.triggerSingleFrame();
+        r.frames(1);
+        f = r.session.lastFrame();
+        raw = const_cast<unsigned short*>(f->thermal.data());
+        expected = ircam::histogramTemperature(cam, raw, n, float(f->maximum), bar.minRange(), 1.0f, 0.0f, cam->ThermalCameraSupportPool, 256);
+        QCOMPARE(r.histogram.counts(), expected.bins);
+        // A line in Auto: the temperatures of the frame's raw maximum and minimum.
+        s.range = ircam::ColorBarModel::RangeFlags{};
+        QCOMPARE(r.model.add(1), 0);
+        r.histogram.setSource(0);
+        const QVariantMap line = r.model.line(0);
+        const QPointF p0 = line.value(QStringLiteral("p0")).toPointF(), p1 = line.value(QStringLiteral("p1")).toPointF();
+        const auto spec = ircam::linePixelCoordinates(float(p0.x()), float(p0.y()), float(p1.x()), float(p1.y()));
+        const float hi = float(RMH_IRThermalCamera_ReadPixelTemperature(cam, cam->Tmax_Tmp_Raw, cam->ThermalCameraSupportPool));
+        const float lo = float(RMH_IRThermalCamera_ReadPixelTemperature(cam, cam->Tmin_Tmp_Raw, cam->ThermalCameraSupportPool));
+        expected = ircam::histogramLine(cam, raw, spec, hi, lo, 1.0f, 0.0f, 256);
+        QCOMPARE(r.histogram.counts(), expected.bins);
+        r.session.close();
+    }
+
+    void zoomNeedsTheSplitView() {  // ZoomROIxAreaRawPixelValues are read only with the split view on
+        Rig r;
+        QVERIFY(r.start());
+        r.session.setRunning(false);
+        QTest::qWait(100);
+        r.histogram.setEnabled(true);
+        r.histogram.setSource(6);
+        QCOMPARE(r.total(), 0u);
+        r.session.setSplitView(true);
+        QVERIFY(r.total() > 0);
+        r.session.close();
+    }
+
+    void invertedAndFullPalette() {
+        Rig r;
+        QVERIFY(r.start());
+        r.histogram.setEnabled(true);
+        r.histogram.setBins(4);
+        r.frames();
+        r.session.setRunning(false);
+        QTest::qWait(100);
+        const auto colourAt = [&](const ircam::PaletteTable* pal, int at) {
+            const auto to8 = [](unsigned v) { return int((v * 255 + 32767) / 65535); };
+            return QColor(to8(pal->rgb[0][at]), to8(pal->rgb[1][at]), to8(pal->rgb[2][at]));
+        };
+        const auto top = [&] {
+            QImage img(100, 400, QImage::Format_RGB32);
+            QPainter p(&img);
+            r.histogram.paint(p, QSizeF(100, 400));
+            p.end();
+            return img.pixelColor(87, 22 + 89 / 2);
+        };
+        const int p0 = 16384 / 4 - 1;
+        r.session.settings().invertLive = true;  // the live inversion: the palette read at p, not 16383 - p
+        const QColor inv = top(), wantInv = colourAt(r.session.lastFrame()->livePalette, p0);
+        QVERIFY(std::abs(inv.red() - wantInv.red()) <= 1 && std::abs(inv.green() - wantInv.green()) <= 1 && std::abs(inv.blue() - wantInv.blue()) <= 1);
+        r.session.settings().invertLive = false;
+        r.histogram.setRanged(false);  // the full palette (ColorPalettePtr)
+        const auto full = ircam::paletteTable(r.session.settings().livePalette);
+        const QColor got = top(), want = colourAt(full.get(), 16383 - p0);
+        QVERIFY(std::abs(got.red() - want.red()) <= 1 && std::abs(got.green() - want.green()) <= 1 && std::abs(got.blue() - want.blue()) <= 1);
+        QImage tiny(100, 30, QImage::Format_RGB32);  // shorter than the two margins: no bars, no crash
+        tiny.fill(Qt::magenta);
+        QPainter p(&tiny);
+        r.histogram.paint(p, QSizeF(100, 30));
+        p.end();
+        QCOMPARE(tiny.pixelColor(50, 15), QColor(35, 35, 35));
         r.session.close();
     }
 };

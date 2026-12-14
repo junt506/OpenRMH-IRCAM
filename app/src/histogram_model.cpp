@@ -24,6 +24,15 @@ bool validTag(int t) { return (t >= 0 && t <= 6) || (t >= kRoiTag0 && t < kRoiTa
 HistogramModel::HistogramModel(LiveSession* session, MeasurementModel* measurements, QObject* parent)
     : QObject(parent), session_(session), measurements_(measurements) {
     connect(session_, &LiveSession::frameProcessed, this, &HistogramModel::frame);
+    // While stopped, the original still re-bins the frozen frame every loop: a unit change, an element moved or
+    // removed, another source or bin count shows at once.
+    connect(session_, &LiveSession::stateChanged, this, &HistogramModel::refresh);
+    if (measurements_) connect(measurements_, &MeasurementModel::changed, this, &HistogramModel::refresh);
+}
+
+void HistogramModel::refresh() {
+    if (session_->running()) return;  // the next processed frame does it
+    compute();
 }
 
 QVariantList HistogramModel::sources() {  // histogramSourceToolStripMenuItem's order
@@ -43,6 +52,7 @@ void HistogramModel::setEnabled(bool on) {
         highest_ = 0;
     }
     emit changed();
+    compute();
     emit updated();
 }
 
@@ -50,12 +60,14 @@ void HistogramModel::setSource(int tag) {
     if (!validTag(tag)) return;
     source_ = tag;
     emit changed();
+    compute();
 }
 
 void HistogramModel::setBins(int bins) {
     if (!binChoices().contains(bins)) return;
     bins_ = bins;
     emit changed();
+    compute();
 }
 
 void HistogramModel::setRanged(bool on) {
@@ -90,7 +102,9 @@ std::vector<unsigned short> HistogramModel::areaPixels(QRectF rect) const {
 }
 
 // The "Histogram" step: the source binned over the colour bar's range per mode.
-void HistogramModel::frame() {
+void HistogramModel::frame() { compute(); }
+
+void HistogramModel::compute() {
     if (!enabled_) return;
     const LiveFrame* f = session_->lastFrame();
     LivePipeline* pipe = session_->pipeline();
@@ -179,7 +193,7 @@ void HistogramModel::paint(QPainter& p, QSizeF size) const {
     p.drawLine(QPointF(x0, y0), QPointF(x0, y1));
     const PaletteTable* pal = table();
     const unsigned n = unsigned(counts_.size());
-    if (n > 0 && highest_ > 0 && pal) {
+    if (n > 0 && highest_ > 0 && pal && y1 > y0) {  // a panel shorter than its two margins draws no bars
         const LiveViewSettings& s = session_->settings();
         const bool invert = dual_ ? s.invertDual : s.invertLive;  // RMH_ColorPalette_UpdateHistogramColorPaletteInvertionState
         const double binHeight = (y1 - y0) / n;

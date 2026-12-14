@@ -59,7 +59,9 @@ signals:
     void updated();
 
 private:
-    void frame();
+    void frame();    // a processed frame
+    void refresh();  // the frozen frame again (stopped): the original re-bins on every loop
+    void compute();
     std::vector<unsigned short> areaPixels(QRectF rect) const;  // RMH_IRThermalCamera_ReadROIAreaPixelInfoInsideFrameArea
     const PaletteTable* table() const;
 

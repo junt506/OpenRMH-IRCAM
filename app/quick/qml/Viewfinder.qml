@@ -194,6 +194,7 @@ Item {
             // right click: its menu.
             Item {
                 objectName: "histogramPanel"
+                z: 1.5  // above the measurement elements (z 1): its bars and its right click stay its own
                 visible: viewfinder.histogram !== null && viewfinder.histogram.enabled
                 width: 100
                 anchors.right: tape.visible ? tape.left : parent.right
@@ -212,6 +213,8 @@ Item {
                 HistogramMenu {
                     id: histogramMenu
                     model: viewfinder.histogram
+                    measurements: viewfinder.measurements
+                    session: viewfinder.session
                 }
             }
 

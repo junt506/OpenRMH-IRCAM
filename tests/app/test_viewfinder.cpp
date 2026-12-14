@@ -2608,6 +2608,22 @@ private slots:
             QVERIFY2(item, qPrintable(name));
             QVERIFY(QMetaObject::invokeMethod(item, "triggered"));
         };
+        // Line / ROI items follow their elements; Zoom Window follows the split view (the original's enabling).
+        auto* line1 = app.window()->findChild<QObject*>(QStringLiteral("histogramMenu.line1SpectrumToolStripMenuItem"));
+        auto* roi1 = app.window()->findChild<QObject*>(QStringLiteral("histogramMenu.rOI1AreaToolStripMenuItem"));
+        auto* zoom = app.window()->findChild<QObject*>(QStringLiteral("histogramMenu.liveViewToolStripMenuItem"));
+        QVERIFY(line1 && roi1 && zoom);
+        QVERIFY(!line1->property("enabled").toBool());
+        QVERIFY(!roi1->property("enabled").toBool());
+        QVERIFY(!zoom->property("enabled").toBool());
+        app.measurements().add(1);
+        app.measurements().add(2);
+        app.session().setSplitView(true);
+        QTRY_VERIFY(line1->property("enabled").toBool());
+        QVERIFY(roi1->property("enabled").toBool());
+        QVERIFY(zoom->property("enabled").toBool());
+        app.measurements().remove(1, 0);
+        QTRY_VERIFY(!line1->property("enabled").toBool());
         trigger(QStringLiteral("histogramMenu.toolStripMenuItem18"));  // 4 Bins
         QCOMPARE(app.histogram().bins(), 4);
         trigger(QStringLiteral("histogramMenu.toolStripMenuItem11"));  // 512 Bins
