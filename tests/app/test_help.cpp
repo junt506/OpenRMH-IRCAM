@@ -28,10 +28,46 @@ private slots:
         HelpController h(&log);
         QTemporaryDir dir;  // no manual there
         QVERIFY(!h.openUserGuide(dir.path()));
-        QCOMPARE(log.lines().last().text,
+        const auto lines = log.lines();
+        QCOMPARE(lines[lines.size() - 2].text,
                  QStringLiteral("Error: The User Manual (IRCAMSoftwareManual.pdf In The Program Folder) Could Not Be Opened - The File Is "
                                 "Missing Or No PDF Viewer Is Installed."));
-        QCOMPARE(log.lines().last().type, ircam::StatusType::Error);
+        QCOMPARE(lines[lines.size() - 2].type, ircam::StatusType::Error);
+    }
+
+    // Final review fixes (2026-12-14).
+    void missingManualGivesTheOnlineCopyAndAVisibleMessage() {  // MainGUI.h: the second line, Normal
+        StatusLog log;
+        HelpController h(&log);
+        QTemporaryDir dir;
+        h.setManualFolder(dir.path());
+        QVERIFY(!h.openUserGuide());
+        const auto lines = log.lines();
+        QCOMPARE(lines[lines.size() - 2].text.left(27), QStringLiteral("Error: The User Manual (IRC"));
+        QCOMPARE(lines.last().text,
+                 QStringLiteral("The User Manual Is Also Available At: https://github.com/Cyclotronic/OpenRMH-IRCAM/tree/main/docs/manual"));
+        QCOMPARE(lines.last().type, ircam::StatusType::Normal);
+        // Shown on the About screen too (the status lines are not visible there).
+        QVERIFY(h.guideMessage().startsWith(QStringLiteral("Error: The User Manual")));
+        QVERIFY(h.guideMessage().contains(QStringLiteral("https://github.com/Cyclotronic/OpenRMH-IRCAM/tree/main/docs/manual")));
+    }
+
+    void theManualFolderDefaultsToTheProgramFolder() {
+        StatusLog log;
+        HelpController h(&log);
+        QCOMPARE(h.manualFolder(), QCoreApplication::applicationDirPath());
+    }
+
+    void theNoticeIsDueOnWindowsUntilDismissed() {
+        StatusLog log;
+        HelpController h(&log);
+        h.setWindowsPlatform(true);  // the platform, settable for tests
+        QVERIFY(h.driverNoticeDue());
+        h.setDriverNoticeDismissed(true);
+        QVERIFY(!h.driverNoticeDue());
+        h.setWindowsPlatform(false);
+        h.setDriverNoticeDismissed(false);
+        QVERIFY(!h.driverNoticeDue());
     }
 
     void driverNoticeAsTheOriginal() {  // ConnectButton_Click: PopUpDialogForm unless "Dont Show This Message Again"

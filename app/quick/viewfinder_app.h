@@ -73,6 +73,8 @@ public:
     HistogramModel& histogram() { return histogram_; }
     SurfaceModel& surface() { return surface_; }
     HelpController& help() { return help_; }
+    // The original's splash (3 s over the window as it opens): main() asks for it, before load().
+    void setShowSplash(bool on) { showSplash_ = on; }
 
 private:
     LiveSession session_;
@@ -101,6 +103,7 @@ private:
     void performAction(int action);  // an alarm's or a periodic event's action (RMH_ThermalViewer_ExecuteTriggerEventIndex)
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;
+    bool showSplash_ = false;
     QObject* hotkeys_ = nullptr;
     // A grab of the live view panel or the whole live screen as shown, for snapshots and As seen recording.
     QImage grab(CaptureController::GrabArea area, bool withColourBar);

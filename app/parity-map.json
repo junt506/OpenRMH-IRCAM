@@ -825,20 +825,20 @@
  "PopUpDialog::PopUpDialogOKButton_Click@PopUpDialogOKButton.Click": {
   "status": "ported",
   "element": "driverNotice.ok",
-  "test": "aboutScreenAndDriverNotice"
+  "test": "driverNoticeComesBeforeConnect"
  },
  "PopUpDialog::PopUpDontShowChechBox_CheckedChanged@PopUpDontShowChechBox.CheckedChanged": {
   "status": "ported",
   "element": "driverNotice.dontShow",
-  "test": "aboutScreenAndDriverNotice"
+  "test": "driverNoticeComesBeforeConnect"
  },
  "RMH_Winforms_Library::ThermalCameraGUI_FormClosing@direct": {
   "status": "pending"
  },
  "SplashScreen::timer1_Tick@SplashScreenTimer.Tick": {
   "status": "ported",
-  "element": "about.splashImage",
-  "test": "aboutScreenAndDriverNotice"
+  "element": "splash",
+  "test": "splashShowsForThreeSeconds"
  },
  "StatisticsWindow::MaxPeakLabel_Click@MaxPeakLabel.Click": {
   "status": "ported",

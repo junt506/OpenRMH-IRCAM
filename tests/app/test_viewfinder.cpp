@@ -533,7 +533,7 @@ private slots:
         QCOMPARE(sharpen->property("borderColour").value<QColor>(), ircam::app::ToolController::kOn);
         for (const char* name : {"palette.live", "palette.dual", "palette.background"}) QVERIFY2(find<QQuickItem>(app, name), name);
         QCOMPARE(find<QQuickItem>(app, "palette.live")->property("currentIndex").toInt(), ircam::kDefaultLivePalette);
-        for (const char* name : {"screen.live", "screen.3d", "screen.plots", "screen.captures", "screen.emissivity", "screen.settings"})
+        for (const char* name : {"screen.live", "screen.3d", "screen.plots", "screen.captures", "screen.emissivity", "screen.settings", "screen.about"})
             QVERIFY2(find<QQuickItem>(app, name), name);
     }
 
@@ -2724,22 +2724,67 @@ private slots:
     void aboutScreenAndDriverNotice() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
+        QTemporaryDir noManual;
+        app.help().setManualFolder(noManual.path());  // never the build folder (a PDF there would open a viewer)
         app.window()->setProperty("currentScreen", QStringLiteral("about"));
         auto* about = find<QQuickItem>(app, "aboutScreen");
         QVERIFY(about);
         QTRY_VERIFY(about->isVisible());
         QVERIFY(find<QQuickItem>(app, "about.discordLink"));
         QVERIFY(find<QQuickItem>(app, "about.splashImage"));
-        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "about.userGuide"), "clicked"));
-        QVERIFY(app.statusLog().lines().back().text.startsWith(QStringLiteral("Error: The User Manual")));  // no manual here
-        // The driver notice's controls exist (it opens before Connect on Windows only).
-        QVERIFY(find<QObject>(app, "driverNotice"));
-        QVERIFY(find<QObject>(app, "driverNotice.ok"));
-        auto* dontShow = find<QObject>(app, "driverNotice.dontShow");
-        QVERIFY(dontShow);
-        dontShow->setProperty("checked", true);
-        QVERIFY(QMetaObject::invokeMethod(dontShow, "toggled"));
-        QVERIFY(app.help().driverNoticeDismissed());
+        auto* message = find<QQuickItem>(app, "about.guideMessage");
+        QVERIFY(message);
+        QVERIFY(!message->isVisible());
+        click(app, find<QQuickItem>(app, "about.userGuide"));
+        QTRY_VERIFY(message->isVisible());  // the status lines are not on this screen
+        QVERIFY(message->property("text").toString().startsWith(QStringLiteral("Error: The User Manual")));
+        QVERIFY(app.statusLog().lines().back().text.startsWith(QStringLiteral("The User Manual Is Also Available At:")));
+    }
+
+    void driverNoticeComesBeforeConnect() {  // ConnectButton_Click: PopUpDialogForm->ShowDialog(), then connect
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.help().setWindowsPlatform(true);  // the notice is shown on Windows only
+        auto* sources = find<QQuickItem>(app, "sources");
+        sources->setProperty("currentIndex", 0);  // "Synthetic P2 (made-up scene)"
+        auto* notice = find<QObject>(app, "driverNotice");
+        QVERIFY(notice);
+        click(app, find<QQuickItem>(app, "connect"));
+        QTRY_VERIFY(notice->property("opened").toBool());
+        QVERIFY(!app.session().isOpen());  // waits for OK
+        auto* dontShow = find<QQuickItem>(app, "driverNotice.dontShow");
+        click(app, dontShow);
+        QTRY_VERIFY(app.help().driverNoticeDismissed());
+        click(app, find<QQuickItem>(app, "driverNotice.ok"));
+        QTRY_VERIFY(app.session().isOpen());
+        QTRY_VERIFY(!notice->property("visible").toBool());
+        app.session().close();
+        // Dismissed: Connect connects at once.
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        QTRY_VERIFY(find<QQuickItem>(app, "connect")->isVisible());
+        click(app, find<QQuickItem>(app, "connect"));
+        QTRY_VERIFY(app.session().isOpen());
+        QVERIFY(!notice->property("opened").toBool());
+        app.session().close();
+    }
+
+    void splashShowsForThreeSeconds() {  // SplashScreen: SplashTimer 3000 ms, then closed
+        ViewfinderApp app;
+        app.setShowSplash(true);  // main() asks for it; tests do not
+        if (!app.load()) QSKIP("no window system here");
+        app.window()->resize(640, 480);
+        QElapsedTimer shown;
+        shown.start();
+        app.window()->show();  // the 3 s run from here
+        if (!QTest::qWaitForWindowExposed(app.window())) QSKIP("no window system here");
+        auto* splash = find<QQuickItem>(app, "splash");
+        QVERIFY(splash);
+        QVERIFY(splash->isVisible());
+        QTRY_VERIFY_WITH_TIMEOUT(!splash->isVisible(), 6000);
+        QVERIFY2(shown.elapsed() >= 2900, qPrintable(QString::number(shown.elapsed())));
+        ViewfinderApp quiet;
+        if (!show(quiet)) QSKIP("no window system here");
+        QVERIFY(!find<QQuickItem>(quiet, "splash")->isVisible());
     }
 
     void pTogglesPeriodicTriggers() {

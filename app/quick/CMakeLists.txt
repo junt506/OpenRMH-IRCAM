@@ -75,10 +75,16 @@ qt_add_qml_module(ircam_quick
         qml/SurfaceScreen.qml
         qml/AboutScreen.qml
         qml/DriverNotice.qml
-        qml/Splash.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)
 # The QML module lives in a static library: executables link its plugin and import it (Q_IMPORT_QML_PLUGIN).
 target_link_libraries(ircam-viewfinder PRIVATE ircam_quickplugin ircam_quick)
 ircam_set_warnings(ircam-viewfinder)
+# The user guide (UserGuideButton) opens IRCAMSoftwareManual.pdf from the program folder: scripts/build-manual.py
+# writes it to build/manual/, as for the Windows original; copied beside the program when it has been built.
+set(IRCAM_MANUAL_PDF "${PROJECT_SOURCE_DIR}/build/manual/IRCAMSoftwareManual.pdf")
+if(EXISTS "${IRCAM_MANUAL_PDF}")
+    add_custom_command(TARGET ircam-viewfinder POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${IRCAM_MANUAL_PDF}" "$<TARGET_FILE_DIR:ircam-viewfinder>")
+endif()

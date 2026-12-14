@@ -15,16 +15,30 @@ namespace ircam::app {
 
 HelpController::HelpController(StatusLog* log, QObject* parent) : QObject(parent), log_(log) {
     dismissed_ = QSettings().value(QStringLiteral("help/driverNoticeDismissed"), false).toBool();
+    manualFolder_ = QCoreApplication::applicationDirPath();
 }
 
 bool HelpController::openUserGuide(const QString& folder) {
-    const QString dir = folder.isEmpty() ? QCoreApplication::applicationDirPath() : folder;
+    const QString dir = folder.isEmpty() ? manualFolder_ : folder;
     const QString path = QDir(dir).filePath(QStringLiteral("IRCAMSoftwareManual.pdf"));
-    if (QFileInfo::exists(path) && QDesktopServices::openUrl(QUrl::fromLocalFile(path))) return true;
-    if (log_)
-        log_->writeLine("Error: The User Manual (IRCAMSoftwareManual.pdf In The Program Folder) Could Not Be Opened - The File Is "
-                        "Missing Or No PDF Viewer Is Installed.",
-                        StatusType::Error);
+    if (QFileInfo::exists(path) && QDesktopServices::openUrl(QUrl::fromLocalFile(path))) {
+        if (!guideMessage_.isEmpty()) {
+            guideMessage_.clear();
+            emit changed();
+        }
+        return true;
+    }
+    const QString error = QStringLiteral(
+        "Error: The User Manual (IRCAMSoftwareManual.pdf In The Program Folder) Could Not Be Opened - The File Is Missing Or No PDF "
+        "Viewer Is Installed.");
+    const QString online =
+        QStringLiteral("The User Manual Is Also Available At: https://github.com/Cyclotronic/OpenRMH-IRCAM/tree/main/docs/manual");
+    if (log_) {
+        log_->writeLine(error.toStdString(), StatusType::Error);
+        log_->writeLine(online.toStdString(), StatusType::Normal);
+    }
+    guideMessage_ = error + QLatin1Char('\n') + online;
+    emit changed();
     return false;
 }
 
@@ -38,12 +52,9 @@ void HelpController::setDriverNoticeDismissed(bool on) {
 
 bool HelpController::showDriverNotice(bool windows, bool dismissed) { return windows && !dismissed; }
 
-bool HelpController::driverNoticeDue() const {
-#ifdef _WIN32
-    return showDriverNotice(true, dismissed_);
-#else
-    return showDriverNotice(false, dismissed_);
-#endif
+void HelpController::setWindowsPlatform(bool windows) {
+    windows_ = windows;
+    emit changed();
 }
 
 QString HelpController::driverNoticeText() {  // GlobalVariables::TOPDONCameraInformationString

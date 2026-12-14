@@ -31,6 +31,7 @@ Item {
             Image {
                 objectName: "about.splashImage"
                 source: "qrc:/images/splash.png"
+                sourceSize.width: 1000  // not the whole 2510 px picture
                 width: Math.min(column.width, 1000)
                 height: width * 1504 / 2510
                 fillMode: Image.PreserveAspectFit
@@ -63,6 +64,16 @@ Item {
                 text: "USER GUIDE"
                 font.family: Theme.numberFont
                 onClicked: screen.help.openUserGuide("")
+            }
+            Text {  // the status lines are not on this screen
+                objectName: "about.guideMessage"
+                visible: text.length > 0
+                width: column.width
+                wrapMode: Text.WordWrap
+                text: screen.help ? screen.help.guideMessage : ""
+                color: "yellow"  // the legacy warning colour
+                font.family: Theme.numberFont
+                font.pixelSize: 12
             }
             Text {
                 width: column.width

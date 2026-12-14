@@ -26,6 +26,7 @@ Window {
     required property HistogramModel histogram
     required property SurfaceModel surface
     required property HelpController help
+    property bool showSplash: false  // set by main() only; cleared 3 s after the window is shown
     // "live", "3d", "plots", "captures", "emissivity", "settings" or "about". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
     property string currentScreen: "settings"
@@ -150,5 +151,25 @@ Window {
         tracking: root.tracking
         options: root.viewOptions
         onScreenChosen: (name) => root.currentScreen = name
+    }
+
+    // The original's SplashScreen: the author's picture over the window for 3 s (SplashTimer), then gone. Inside the
+    // main window, so no window manager can stack it behind (Wayland ignores a separate window's position).
+    Rectangle {
+        id: splash
+        objectName: "splash"
+        anchors.fill: parent
+        z: 100
+        color: "black"
+        visible: root.showSplash  // cleared by the application 3 s after the window is shown (a wall-clock timer)
+        Image {
+            anchors.centerIn: parent
+            width: Math.min(parent.width, 1400)
+            height: Math.min(parent.height, 800)
+            source: splash.visible ? "qrc:/images/splash.png" : ""
+            sourceSize.width: 1400
+            fillMode: Image.PreserveAspectFit
+        }
+        MouseArea { anchors.fill: parent }  // the window is not usable under it, as the original's start
     }
 }

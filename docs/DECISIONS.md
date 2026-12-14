@@ -568,11 +568,12 @@ folder), the splash screen and the pop-up shown before Connect. Design: `docs/su
 
 **Decision.** `HelpController` (app) opens the manual and links with the desktop's handlers (as the original) and
 keeps the pop-up's "don't show" in QSettings (`help/driverNoticeDismissed`, imported from the Windows session file's
-index 76). Rail → ABOUT shows the author's splash picture, website, Discord link and USER GUIDE. The splash window
-opens at start for 3 s (main() only). The driver notice (TOPDON TCView drivers) opens before Connect on Windows only:
-those drivers do not exist on Linux. The manual itself is not in the repository; without it the original's error line
-is written.
+index 76). Rail → ABOUT shows the author's splash picture, website, Discord link and USER GUIDE. The splash is an
+overlay in the main window for 3 s after it shows (main() only; inside the window because Wayland places separate
+windows itself). The driver notice (TOPDON TCView drivers) opens before Connect on Windows only: those drivers do not
+exist on Linux. The manual (`docs/manual`, built by `scripts/build-manual.py`) is copied beside the program when built;
+without it the original's error line and the online address are written and shown on the About screen.
 
-**Consequences.** Every information window of the original is reachable. The manual PDF must be shipped by packaging
-(Phase 8) if the author's file is available.
+**Consequences.** Every information window of the original is reachable. Packaging (Phase 8) must ship the manual
+PDF where `HelpController::manualFolder()` looks (the program folder today).
 

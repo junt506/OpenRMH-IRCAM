@@ -522,7 +522,7 @@ Decision: ADR-032.
 Design: `docs/superpowers/specs/2026-12-14-about-design.md`. Plan: `docs/superpowers/plans/2026-12-14-about.md`.
 Decision: ADR-033.
 - **Rail → ABOUT:** the author's picture, website and Discord links, USER GUIDE (the manual PDF from the program
-  folder; the PDF itself is not in the repository yet).
+  folder, built from `docs/manual` by `scripts/build-manual.py`; without it, the online address).
 - **The splash** shows for 3 s at start. **The driver notice** opens before Connect on Windows ("Dont Show This
   Message Again" remembered, and imported from the Windows session file).
 - Parity map: 340 of 370 wirings ported.
