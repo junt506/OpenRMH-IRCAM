@@ -108,7 +108,7 @@ bool ViewfinderApp::load() {
     // The hotkeys: in the main window (MainGUI_KeyPress) and in the live view's own window when it is popped out
     // (LiveViewStream_KeyPress; that window's currentScreen is always "live").
     auto install = [this](QQuickWindow* w, bool rail) {
-        auto* hotkeys = new HotkeyFilter(w, &tools_, w);
+        auto* hotkeys = new HotkeyFilter(w, &tools_, w, rail);
         if (rail)
             connect(hotkeys, &HotkeyFilter::railToggleRequested, window_, [this] {
                 if (QObject* r = window_->findChild<QObject*>(QStringLiteral("rail"))) QMetaObject::invokeMethod(r, "toggle");

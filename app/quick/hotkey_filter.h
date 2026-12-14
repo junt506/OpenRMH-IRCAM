@@ -16,7 +16,8 @@ class ToolController;
 class HotkeyFilter : public QObject {
     Q_OBJECT
 public:
-    HotkeyFilter(QQuickWindow* window, ToolController* tools, QObject* parent = nullptr);
+    // railTab: Tab toggles the rail (the main window); elsewhere Tab moves the focus as usual.
+    HotkeyFilter(QQuickWindow* window, ToolController* tools, QObject* parent = nullptr, bool railTab = true);
 
 signals:
     void railToggleRequested();
@@ -30,6 +31,7 @@ protected:
 
 private:
     QQuickWindow* window_;
+    bool railTab_ = true;
     ToolController* tools_;
 };
 

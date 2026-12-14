@@ -11,8 +11,8 @@
 
 namespace ircam::app {
 
-HotkeyFilter::HotkeyFilter(QQuickWindow* window, ToolController* tools, QObject* parent)
-    : QObject(parent), window_(window), tools_(tools) {
+HotkeyFilter::HotkeyFilter(QQuickWindow* window, ToolController* tools, QObject* parent, bool railTab)
+    : QObject(parent), window_(window), railTab_(railTab), tools_(tools) {
     window_->installEventFilter(this);
 }
 
@@ -32,7 +32,7 @@ bool HotkeyFilter::eventFilter(QObject* watched, QEvent* event) {
     const QQuickItem* focus = window_->activeFocusItem();
     if (focus && (focus->inherits("QQuickTextInput") || focus->inherits("QQuickTextEdit"))) return false;
     auto* key = static_cast<QKeyEvent*>(event);
-    if (key->key() == Qt::Key_Tab && key->modifiers() == Qt::NoModifier && event->type() == QEvent::KeyPress) {
+    if (railTab_ && key->key() == Qt::Key_Tab && key->modifiers() == Qt::NoModifier && event->type() == QEvent::KeyPress) {
         emit railToggleRequested();
         return true;
     }

@@ -238,6 +238,15 @@ Window {
         tracking: root.tracking
         options: root.viewOptions
         onScreenChosen: (name) => root.currentScreen = name
+        // Out already: the window is brought forward (it may be behind the main window).
+        onPopOutRequested: (name) => {
+            if (!root.viewOptions) return;
+            const w = name === "live" ? liveWindow : settingsWindow;
+            if (name === "live") root.viewOptions.liveUndocked = true;
+            else root.viewOptions.settingsUndocked = true;
+            w.raise();
+            w.requestActivate();
+        }
     }
 
     // The original's SplashScreen: the author's picture over the window for 3 s (SplashTimer), then gone. Inside the

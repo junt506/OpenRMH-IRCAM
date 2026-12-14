@@ -3049,6 +3049,45 @@ private slots:
         QSettings().remove(QStringLiteral("captures"));
     }
 
+    // Polish (2026-12-14): POP OUT brings an already popped-out window forward; Tab moves focus in the live pop-out.
+    void popOutRaisesAnOpenWindow() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.viewOptions().setLiveUndocked(true);
+        auto* popOut = app.window()->findChild<QQuickWindow*>(QStringLiteral("liveWindow"));
+        QTRY_VERIFY(popOut && popOut->isVisible());
+        QVERIFY(QTest::qWaitForWindowExposed(popOut));
+        app.window()->requestActivate();
+        QTRY_VERIFY(app.window()->isActive());
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "screen.live.undock"), "clicked"));
+        QTRY_VERIFY(popOut->isActive());  // brought forward, not left behind the main window
+        app.viewOptions().setLiveUndocked(false);
+    }
+
+    void tabInTheLivePopOut() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);  // its panel has controls to move between
+        app.viewOptions().setLiveUndocked(true);
+        auto* popOut = app.window()->findChild<QQuickWindow*>(QStringLiteral("liveWindow"));
+        QTRY_VERIFY(popOut && popOut->isVisible());
+        QVERIFY(QTest::qWaitForWindowExposed(popOut));
+        popOut->requestActivate();
+        QTRY_VERIFY(popOut->isActive());
+        // A Repeater's delegate: found through the pop-out's own item tree.
+        QQuickItem* first = nullptr;
+        QTRY_VERIFY((first = findItem(popOut->contentItem(), QStringLiteral("trackingPanel.mode.hottest"))) != nullptr);
+        QTRY_VERIFY(first && first->isVisible());
+        first->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(first->hasActiveFocus());
+        QTest::keyClick(popOut, Qt::Key_Tab);
+        QTRY_VERIFY(!first->hasActiveFocus() && popOut->activeFocusItem() != nullptr);  // moved on, not swallowed
+        app.viewOptions().setLiveUndocked(false);
+        app.session().close();
+    }
+
     void settingsPopOutAndDock() {  // ThermalCAMUndockButton_Click, ThermalCameraGUI_FormClosing
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
