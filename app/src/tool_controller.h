@@ -44,6 +44,7 @@ public:
     Q_INVOKABLE bool hotKey(const QString& key);  // true if it is a live-view hotkey (handled, or not ported yet)
     Q_INVOKABLE QColor border(int tool) const;
     Q_INVOKABLE bool ported(int tool) const;
+    Q_INVOKABLE bool enabled(int tool) const;  // ported, and not disabled by the state (Ultra Resolution while recording)
     Q_INVOKABLE QString toolTip(int tool) const;      // the legacy text (+ "\n(not ported yet)")
     Q_INVOKABLE QString controlName(int tool) const;  // the legacy designer name, e.g. "MaxTempTrackButton"
     Unit unit() const { return unit_; }

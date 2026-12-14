@@ -42,6 +42,7 @@ class LiveSession : public QObject {
     Q_PROPERTY(QString statusText READ statusText NOTIFY statsChanged)
     Q_PROPERTY(bool open READ isOpen NOTIFY stateChanged)
     Q_PROPERTY(bool running READ running NOTIFY stateChanged)
+    Q_PROPERTY(bool ultraResolution READ ultraResolution WRITE setUltraResolution NOTIFY stateChanged)
     Q_PROPERTY(QString unit READ unit NOTIFY stateChanged)
     Q_PROPERTY(int livePalette READ livePalette WRITE setLivePalette NOTIFY stateChanged)
     Q_PROPERTY(int dualPalette READ dualPalette WRITE setDualPalette NOTIFY stateChanged)
@@ -96,6 +97,9 @@ public:
     render::Upscale upscale() const { return upscale_; }
     void setUpscale(render::Upscale upscale);
     bool fixedAspect() const { return fixedAspect_; }
+    // UltraResolutionEnableFlag (on by default): the view shows the 2x interpolated image, recordings are 2x.
+    bool ultraResolution() const { return ultra_; }
+    void setUltraResolution(bool on);
     void setFixedAspect(bool fixed);
     // The method enhanced resolution uses (bilinear, as the original's GL_LINEAR, unless chosen otherwise).
     render::Upscale smoothUpscale() const { return smooth_; }
@@ -234,6 +238,7 @@ private:
     render::Upscale upscale_ = render::Upscale::Bilinear;
     render::Upscale smooth_ = render::Upscale::Bilinear;
     bool fixedAspect_ = true;
+    bool ultra_ = true;
     QRectF dualBox_{10, 10, 32, 24};
     QSize frameSize_;
     bool compare_ = false;

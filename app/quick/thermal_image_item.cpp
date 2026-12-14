@@ -47,6 +47,10 @@ public:
         dualOn_ = s->dualPaletteEnabled();
         dualInvert_ = s->settings().invertDual;
         dualBox_ = s->dualBox();
+        if (s->ultraResolution() != ultra_) {
+            ultra_ = s->ultraResolution();
+            uploadPending_ = true;
+        }
         const LiveFrame* f = s->lastFrame();
         if (!f) {
             have_ = false;
@@ -72,16 +76,24 @@ public:
         gl->glClearColor(0.1f, 0.1f, 0.1f, 1.0f);  // RMH_OpenGL_Winforms: the area around a fixed-aspect image
         gl->glClear(GL_COLOR_BUFFER_BIT);
         if (have_ && initialised_ && width_ > 0 && height_ > 0) {
+            // Ultra Resolution: the original's 2x bilinear image (RMH_ThermalViewer_SecondaryProcessingSequence) is what
+            // the renderer maps and upscales; the dual box is on its pixels (x2). Region and fit stay in image units.
+            const unsigned k = ultra_ ? kUltraResolutionScale : 1;
             if (uploadPending_) {
-                renderer_.uploadGray(agc_.data(), width_, height_);
+                if (ultra_) {
+                    const auto ultra = ultraResolutionGray(agc_, width_, height_);
+                    renderer_.uploadGray(ultra.data(), width_ * k, height_ * k);
+                } else {
+                    renderer_.uploadGray(agc_.data(), width_, height_);
+                }
                 if (live_) renderer_.setPaletteTable(live_->rgb);
                 if (dual_) renderer_.setDualPalette(dual_->rgb);
                 uploadPending_ = false;
             }
             // The dual-palette box in image pixels (RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData).
             // Rounded like the legacy rectangles (RMH_Math_Round), so the box drawn is the box outlined.
-            renderer_.setDualBox(dualOn_ && dual_ != nullptr, unsigned(std::lround(dualBox_.x())), unsigned(std::lround(dualBox_.y())),
-                                 unsigned(std::lround(dualBox_.width())), unsigned(std::lround(dualBox_.height())), dualInvert_);
+            renderer_.setDualBox(dualOn_ && dual_ != nullptr, unsigned(std::lround(dualBox_.x())) * k, unsigned(std::lround(dualBox_.y())) * k,
+                                 unsigned(std::lround(dualBox_.width())) * k, unsigned(std::lround(dualBox_.height())) * k, dualInvert_);
             // The region shown: the source rect (the zoom window) clipped to the frame, or the whole frame.
             const QRectF frame(0, 0, width_, height_);
             const QRectF region = source_.isEmpty() ? frame : source_.intersected(frame);
@@ -107,7 +119,7 @@ private:
     }
 
     render::ThermalRenderer renderer_;
-    bool initialised_ = false, have_ = false, uploadPending_ = false, invert_ = false, fixed_ = true;
+    bool initialised_ = false, have_ = false, uploadPending_ = false, invert_ = false, fixed_ = true, ultra_ = false;
     bool dualOn_ = false, dualInvert_ = false;
     int rotation_ = 0;
     QRectF dualBox_, source_;

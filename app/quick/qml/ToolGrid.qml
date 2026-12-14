@@ -32,7 +32,7 @@ Column {
                 width: 38
                 height: 34
                 radius: 2
-                enabled: grid.tools.ported(index)
+                enabled: { grid.revision; return grid.tools.enabled(index); }  // Ultra Resolution: not while recording
                 opacity: enabled ? 1.0 : 0.3
                 color: area.pressed ? "#2a2c27" : "#1f201d"
                 border.width: 1

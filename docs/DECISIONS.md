@@ -598,3 +598,20 @@ original's placeholder 1).
 **Consequences.** All the camera window's controls are present. The P2's real calibration and range commands remain
 HC-4 (vendor controls).
 
+## ADR-035 — Ultra Resolution (2026-12-14)
+
+**Context.** The original's UltraResolutionButton (U), on by default and saved in the session (index 78): the AGC
+frame interpolated to 2x with `RMH_ImageProcessing_2DBilinearInterpolation`, then the palette, shown in the live view
+and the zoom window and written by the live-view recording. Design:
+`docs/superpowers/specs/2026-12-14-ultra-resolution-design.md`.
+
+**Decision.** Core `ultraResolutionGray()` wraps the original's routine; `LivePipeline::mapCpu(..., ultra)` gives the
+2x picture (the dual box x2). `LiveSession::ultraResolution` (default on, `session/ultraResolution`, imported from
+index 78). The view uploads the 2x image and the renderer's upscale applies on top (as the original's GL_LINEAR on
+its 2x texture with Enhanced Resolution). Recordings are 2x while on; the button is disabled while recording;
+Statistics shows the resolution x2, as the original. The snapshot's clean-picture fallback stays at the sensor size
+(the original's snapshot is a screen grab). Display only: no temperature reading changes.
+
+**Consequences.** Every live-view tool of the original is ported. Recordings are 512 x 384 by default (the original's
+size), not 256 x 192.
+

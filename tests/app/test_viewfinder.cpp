@@ -524,11 +524,14 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         QCOMPARE(countItems(app.window()->contentItem(), QStringLiteral("tool.")), 25);
-        auto* ultra = find<QQuickItem>(app, "tool.UltraResolutionButton");  // still to port
-        QVERIFY(ultra);
-        QVERIFY(!ultra->isEnabled());
-        QVERIFY(ultra->property("toolTipText").toString().endsWith(QStringLiteral("(not ported yet)")));
-        QVERIFY(find<QQuickItem>(app, "tool.CalibrateCameraButton")->isEnabled());
+        // Every live-view tool is ported (ultra resolution design 2026-12-14): none says "(not ported yet)".
+        for (int t = 0; t < ircam::app::ToolController::ToolCount; t++) {
+            auto* b = find<QQuickItem>(app, ("tool." + app.tools().controlName(t)).toLatin1().constData());
+            QVERIFY2(b && b->isEnabled() && !b->property("toolTipText").toString().contains(QStringLiteral("not ported")),
+                     qPrintable(app.tools().controlName(t)));
+        }
+        QCOMPARE(find<QQuickItem>(app, "tool.UltraResolutionButton")->property("borderColour").value<QColor>(),
+                 ircam::app::ToolController::kOn);  // on by default
         auto* sharpen = find<QQuickItem>(app, "tool.ImageSharpButton");
         QVERIFY(sharpen && sharpen->isEnabled());
         QCOMPARE(sharpen->property("borderColour").value<QColor>(), ircam::app::ToolController::kOn);
@@ -1169,6 +1172,7 @@ private slots:
         app.session().settings().sharpening = false;
         app.session().setUpscale(ircam::render::Upscale::Nearest);
         app.session().setNoiseReduction(false);
+        app.session().setUltraResolution(false);  // the native image, pixel for pixel
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
         app.session().setRunning(false);
@@ -1190,6 +1194,49 @@ private slots:
                          qPrintable(QStringLiteral("rot %1 (%2,%3)").arg(turn).arg(x).arg(y)));
             }
         }
+        app.session().close();
+    }
+
+    void ultraResolutionDrawsTheOriginalsTwoTimesImage() {  // U; RMH_OpenGL_RenderGrayscaleUltraResolutionImageData
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.session().settings().sharpening = false;
+        app.session().setUpscale(ircam::render::Upscale::Nearest);  // so the texels are what is drawn
+        app.session().setNoiseReduction(false);
+        QVERIFY(app.session().ultraResolution());
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
+        app.session().setRunning(false);
+        find<QQuickItem>(app, "toasts")->setVisible(false);
+        QTest::qWait(150);
+        auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
+        auto matches = [&](const QImage& shot, const std::vector<std::uint16_t>& rgb, int k, double x, double y) {
+            const double sx = shot.width() / image->width(), sy = shot.height() / image->height();
+            const QPointF c = image->imageToItem(x, y);
+            const int px = int(c.x() * sx), py = int(c.y() * sy);
+            const QColor got = shot.pixelColor(px, py);
+            // The image point under that screen pixel's centre (imageToItem is linear at rotation 0).
+            const QPointF o = image->imageToItem(0, 0), u = image->imageToItem(1, 1);
+            const double ix = ((px + 0.5) / sx - o.x()) / (u.x() - o.x()), iy = ((py + 0.5) / sy - o.y()) / (u.y() - o.y());
+            const std::size_t i = (std::size_t(int(iy * k)) * std::size_t(256 * k) + std::size_t(int(ix * k))) * 3;
+            return std::abs(got.red() - to8(rgb[i])) <= 1 && std::abs(got.green() - to8(rgb[i + 1])) <= 1 &&
+                   std::abs(got.blue() - to8(rgb[i + 2])) <= 1;
+        };
+        // Quarter-pixel points: the 2x image's texels, not the native ones.
+        const auto ultra = app.session().pipeline()->mapCpu(0, 0, 0, 0, true);
+        QImage shot = app.window()->grabWindow();
+        // Clear of the overlays at the window's edges (status line, tape) in the 640 x 480 test window.
+        for (auto [x, y] : {std::pair{20.25, 15.75}, {100.75, 80.25}, {128.25, 40.75}})
+            QVERIFY2(matches(shot, ultra, 2, x, y), qPrintable(QStringLiteral("ultra (%1,%2)").arg(x).arg(y)));
+        QTest::keyClick(app.window(), Qt::Key_U);
+        QVERIFY(!app.session().ultraResolution());
+        QCOMPARE(app.tools().border(ircam::app::ToolController::UltraRes), ircam::app::ToolController::kIdle);
+        QTest::qWait(150);
+        const auto native = app.session().pipeline()->mapCpu(0, 0, 0, 0);
+        shot = app.window()->grabWindow();
+        for (auto [x, y] : {std::pair{20.25, 15.75}, {100.75, 80.25}, {128.25, 40.75}})
+            QVERIFY2(matches(shot, native, 1, x, y), qPrintable(QStringLiteral("native (%1,%2)").arg(x).arg(y)));
         app.session().close();
     }
 

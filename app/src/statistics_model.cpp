@@ -105,8 +105,11 @@ QVariantList StatisticsModel::rows() const {
     const auto temperature = [&](double v) { return computed_ ? net(v, 3) + QLatin1Char(' ') + unit : QString(); };  // "F3"
     QVariantList out;
     out << row("Thermal Camera Name:", cam ? QString::fromStdString(session_->device().name) : QString());
-    out << row("Camera Resolution, Width:", cam ? QStringLiteral("%1 Pixels").arg(cam->FrameWidth) : QString());
-    out << row("Camera Resolution, Height:", cam ? QStringLiteral("%1 Pixels").arg(int(cam->FrameHeight) - int(cam->FrameMetadataSize)) : QString());
+    // x UltraResolutionScaleFactor while Ultra Resolution is on (StatisticsWindow), as the original.
+    const int k = session_->ultraResolution() ? int(kUltraResolutionScale) : 1;
+    out << row("Camera Resolution, Width:", cam ? QStringLiteral("%1 Pixels").arg(int(cam->FrameWidth) * k) : QString());
+    out << row("Camera Resolution, Height:",
+               cam ? QStringLiteral("%1 Pixels").arg((int(cam->FrameHeight) - int(cam->FrameMetadataSize)) * k) : QString());
     const float cal[6] = {cam ? cam->CalValue0 : 0.0f, cam ? cam->CalValue1 : 0.0f, cam ? cam->CalValue2 : 0.0f,
                           cam ? cam->CalValue3 : 0.0f, cam ? cam->CalValue4 : 0.0f, cam ? cam->CalValue5 : 0.0f};
     const int decimals[6] = {1, 6, 6, 8, 6, 6};

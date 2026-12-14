@@ -244,16 +244,28 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
     return frame_;
 }
 
-std::vector<std::uint16_t> LivePipeline::mapCpu(unsigned dualX, unsigned dualY, unsigned dualW, unsigned dualH) const {
-    std::vector<std::uint16_t> out(std::size_t(frame_.width) * frame_.height * 3);
+std::vector<std::uint16_t> ultraResolutionGray(std::span<const std::uint16_t> agc, std::uint32_t width, std::uint32_t height) {
+    if (width == 0 || height == 0 || agc.size() < std::size_t(width) * height) return {};
+    std::vector<std::uint16_t> in(agc.begin(), agc.begin() + std::ptrdiff_t(std::size_t(width) * height));  // non-const API
+    std::vector<std::uint16_t> out(std::size_t(width) * kUltraResolutionScale * height * kUltraResolutionScale);
+    RMH_ImageProcessing_2DBilinearInterpolation(in.data(), width, height, width * kUltraResolutionScale, height * kUltraResolutionScale,
+                                                out.data());
+    return out;
+}
+
+std::vector<std::uint16_t> LivePipeline::mapCpu(unsigned dualX, unsigned dualY, unsigned dualW, unsigned dualH, bool ultra) const {
     if (!frame_.livePalette || frame_.agc.empty()) return {};
-    auto agc = frame_.agc;  // the legacy routines take non-const pointers
+    const std::uint32_t k = ultra ? kUltraResolutionScale : 1;
+    const std::uint32_t w = frame_.width * k, h = frame_.height * k;
+    std::vector<std::uint16_t> out(std::size_t(w) * h * 3);
+    auto agc = ultra ? ultraResolutionGray(frame_.agc, frame_.width, frame_.height) : frame_.agc;  // non-const API
     if (frame_.dualPalette) {
         RMH_ImageProcessing_ApplyOverlayedPaletteToGrayScaleImageData(
-            agc.data(), out.data(), frame_.width, frame_.height, const_cast<unsigned short(*)[16384]>(frame_.livePalette->rgb),
-            const_cast<unsigned short(*)[16384]>(frame_.dualPalette->rgb), frame_.invertLive, frame_.invertDual, dualX, dualY, dualW, dualH);
+            agc.data(), out.data(), w, h, const_cast<unsigned short(*)[16384]>(frame_.livePalette->rgb),
+            const_cast<unsigned short(*)[16384]>(frame_.dualPalette->rgb), frame_.invertLive, frame_.invertDual, dualX * k, dualY * k,
+            dualW * k, dualH * k);
     } else {
-        RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData(agc.data(), frame_.width, frame_.height,
+        RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData(agc.data(), w, h,
                                                                   const_cast<unsigned short(*)[16384]>(frame_.livePalette->rgb),
                                                                   frame_.invertLive, out.data());
     }

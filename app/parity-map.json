@@ -750,7 +750,9 @@
   "test": "viewfinderToolButtonsToggleTheirFeatures"
  },
  "LiveViewTools::UltraResolutionButton_Click@UltraResolutionButton.Click": {
-  "status": "pending"
+  "status": "ported",
+  "element": "tool.UltraResolutionButton",
+  "test": "ultraResolutionDrawsTheOriginalsTwoTimesImage"
  },
  "MainGUI::AboutMenuButton_Click@AboutMenuButton.Click": {
   "status": "ported",

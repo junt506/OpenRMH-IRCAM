@@ -107,7 +107,8 @@ private:
     void save() const;
     void writeLine(const QString& text, int type);
     void saveRawSnapshot();
-    QImage cleanPicture() const;  // the clean picture at the sensor size; null without a frame
+    // The clean picture at the sensor size (ultra: 2x, the Ultra Resolution image); null without a frame.
+    QImage cleanPicture(bool ultra = false) const;
     void writeTemperatures();
     void startRecording();
     void stopRecording();

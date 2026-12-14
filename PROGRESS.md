@@ -542,6 +542,14 @@ Decision: ADR-034.
 - Parity map: 353 of 370 wirings ported.
 - **Next:** Ultra Resolution; the window/undock and form-event items.
 
+### Ultra Resolution (2026-12-14, branch `port/ultra-res`)
+Design: `docs/superpowers/specs/2026-12-14-ultra-resolution-design.md`. Plan: `docs/superpowers/plans/2026-12-14-ultra-resolution.md`.
+Decision: ADR-035.
+- **U / the Ultra Resolution tool** (on by default, as the original): the live view and the zoom window show the
+  original's 2x interpolated image; recordings are 2x; remembered across restarts. Every live-view tool is ported.
+- Parity map: 354 of 370 wirings ported.
+- **Next:** the remaining window/undock and form-event items.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

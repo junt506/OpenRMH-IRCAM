@@ -61,6 +61,11 @@ struct LiveFrame {
 // (cv::Mat::convertTo with scale 1/256: cvRound(v / 256), halves to even, saturated). The clean recording's picture.
 std::vector<std::uint8_t> toEightBit(std::span<const std::uint16_t> rgb16);
 
+// Ultra Resolution (RMH_ThermalViewer_SecondaryProcessingSequence): the AGC frame at UltraResolutionScaleFactor x its
+// width and height, by the original's RMH_ImageProcessing_2DBilinearInterpolation. Empty for an empty frame.
+inline constexpr std::uint32_t kUltraResolutionScale = 2;  // UltraResolutionScaleFactor
+std::vector<std::uint16_t> ultraResolutionGray(std::span<const std::uint16_t> agc, std::uint32_t width, std::uint32_t height);
+
 class LivePipeline {
 public:
     // The camera from setupLiveCamera(); the pipeline keeps a reference and updates its metadata fields per frame.
@@ -99,7 +104,9 @@ public:
 
     // The legacy CPU palette lookup of the last frame (RMH_ImageProcessing_ApplyColorPaletteToGrayscaleImageData, or
     // ...ApplyOverlayedPalette... with the dual box at dualX/Y/W/H): RGB16 per pixel.
-    std::vector<std::uint16_t> mapCpu(unsigned dualX = 0, unsigned dualY = 0, unsigned dualW = 0, unsigned dualH = 0) const;
+    // ultra: the Ultra Resolution image (2x, the box x2), PrecessedUltraResolutionImage.
+    std::vector<std::uint16_t> mapCpu(unsigned dualX = 0, unsigned dualY = 0, unsigned dualW = 0, unsigned dualH = 0,
+                                      bool ultra = false) const;
 
 private:
     void loadFrame(std::span<const std::uint8_t> cameraFrame);

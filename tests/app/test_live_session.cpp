@@ -271,6 +271,24 @@ private slots:
         s.close();
     }
 
+    void ultraResolutionTool() {  // UltraResolutionButton_Click / hotkey U (RMH_ThermalViewer_ToggleLiveViewUltraResolution)
+        using ircam::app::ToolController;
+        LiveSession session;
+        ircam::app::StatusLog log;
+        ToolController tools(&session, &log);
+        QVERIFY(session.ultraResolution());  // on by default
+        QVERIFY(tools.ported(ToolController::UltraRes));
+        QVERIFY(tools.enabled(ToolController::UltraRes));
+        QCOMPARE(tools.border(ToolController::UltraRes), ToolController::kOn);
+        QSignalSpy changed(&session, &LiveSession::stateChanged);
+        QVERIFY(tools.hotKey(QStringLiteral("u")));
+        QVERIFY(!session.ultraResolution());
+        QVERIFY(changed.size() >= 1);
+        QCOMPARE(tools.border(ToolController::UltraRes), ToolController::kIdle);
+        tools.press(ToolController::UltraRes);
+        QVERIFY(session.ultraResolution());
+    }
+
     void controllerWorksWithoutACamera() {
         LiveSession s;
         ircam::app::StatusLog log;
@@ -278,7 +296,7 @@ private slots:
         for (int t = 0; t < ircam::app::ToolController::ToolCount; t++) tools.press(t);
         for (QChar c : QStringLiteral("123456789AaCcFfHhKkMmNnOoPpQqRrSsTtUuVvXxYy")) tools.hotKey(QString(c));
         QVERIFY(!tools.hotKey(QStringLiteral("z")));
-        QVERIFY(tools.hotKey(QStringLiteral("q")));  // not ported yet, but still a live-view hotkey (consumed)
+        QVERIFY(tools.hotKey(QStringLiteral("q")));  // without a calibration model: still a live-view hotkey (consumed)
         QCOMPARE(tools.controlName(ircam::app::ToolController::MaxTrack), QStringLiteral("MaxTempTrackButton"));
         QVERIFY(tools.toolTip(ircam::app::ToolController::Calibrate).endsWith(QStringLiteral("(not ported yet)")));
         QVERIFY(!tools.ported(ircam::app::ToolController::Calibrate));
