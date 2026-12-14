@@ -498,6 +498,10 @@ colour bar visibility, the two sharpening dialogs and Edge Focus Assist. Design:
   (InputValueDialog) and `ColorBarRangeDialog.qml`; the rail's tools hide or move to a "Live View Tools" window.
 - Closing the undocked tools window brings the tools back to the rail (the original left the docked panel hidden
   until toggled).
+- "20 Ticks" draws 18 minor ticks: the tape keeps the original's 20-label arrays (the original's own 20-tick choice
+  overran them).
+- A manual mode chosen before a camera opens starts its range from the first frame; closing the main window closes
+  the independent windows (undocked tools, statistics) so the program ends.
 
 **Consequences.** 34 more legacy handlers are ported (260 of 370).
 

@@ -69,6 +69,7 @@ public:
     Q_INVOKABLE void setManualRange(double maxTemperature, double minTemperature);
     // ShowColorbarTemperatureRangeDialogForm when the dialog is already shown.
     Q_INVOKABLE void rangeDialogAlreadyOpen();
+    Q_INVOKABLE void rangeValuesOutOfRange();  // "Values Entered Were to Large Or To Low!" (the dialog falls back to 50 / 20)
     Q_INVOKABLE double frameMaximum() const;  // MaximumTemperature (0 without a frame): the range dialog's start
     Q_INVOKABLE double frameMinimum() const;
     Q_INVOKABLE void toggleToolsPanel();   // toggleToolsPanelVisibilityToolStripMenuItem_Click
@@ -90,6 +91,7 @@ private:
     double step_ = 1.0;           // the colour bar's wheel step
     double sigma_ = 2.0;          // ImageUnSharpeningSigma
     bool centre_ = false;
+    bool seedPending_ = false;  // a manual mode chosen without a frame: its range starts from the next frame
     bool barVisible_ = true, toolsVisible_ = true, toolsUndocked_ = false;
 };
 

@@ -159,12 +159,14 @@ Item {
         objectName: "toolsWindow"
         title: "Live View Tools"
         width: 300
-        height: 360
+        height: toolsGrid.implicitHeight + 24
         color: Theme.charcoal
         visible: rail.options !== null && rail.options.toolsUndocked
         transientParent: null
         onClosing: (close) => rail.options.toolsWindowClosed()
         ToolGrid {
+            id: toolsGrid
+            objectName: "toolsWindow.grid"
             anchors.fill: parent
             anchors.margins: 12
             tools: rail.tools

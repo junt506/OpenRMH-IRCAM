@@ -31,7 +31,7 @@ Dialog {
             id: spin
             objectName: "valueDialog.value"
             editable: true
-            stepSize: 1
+            stepSize: 10  // InputValueUpDown->Increment 0.1
             width: 160
             validator: RegularExpressionValidator { regularExpression: /^\s*-?\d*([.,]\d{0,2})?\s*$/ }
             textFromValue: (v, locale) => (v / 100).toFixed(2)

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 //
 // The colour bar menu, sharpening and tools-panel options (colorbar-menu design 2026-12-14), on the synthetic P2.
+#include <cmath>
 #include <memory>
 
 #include <QSignalSpy>
@@ -158,6 +159,36 @@ private slots:
         o.toolsWindowClosed();  // the tools come back to the rail
         QVERIFY(!o.toolsUndocked());
         QVERIFY(o.toolsVisible());
+    }
+
+    void manualModeBeforeACameraStartsFromItsFirstFrame() {  // final review I-1: a flat 0..0 range otherwise
+        LiveSession session;
+        StatusLog log;
+        ViewOptions o(&session, &log);
+        o.setRangeMode(1);
+        QVERIFY(openSynthetic(session));
+        session.setRunning(false);
+        QTest::qWait(100);
+        QVERIFY(session.settings().manualMax > session.settings().manualMin);
+        QVERIFY(std::abs(session.settings().manualMax - session.lastFrame()->maximum) < 3.0);  // seeded from the first frame
+        session.close();
+        QVERIFY(openSynthetic(session));  // reopened: the wheel step and the deviation are applied again
+        o.setWheelStep(5.0);
+        o.setSharpeningDeviation(0.6);
+        session.close();
+        QVERIFY(openSynthetic(session));
+        QCOMPARE(session.pipeline()->colorBar().wheelStep(), 5.0f);
+        QCOMPARE(session.pipeline()->sharpeningSigma(), 0.6f);
+        session.close();
+    }
+
+    void outOfRangeMessage() {  // UpdateColorBarTempRangeDialogValues
+        LiveSession session;
+        StatusLog log;
+        ViewOptions o(&session, &log);
+        o.rangeValuesOutOfRange();
+        QCOMPARE(log.lines().last().text, QStringLiteral("Values Entered Were to Large Or To Low!"));
+        QCOMPARE(log.lines().last().type, ircam::StatusType::Error);
     }
 };
 

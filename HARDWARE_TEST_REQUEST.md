@@ -103,7 +103,7 @@ not a port bug. "Always In Front" may do nothing on some Wayland desktops.
 ## 10. Colour bar menu and sharpening (≈ 2 min)
 
 1. Right click the temperature tape on the right: the "Live View ColorBar:" menu. Choose ColorBar Range Mode → Manual:
-   the range stops following the scene; Set ColorBar Temp Range → type 20 and 40 → OK: the colours spread over 20–40.
+   the range stops following the scene; Set ColorBar Temp Range → Max 40, Min 20 → OK: the colours spread over 20–40.
    Back to Auto.
 2. Right click the image: Set Image Sharpening Strength → 5 → OK: edges look harder. Edge Focus Assist Mode → Enable:
    only the edges show; Disable.

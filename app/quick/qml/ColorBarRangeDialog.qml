@@ -14,14 +14,27 @@ Dialog {
     modal: false
     anchors.centerIn: parent
     property ViewOptions options
+    property LiveSession session
     property string unit: "°C"
     function openWith(maxT, minT, unitText) {
         unit = unitText;
         // UpdateColorBarTempRangeDialogValues: out of the boxes' range, the original's message and 50 / 20.
-        if (maxT > 1000 || maxT < -1000 || minT > 1000 || minT < -1000) { maxT = 50; minT = 20; }
+        if (maxT > 1000 || maxT < -1000 || minT > 1000 || minT < -1000) {
+            if (options) options.rangeValuesOutOfRange();
+            maxT = 50;
+            minT = 20;
+        }
         maxBox.value = Math.round(maxT * 100);
         minBox.value = Math.round(minT * 100);
         open();
+    }
+    // TempUnitCButton_Click (and F / K): while shown, the dialog takes the new unit's maximum and minimum.
+    Connections {
+        target: dialog.session
+        function onStateChanged() {
+            if (dialog.visible && dialog.session && dialog.session.unit !== dialog.unit && dialog.options)
+                dialog.openWith(dialog.options.frameMaximum(), dialog.options.frameMinimum(), dialog.session.unit);
+        }
     }
     function apply() { if (options) options.setManualRange(maxBox.value / 100, minBox.value / 100) }
     component Box: SpinBox {

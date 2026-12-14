@@ -2513,6 +2513,11 @@ private slots:
         QVERIFY(dialog->property("visible").toBool());  // Apply keeps it open
         QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "colorBarMenu.setColorBarRangesToolStripMenuItem"), "triggered"));
         QCOMPARE(app.statusLog().lines().back().text, QStringLiteral("Colorbar Range Dialog Is Already Open!"));
+        // A unit change while it is shown: its values and unit follow (TempUnitCButton_Click / F / K).
+        app.tools().press(ircam::app::ToolController::UnitF);
+        QTRY_COMPARE(dialog->property("unit").toString(), QStringLiteral("°F"));
+        QVERIFY(std::abs(find<QObject>(app, "colorBarRangeDialog.max")->property("value").toInt() / 100.0 -
+                         app.session().lastFrame()->maximum) < 0.02);
         QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "colorBarRangeDialog.ok"), "clicked"));
         QTRY_VERIFY(!dialog->property("visible").toBool());
         app.session().close();
@@ -2560,11 +2565,24 @@ private slots:
         QQuickWindow* w = nullptr;
         QTRY_VERIFY((w = find<QQuickWindow>(app, "toolsWindow")) && w->isVisible());
         QCOMPARE(w->title(), QStringLiteral("Live View Tools"));
+        QVERIFY(w->height() >= find<QQuickItem>(app, "toolsWindow.grid")->implicitHeight());  // not cut off
         w->close();
         QTRY_VERIFY(!app.viewOptions().toolsUndocked());
         QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "menu.toggleColorBarVisibilityToolStripMenuItem"), "triggered"));
         QTRY_VERIFY(!find<QQuickItem>(app, "temperatureTape")->isVisible());
         app.session().close();
+    }
+
+    void closingTheMainWindowClosesTheOthers() {  // final review I-3: the app must not keep running
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.viewOptions().undockTools();
+        app.statistics().open();
+        QTRY_VERIFY(find<QQuickWindow>(app, "toolsWindow")->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(app.window(), "closeSecondaryWindows"));  // what the main window's closing runs
+        QVERIFY(!app.viewOptions().toolsUndocked());
+        QVERIFY(!app.statistics().shown());
+        QTRY_VERIFY(!find<QQuickWindow>(app, "toolsWindow")->isVisible());
     }
 
     void pTogglesPeriodicTriggers() {

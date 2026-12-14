@@ -14,6 +14,14 @@ namespace ircam::app {
 ViewOptions::ViewOptions(LiveSession* session, StatusLog* log, QObject* parent) : QObject(parent), session_(session), log_(log) {
     connect(session_, &LiveSession::pipelineChanged, this, [this] { applyToPipeline(); });
     connect(session_, &LiveSession::stateChanged, this, &ViewOptions::changed);  // the manual range after a unit change
+    connect(session_, &LiveSession::frameProcessed, this, [this] {
+        if (!seedPending_ || !session_->lastFrame()) return;
+        seedPending_ = false;
+        if (LivePipeline* pipe = session_->pipeline()) pipe->colorBar().resetOffsets();
+        session_->settings().manualMax = session_->lastFrame()->maximum;
+        session_->settings().manualMin = session_->lastFrame()->minimum;
+        emit changed();
+    });
 }
 
 void ViewOptions::applyToPipeline() {
@@ -42,7 +50,11 @@ void ViewOptions::setRangeMode(int mode) {
         if (const LiveFrame* f = session_->lastFrame()) {
             s.manualMax = f->maximum;  // ColorBarInitialManualRangeMaxTemp = MaximumTemperature
             s.manualMin = f->minimum;
+        } else {
+            seedPending_ = true;  // no camera yet: the first frame gives the range (not a flat 0 .. 0)
         }
+    } else {
+        seedPending_ = false;
     }
     emit changed();
 }
@@ -76,6 +88,10 @@ void ViewOptions::toolsWindowClosed() {
     toolsUndocked_ = false;
     toolsVisible_ = true;
     emit changed();
+}
+
+void ViewOptions::rangeValuesOutOfRange() {
+    if (log_) log_->writeLine("Values Entered Were to Large Or To Low!", StatusType::Error);
 }
 
 double ViewOptions::frameMaximum() const { return session_->lastFrame() ? session_->lastFrame()->maximum : 0.0; }

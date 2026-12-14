@@ -32,6 +32,14 @@ Window {
     color: Theme.charcoal
     title: qsTr("IRCAM Thermal Viewer")
 
+    // Closing the main window ends the program, as the original's: the independent windows (the undocked tools, the
+    // statistics) close with it, so the last-window-closed quit is not held up by them.
+    function closeSecondaryWindows() {
+        if (root.viewOptions && root.viewOptions.toolsUndocked) root.viewOptions.toolsWindowClosed();
+        if (root.statistics) root.statistics.shown = false;
+    }
+    onClosing: closeSecondaryWindows()
+
     Connections {
         target: root.session
         property bool wasOpen: false

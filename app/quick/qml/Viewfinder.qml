@@ -137,7 +137,7 @@ Item {
                 valueDialog: valueDialog
             }
             ValueDialog { id: valueDialog }
-            ColorBarRangeDialog { id: rangeDialog; options: viewfinder.viewOptions }
+            ColorBarRangeDialog { id: rangeDialog; options: viewfinder.viewOptions; session: viewfinder.session }
 
             // The measurement elements, in front of the trackers and the temperature tape (so one dropped under the tape can
             // still be grabbed): the dual box, then ROIs, lines and spots stacked as "Change Drawing Order" says
