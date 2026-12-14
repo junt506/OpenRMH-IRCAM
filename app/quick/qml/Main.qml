@@ -26,6 +26,7 @@ Window {
     required property HistogramModel histogram
     required property SurfaceModel surface
     required property HelpController help
+    required property CalibrationController calibration
     property bool showSplash: false  // set by main() only; cleared 3 s after the window is shown
     // "live", "3d", "plots", "captures", "emissivity", "settings" or "about". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
@@ -84,6 +85,7 @@ Window {
         logger: root.logger
         cameraConfig: root.cameraConfig
         help: root.help
+        calibration: root.calibration
     }
 
     CapturesScreen {

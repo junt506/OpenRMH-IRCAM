@@ -524,10 +524,11 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         QCOMPARE(countItems(app.window()->contentItem(), QStringLiteral("tool.")), 25);
-        auto* calibrate = find<QQuickItem>(app, "tool.CalibrateCameraButton");
-        QVERIFY(calibrate);
-        QVERIFY(!calibrate->isEnabled());
-        QVERIFY(calibrate->property("toolTipText").toString().endsWith(QStringLiteral("(not ported yet)")));
+        auto* ultra = find<QQuickItem>(app, "tool.UltraResolutionButton");  // still to port
+        QVERIFY(ultra);
+        QVERIFY(!ultra->isEnabled());
+        QVERIFY(ultra->property("toolTipText").toString().endsWith(QStringLiteral("(not ported yet)")));
+        QVERIFY(find<QQuickItem>(app, "tool.CalibrateCameraButton")->isEnabled());
         auto* sharpen = find<QQuickItem>(app, "tool.ImageSharpButton");
         QVERIFY(sharpen && sharpen->isEnabled());
         QCOMPARE(sharpen->property("borderColour").value<QColor>(), ircam::app::ToolController::kOn);
@@ -649,8 +650,9 @@ private slots:
         QTRY_COMPARE(app.session().unit(), QStringLiteral("°C"));
         press("tool.LiveViewRunStopButton");
         QTRY_VERIFY(!app.session().running());
-        press("tool.CalibrateCameraButton");  // not ported: disabled, nothing happens
-        QCOMPARE(app.statusLog().lines().back().text, QStringLiteral("Temperature Measurement Unit Changed To: Celsius."));
+        press("tool.CalibrateCameraButton");  // the P2: the original's own answer
+        QTRY_COMPARE(app.statusLog().lines().back().text,
+                     QStringLiteral("This Function Is Not Supported For The Camera In This Version Of IRCAM Thermal Viewer"));
         app.session().close();
     }
 
@@ -2766,6 +2768,74 @@ private slots:
         QTRY_VERIFY(app.session().isOpen());
         QVERIFY(!notice->property("opened").toBool());
         app.session().close();
+    }
+
+    void settingsDisconnectsAndSourceChangeDisconnects() {  // DisconnectButton_Click, CameraSourceDropList_SelectedIndexChanged
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* sources = find<QQuickItem>(app, "sources");
+        auto* disconnect = find<QQuickItem>(app, "disconnect");
+        QVERIFY(sources && disconnect);
+        QVERIFY(!disconnect->isEnabled());  // nothing connected
+        sources->setProperty("currentIndex", 0);  // "Synthetic P2 (made-up scene)"
+        click(app, find<QQuickItem>(app, "connect"));
+        QTRY_VERIFY(app.session().isOpen());
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        QTRY_VERIFY(disconnect->isVisible() && disconnect->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(disconnect, "clicked"));  // beside CONNECT, past the 640 px test window
+        QTRY_VERIFY(!app.session().isOpen());
+        QCOMPARE(app.statusLog().lines().back().text, QStringLiteral("Thermal Camera Has Been Disconnected And The Video Stream Has Stopped!"));
+        QVERIFY(openSynthetic(app));
+        QTest::qWait(50);
+        QVERIFY(QMetaObject::invokeMethod(sources, "activated", Q_ARG(int, 0)));  // the same source again: nothing
+        QTest::qWait(50);
+        QVERIFY(app.session().isOpen());
+        QVERIFY(sources->setProperty("heldIndex", 5));  // the source shown before was another one
+        QVERIFY(QMetaObject::invokeMethod(sources, "activated", Q_ARG(int, 0)));  // a different source: disconnect
+        QTRY_VERIFY(!app.session().isOpen());
+        // ComboBox_MouseWheelDisable: the wheel does not change the source.
+        const int index = sources->property("currentIndex").toInt();
+        const QPointF centre = sources->mapToScene(QPointF(sources->width() / 2, sources->height() / 2));
+        QWheelEvent wheel(centre, app.window()->mapToGlobal(centre), QPoint(), QPoint(0, -120), Qt::NoButton, Qt::NoModifier,
+                          Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(app.window(), &wheel);
+        QCOMPARE(sources->property("currentIndex").toInt(), index);
+    }
+
+    void settingsCalibrationSection() {  // AutoCalMenuButton: the camera window's calibration settings
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        for (const char* name : {"settings.camera", "settings.calibration", "settings.autoShutter", "settings.autoShutterPeriod",
+                                 "settings.driftCalibration", "settings.driftSetPoint", "settings.readInternalTemps",
+                                 "settings.detectorTemp", "settings.coreTemp", "settings.shutterTemp"})
+            QVERIFY2(find<QQuickItem>(app, name), name);
+        auto* autoShutter = find<QQuickItem>(app, "settings.autoShutter");
+        QVERIFY(!autoShutter->isEnabled());  // no camera
+        QCOMPARE(find<QQuickItem>(app, "settings.detectorTemp")->property("text").toString(), QStringLiteral("Camera Detector: N/A"));
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 1, 5000);
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        QTRY_VERIFY(autoShutter->isVisible() && autoShutter->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(autoShutter, "clicked"));  // below the 480 px test window
+        QTRY_VERIFY(app.calibration().autoShutter());
+        auto* period = find<QQuickItem>(app, "settings.autoShutterPeriod");
+        period->setProperty("value", 2550);  // x 100: 25.5 s
+        QVERIFY(QMetaObject::invokeMethod(period, "committed", Q_ARG(double, 25.5)));
+        QCOMPARE(app.calibration().autoPeriod(), 25.5);
+        auto* drift = find<QQuickItem>(app, "settings.driftSetPoint");
+        QVERIFY(QMetaObject::invokeMethod(drift, "committed", Q_ARG(double, 2.5)));
+        QCOMPARE(app.calibration().driftSetPoint(), 2.5);
+        auto* read = find<QQuickItem>(app, "settings.readInternalTemps");
+        QVERIFY(QMetaObject::invokeMethod(read, "clicked"));
+        QTRY_COMPARE(find<QQuickItem>(app, "settings.detectorTemp")->property("text").toString(), QStringLiteral("Camera Detector: 1.000°C"));
+        // Q and T on the P2: the original's warning.
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        QTest::keyClick(app.window(), Qt::Key_Q);
+        QCOMPARE(app.statusLog().lines().back().text,
+                 QStringLiteral("This Function Is Not Supported For The Camera In This Version Of IRCAM Thermal Viewer"));
+        app.session().close();
+        QTRY_VERIFY(!app.calibration().autoShutter());  // the camera is gone: off
     }
 
     void splashShowsForThreeSeconds() {  // SplashScreen: SplashTimer 3000 ms, then closed

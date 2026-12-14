@@ -45,6 +45,7 @@ ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     tools_.setCaptures(&captures_);
     tools_.setAutomation(&periodic_, &logger_);
     tools_.setStatistics(&statistics_);
+    tools_.setCalibration(&calibration_);
     tools_.setHistogram(&histogram_);
     // RMH_Application_SetSavedSessionConfigToApplication at start; RMH_Application_SaveLastSessionConfigToFile when the
     // program ends (and on every change, in SessionStore).
@@ -91,6 +92,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("histogram"), QVariant::fromValue(&histogram_)},
         {QStringLiteral("surface"), QVariant::fromValue(&surface_)},
         {QStringLiteral("help"), QVariant::fromValue(&help_)},
+        {QStringLiteral("calibration"), QVariant::fromValue(&calibration_)},
         {QStringLiteral("showSplash"), showSplash_},
     });
     engine_->loadFromModule("IrcamUi", "Main");

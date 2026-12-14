@@ -116,7 +116,7 @@ private slots:
         QVERIFY(!std::isnan(atCursor) && atCursor != 0.0);
         r.model.setCursorEnabled(false);
         QCOMPARE(r.sources.alarmValue(44), atCursor);  // off again: the last reading stays
-        QVERIFY(std::isnan(r.sources.logValue(60)));  // sensor drift: not available
+        QCOMPARE(r.sources.logValue(60), r.session.sensorDrift());  // the sensor drift (calibration design 2026-12-14)
         QVERIFY(std::isnan(r.sources.alarmValue(99)));
         r.session.close();
     }
