@@ -288,6 +288,19 @@ void LiveSession::setCompareOriginal(bool on) {
     emit stateChanged();
 }
 
+std::vector<std::uint16_t> LiveSession::ultraGray() {
+    std::lock_guard lock(ultraMutex_);
+    const LiveFrame* f = lastFrame();
+    if (!f) return {};
+    if (ultraFor_ != std::uint64_t(processed_) || ultraGen_ != std::uint64_t(generation_)) {
+        ultraGray_ = ultraResolutionGray(f->agc, f->width, f->height);
+        ultraFor_ = std::uint64_t(processed_);
+        ultraGen_ = std::uint64_t(generation_);
+        ultraMade_++;
+    }
+    return ultraGray_;
+}
+
 void LiveSession::setUltraResolution(bool on) {
     if (on == ultra_) return;
     ultra_ = on;

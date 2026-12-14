@@ -274,6 +274,25 @@ private slots:
         session.close();
     }
 
+    void recordingKeepsItsUltraResolution() {  // read at the start, as its size (polish 2026-12-14)
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseRecordingFolder(dir.path());
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        QVERIFY(session.ultraResolution());
+        c.toggleRecording();
+        session.setUltraResolution(false);  // through the session, not the (locked) tool: before the first frame
+        QTest::qWait(600);
+        c.toggleRecording();
+        const VideoInfo v = readVideo(dir.filePath(filesLike(dir.path(), QStringLiteral("Recording_*.avi")).first()));
+        QCOMPARE(v.firstSize, QSize(512, 384));
+        session.close();
+        QSettings().clear();
+    }
+
     void recordingWritesBothFiles() {
         LiveSession session;
         StatusLog log;

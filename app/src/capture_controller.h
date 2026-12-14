@@ -134,6 +134,7 @@ private:
     QElapsedTimer clock_;
     QTimer clockTimer_;
     int recFps_ = 25, recView_ = Clean;  // read at the start of a recording
+    bool recUltra_ = true;
     bool recBar_ = true, asSeenWarned_ = false;
     QImage lastGood_;  // the last As seen grab, repeated while the live screen is hidden
     QString videoPath_;

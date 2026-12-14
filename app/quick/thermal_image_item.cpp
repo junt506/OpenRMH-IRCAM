@@ -67,6 +67,7 @@ public:
             copy(f->dualPalette, dual_);
             uploadPending_ = true;
         }
+        if (uploadPending_ && ultra_) ultraData_ = s->ultraGray();  // made once per frame, shared by every view
         have_ = true;
     }
 
@@ -80,7 +81,9 @@ public:
             // the renderer maps and upscales; the dual box is on its pixels (x2). Region and fit stay in image units.
             const unsigned k = ultra_ ? kUltraResolutionScale : 1;
             if (uploadPending_) {
-                if (ultra_) {
+                if (ultra_ && ultraData_.size() == std::size_t(width_) * k * height_ * k) {
+                    renderer_.uploadGray(ultraData_.data(), width_ * k, height_ * k);
+                } else if (ultra_) {  // not made for this frame's size: native until the next frame (k stays)
                     const auto ultra = ultraResolutionGray(agc_, width_, height_);
                     renderer_.uploadGray(ultra.data(), width_ * k, height_ * k);
                 } else {
@@ -125,7 +128,7 @@ private:
     QRectF dualBox_, source_;
     render::Upscale upscale_ = render::Upscale::Bilinear;
     std::uint64_t seen_ = ~std::uint64_t(0), generation_ = ~std::uint64_t(0);
-    std::vector<std::uint16_t> agc_;
+    std::vector<std::uint16_t> agc_, ultraData_;
     std::uint32_t width_ = 0, height_ = 0;
     std::unique_ptr<PaletteTable> live_, dual_;
     QSize fbSize_;

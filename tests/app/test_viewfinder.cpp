@@ -1300,6 +1300,24 @@ private slots:
         app.session().close();
     }
 
+    void ultraImageMadeOncePerFrame() {  // shared by the live view, the zoom window and the tiles (polish 2026-12-14)
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        app.tracking().setEnabled(true);
+        app.tracking().setTestTracks(testTracks(4));
+        app.session().setSplitView(true);
+        QVERIFY(app.session().ultraResolution());
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 10, 5000);
+        app.tracking().setTestTracks(testTracks(4));
+        QTest::qWait(500);
+        const auto frames = app.session().framesProcessed();
+        const auto made = app.session().ultraImagesMade();
+        QVERIFY2(made > 0 && made <= frames + 1, qPrintable(QStringLiteral("%1 2x images for %2 frames").arg(made).arg(frames)));
+        app.session().close();
+    }
+
     void dragASpotAtNinetyDegrees() {
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");

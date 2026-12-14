@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 
 #include <QElapsedTimer>
 #include <QObject>
@@ -100,6 +101,11 @@ public:
     // UltraResolutionEnableFlag (on by default): the view shows the 2x interpolated image, recordings are 2x.
     bool ultraResolution() const { return ultra_; }
     void setUltraResolution(bool on);
+    // The last frame's Ultra Resolution image (2x, ultraResolutionGray), made once per frame and shared by every view
+    // that shows it (the live view, the zoom window, the tracking tiles). Empty without a frame. Called from the scene
+    // graph's synchronisation (the GUI thread waits); locked in case two windows synchronise at once.
+    std::vector<std::uint16_t> ultraGray();
+    std::uint64_t ultraImagesMade() const { return ultraMade_; }
     void setFixedAspect(bool fixed);
     // The method enhanced resolution uses (bilinear, as the original's GL_LINEAR, unless chosen otherwise).
     render::Upscale smoothUpscale() const { return smooth_; }
@@ -239,6 +245,9 @@ private:
     render::Upscale smooth_ = render::Upscale::Bilinear;
     bool fixedAspect_ = true;
     bool ultra_ = true;
+    std::vector<std::uint16_t> ultraGray_;
+    std::mutex ultraMutex_;
+    std::uint64_t ultraFor_ = ~std::uint64_t(0), ultraGen_ = ~std::uint64_t(0), ultraMade_ = 0;
     QRectF dualBox_{10, 10, 32, 24};
     QSize frameSize_;
     bool compare_ = false;
