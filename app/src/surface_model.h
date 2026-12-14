@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The 3D surface screen's model (surface design 2026-12-14): the original's view state and mouse handling
+// (RMH_OpenGL_SurfacePlot.h TexturePanel_Mouse*), the menu's options (polygon mode, point / line size, Z height scale,
+// reset) and, while the screen is shown, each processed frame's colours (ProcessedThermalImage, RGB16) and raw values
+// (FrameThermalDataRaw) for the view to mesh. UI-neutral.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include <QObject>
+#include <QStringList>
+
+#include "ircam/surface_plot.h"
+
+namespace ircam::app {
+
+class LiveSession;
+
+class SurfaceModel : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY changed)
+    Q_PROPERTY(int polygonMode READ polygonMode WRITE setPolygonMode NOTIFY changed)  // 0 Point, 1 Line, 2 Fill
+    Q_PROPERTY(int pointSize READ pointSize WRITE setPointSize NOTIFY changed)        // PointPolygonModePointSize 1-5
+    Q_PROPERTY(int lineSize READ lineSize WRITE setLineSize NOTIFY changed)           // LinePolygonModeLineSize 1-5
+    Q_PROPERTY(int zScaleIndex READ zScaleIndex WRITE setZScaleIndex NOTIFY changed)  // the "Surface Z Height Scale" item
+    Q_PROPERTY(QStringList zScaleLabels READ zScaleLabels CONSTANT)
+public:
+    struct Data {
+        std::vector<std::uint16_t> rgb, raw;
+        std::uint32_t width = 0, height = 0;
+        float rawMax = 0, rawMin = 0;
+        std::uint64_t serial = 0;
+    };
+
+    explicit SurfaceModel(LiveSession* session, QObject* parent = nullptr);
+
+    bool active() const { return active_; }
+    void setActive(bool on);
+    int polygonMode() const { return mode_; }
+    void setPolygonMode(int mode);  // RMH_OpenGL_SetSurfacePlotPolygonMode
+    int pointSize() const { return pointSize_; }
+    void setPointSize(int size);  // RMH_OpenGL_SetSurfacePlotPolygonModePointSize
+    int lineSize() const { return lineSize_; }
+    void setLineSize(int size);  // RMH_OpenGL_SetSurfacePlotPolygonModeLineSize
+    int zScaleIndex() const { return zIndex_; }
+    void setZScaleIndex(int index);  // RMH_OpenGL_UpdateSurfacePlotMaxZHeight
+    float maxZHeight() const { return surfaceZScale(zIndex_); }
+    QStringList zScaleLabels() const;
+    const SurfaceViewState& view() const { return view_; }
+    const Data& data() const { return data_; }
+
+    // The mouse in item coordinates (TexturePanel_MouseDown / MouseUp / MouseMove / MouseWheel).
+    Q_INVOKABLE void press(int button, double x, double y);
+    Q_INVOKABLE void move(double x, double y);
+    Q_INVOKABLE void release();
+    Q_INVOKABLE void wheel(int delta);
+    Q_INVOKABLE void reset();  // RMH_OpenGL_ResetSurfacePlotView
+    // The panel's size in item pixels: the pointer is mapped into image pixels as the original's
+    // RMH_OpenGL_TranslateOverlayPanelMouseX/YPosToTextureX/YPos (x * imageWidth / panelWidth, clamped, rounded).
+    Q_INVOKABLE void setPanelSize(double width, double height);
+
+signals:
+    void changed();
+    void updated();  // a new frame or a new view: redraw
+
+private:
+    void frame();
+
+    LiveSession* session_;
+    bool active_ = false;
+    int mode_ = 2, pointSize_ = 1, lineSize_ = 1, zIndex_ = 4;
+    SurfaceViewState view_;
+    int button_ = 0;  // the button held (0 none)
+    float grabX_ = 0, grabY_ = 0;  // the click offsets
+    double panelW_ = 256, panelH_ = 192;
+    int wheelRest_ = 0;  // parts of a notch (touchpads, high-resolution wheels)
+    float mapX(double x) const;
+    float mapY(double y) const;
+    Data data_;
+};
+
+}  // namespace ircam::app

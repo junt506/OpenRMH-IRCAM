@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+//
+// The 3D surface's mesh and matrices (surface design 2026-12-14), from src/RMH_OpenGL_SurfacePlot.h.
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+#include "doctest.h"
+#include "ircam/surface_plot.h"
+
+using namespace ircam;
+
+namespace {
+
+std::array<float, 4> apply(const std::array<float, 16>& m, float x, float y, float z) {  // column-major
+    std::array<float, 4> o{};
+    for (int r = 0; r < 4; r++) o[std::size_t(r)] = m[std::size_t(r)] * x + m[std::size_t(4 + r)] * y + m[std::size_t(8 + r)] * z + m[std::size_t(12 + r)];
+    return o;
+}
+
+}  // namespace
+
+TEST_CASE("surface mesh: one quad per pixel, corner heights and flat colours as RenderSurfacePlotPolygons") {
+    const unsigned w = 4, h = 3;
+    std::vector<std::uint16_t> raw(w * h), rgb(w * h * 3);
+    for (unsigned i = 0; i < w * h; i++) {
+        raw[i] = std::uint16_t(100 + i * 10);
+        rgb[i * 3 + 0] = std::uint16_t(i * 1000);
+        rgb[i * 3 + 1] = 32768;
+        rgb[i * 3 + 2] = 65535;
+    }
+    const float H = 300.0f, maxZ = 0.5f;
+    const auto mesh = surfaceMesh(rgb.data(), raw.data(), w, h, 210.0f, 100.0f, H, maxZ);
+    REQUIRE(mesh.size() == std::size_t(w) * h * 6 * 6);  // two triangles, six floats per vertex
+    const float scale = 1.0f / ((210.0f - 100.0f) * (1.0f / (H * maxZ)));  // ZAxesScaleFactor
+    const float width = (float(w) / float(h)) * H;                          // AspectRatioCompensatedWidth
+    const float qw = width / w, qh = H / h;
+    // Pixel (1, 0): corners z(1,0), z(2,0), z(2,1), z(1,1), drawn at -z; the first vertex is corner 0.
+    const float* v = &mesh[(0 * w + 1) * 36];
+    CHECK(v[0] == doctest::Approx(-width / 2 + qw));
+    CHECK(v[1] == doctest::Approx(-H / 2));
+    CHECK(v[2] == doctest::Approx(-(110.0f - 100.0f) * scale));
+    CHECK(v[3] == doctest::Approx(1000.0f / 65536.0f));  // RGB16 * 1/2^16 (ConversionFactor)
+    CHECK(v[4] == doctest::Approx(0.5f));
+    // The quad's corners in triangle order (0, 1, 2, 0, 2, 3): corner 2 is (x+1, y+1).
+    const float* c2 = v + 2 * 6;
+    CHECK(c2[0] == doctest::Approx(-width / 2 + 2 * qw));
+    CHECK(c2[1] == doctest::Approx(-H / 2 + qh));
+    CHECK(c2[2] == doctest::Approx(-(raw[1 * w + 2] - 100.0f) * scale));
+    // The last row: the lower corners repeat the upper ones.
+    const float* last = &mesh[((h - 1) * w + 0) * 36];
+    CHECK(last[2 * 6 + 2] == doctest::Approx(last[1 * 6 + 2]));
+    CHECK(last[5 * 6 + 2] == doctest::Approx(last[0 * 6 + 2]));
+    // The last column: the right corners repeat the left ones.
+    const float* end = &mesh[(0 * w + (w - 1)) * 36];
+    CHECK(end[1 * 6 + 2] == doctest::Approx(end[0 * 6 + 2]));
+}
+
+TEST_CASE("surface mesh: a flat frame is flat, not NaN (the original divides by zero)") {
+    std::vector<std::uint16_t> raw(4, 500), rgb(12, 0);
+    const auto mesh = surfaceMesh(rgb.data(), raw.data(), 2, 2, 500.0f, 500.0f, 100.0f, 0.5f);
+    for (std::size_t i = 2; i < mesh.size(); i += 6) CHECK(mesh[i] == 0.0f);
+}
+
+TEST_CASE("surface matrices: gluPerspective(60) + gluLookAt + the model transform") {
+    const float W = 800, H = 600;
+    const SurfaceViewState none{};
+    const auto m = surfaceMvp(W, H, none);
+    auto c = apply(m, 0, 0, 0);  // the mesh centre: the panel centre
+    CHECK(c[0] / c[3] == doctest::Approx(0.0f).epsilon(1e-4));
+    CHECK(c[1] / c[3] == doctest::Approx(0.0f).epsilon(1e-4));
+    auto right = apply(m, 100, 0, 0);
+    CHECK(right[0] / right[3] > 0.05f);  // +x stays right
+    auto up = apply(m, 0, 100, 0);
+    CHECK(up[1] / up[3] < -0.05f);  // rotated 180° about X: +y is drawn lower (the image's top row at the top)
+    SurfaceViewState moved{};
+    moved.x = 50;
+    auto shifted = apply(surfaceMvp(W, H, moved), 0, 0, 0);
+    CHECK(shifted[0] / shifted[3] > 0.01f);
+    SurfaceViewState closer{};
+    closer.z = 100;  // the wheel brings it nearer: bigger
+    auto near = apply(surfaceMvp(W, H, closer), 100, 0, 0);
+    CHECK(near[0] / near[3] > right[0] / right[3]);
+}
+
+TEST_CASE("surface Z height scale: the menu's values, D38 and D39 fixed") {
+    REQUIRE(surfaceZScaleCount() == 21);
+    CHECK(surfaceZScale(0) == doctest::Approx(0.1f));   // -90%
+    CHECK(surfaceZScale(4) == doctest::Approx(0.5f));   // "-50% - Default"
+    CHECK(surfaceZScale(9) == doctest::Approx(0.95f));  // -5%
+    CHECK(surfaceZScale(10) == doctest::Approx(1.0f));  // 0%: the original's 0 flattened the surface (D39)
+    CHECK(surfaceZScale(11) == doctest::Approx(1.05f)); // +5%
+    CHECK(surfaceZScale(16) == doctest::Approx(1.5f));  // +50%
+    CHECK(surfaceZScale(17) == doctest::Approx(1.6f));  // +60%: the original repeated 1.5 (D38)
+    CHECK(surfaceZScale(20) == doctest::Approx(1.9f));  // +90%
+    CHECK(surfaceZScaleLabel(4) == std::string("-50% - Default"));
+    CHECK(surfaceZScaleLabel(17) == std::string("+60%"));
+}

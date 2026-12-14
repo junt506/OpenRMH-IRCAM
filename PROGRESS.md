@@ -503,6 +503,14 @@ Decision: ADR-030.
   (lines, ROIs, zoom window, live view), number of bins, ranged / full palette, live / dual palette.
 - **Next:** session presets; calibration (with HC-4); 3D Surface; the remaining window and docking items.
 
+### 3D Surface (2026-12-14, branch `port/surface`)
+Design: `docs/superpowers/specs/2026-12-14-surface-design.md`. Plan: `docs/superpowers/plans/2026-12-14-surface.md`.
+Decision: ADR-031; defects D38–D40.
+- **Rail → 3D SURFACE:** the original's surface plot of the live image over its temperatures: left drag rotates,
+  middle drag moves, right drag turns, the wheel zooms; right click: polygon mode, point / line size, reset view,
+  save snapshot, Z height scale; POP OUT.
+- **Next:** session presets; calibration (with HC-4); the remaining window, welcome and user-guide items.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

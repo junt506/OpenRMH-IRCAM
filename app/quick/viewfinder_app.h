@@ -23,6 +23,7 @@
 #include "statistics_model.h"
 #include "view_options.h"
 #include "histogram_model.h"
+#include "surface_model.h"
 #include "plot_model.h"
 #include "periodic_triggers.h"
 #include "reading_sources.h"
@@ -68,6 +69,7 @@ public:
     StatisticsModel& statistics() { return statistics_; }
     ViewOptions& viewOptions() { return viewOptions_; }
     HistogramModel& histogram() { return histogram_; }
+    SurfaceModel& surface() { return surface_; }
 
 private:
     LiveSession session_;
@@ -90,6 +92,7 @@ private:
     StatisticsModel statistics_{&session_, &log_};
     ViewOptions viewOptions_{&session_, &log_};
     HistogramModel histogram_{&session_, &measurements_};
+    SurfaceModel surface_{&session_};
     void performAction(int action);  // an alarm's or a periodic event's action (RMH_ThermalViewer_ExecuteTriggerEventIndex)
     std::unique_ptr<QQmlApplicationEngine> engine_;
     QQuickWindow* window_ = nullptr;

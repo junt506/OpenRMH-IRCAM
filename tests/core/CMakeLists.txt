@@ -21,6 +21,7 @@ add_executable(ircam_core_tests
     test_formats.cpp
     test_live_logic.cpp
     test_raw_recording.cpp
+    test_surface_plot.cpp
 )
 target_link_libraries(ircam_core_tests PRIVATE ircam::core ircam_doctest)
 target_compile_definitions(ircam_core_tests PRIVATE IRCAM_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")

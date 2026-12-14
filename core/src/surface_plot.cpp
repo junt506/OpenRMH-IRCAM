@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+#include "ircam/surface_plot.h"
+
+#include <cmath>
+
+namespace ircam {
+namespace {
+
+using Mat = std::array<float, 16>;  // column-major
+
+Mat identity() {
+    Mat m{};
+    m[0] = m[5] = m[10] = m[15] = 1.0f;
+    return m;
+}
+
+Mat mul(const Mat& a, const Mat& b) {
+    Mat r{};
+    for (int c = 0; c < 4; c++)
+        for (int row = 0; row < 4; row++) {
+            float s = 0;
+            for (int k = 0; k < 4; k++) s += a[std::size_t(k * 4 + row)] * b[std::size_t(c * 4 + k)];
+            r[std::size_t(c * 4 + row)] = s;
+        }
+    return r;
+}
+
+Mat perspective(double fovy, double aspect, double zNear, double zFar) {  // gluPerspective
+    const double f = 1.0 / std::tan(fovy * 3.14159265358979323846 / 360.0);
+    Mat m{};
+    m[0] = float(f / aspect);
+    m[5] = float(f);
+    m[10] = float((zFar + zNear) / (zNear - zFar));
+    m[11] = -1.0f;
+    m[14] = float(2.0 * zFar * zNear / (zNear - zFar));
+    return m;
+}
+
+Mat lookAt(double ex, double ey, double ez, double cx, double cy, double cz, double ux, double uy, double uz) {  // gluLookAt
+    double fx = cx - ex, fy = cy - ey, fz = cz - ez;
+    const double fl = std::sqrt(fx * fx + fy * fy + fz * fz);
+    fx /= fl, fy /= fl, fz /= fl;
+    double sx = fy * uz - fz * uy, sy = fz * ux - fx * uz, sz = fx * uy - fy * ux;
+    const double sl = std::sqrt(sx * sx + sy * sy + sz * sz);
+    sx /= sl, sy /= sl, sz /= sl;
+    const double vx = sy * fz - sz * fy, vy = sz * fx - sx * fz, vz = sx * fy - sy * fx;
+    Mat m = identity();
+    m[0] = float(sx), m[4] = float(sy), m[8] = float(sz);
+    m[1] = float(vx), m[5] = float(vy), m[9] = float(vz);
+    m[2] = float(-fx), m[6] = float(-fy), m[10] = float(-fz);
+    Mat t = identity();
+    t[12] = float(-ex), t[13] = float(-ey), t[14] = float(-ez);
+    return mul(m, t);
+}
+
+Mat translate(float x, float y, float z) {
+    Mat m = identity();
+    m[12] = x, m[13] = y, m[14] = z;
+    return m;
+}
+
+Mat rotate(float degrees, float x, float y, float z) {  // glRotatef (unit axes here)
+    const double a = double(degrees) * 3.14159265358979323846 / 180.0;
+    const float c = float(std::cos(a)), s = float(std::sin(a)), t = 1.0f - c;
+    Mat m = identity();
+    m[0] = t * x * x + c, m[4] = t * x * y - s * z, m[8] = t * x * z + s * y;
+    m[1] = t * x * y + s * z, m[5] = t * y * y + c, m[9] = t * y * z - s * x;
+    m[2] = t * x * z - s * y, m[6] = t * y * z + s * x, m[10] = t * z * z + c;
+    return m;
+}
+
+struct ZScale {
+    const char* label;
+    float value;
+};
+// SurfacePlotGUI.h's "Surface Z Height Scale" items and tags; +60% was 1.5 (D38) and 0% was 0 (D39).
+constexpr ZScale kZScales[21] = {{"-90%", 0.1f}, {"-80%", 0.2f},  {"-70%", 0.3f},  {"-60%", 0.4f},  {"-50% - Default", 0.5f},
+                                 {"-40%", 0.6f}, {"-30%", 0.7f},  {"-20%", 0.8f},  {"-10%", 0.9f},  {"-5%", 0.95f},
+                                 {"0%", 1.0f},   {"+5%", 1.05f},  {"+10%", 1.1f},  {"+20%", 1.2f},  {"+30%", 1.3f},
+                                 {"+40%", 1.4f}, {"+50%", 1.5f},  {"+60%", 1.6f},  {"+70%", 1.7f},  {"+80%", 1.8f},
+                                 {"+90%", 1.9f}};
+
+}  // namespace
+
+std::vector<float> surfaceMesh(const std::uint16_t* rgb16, const std::uint16_t* raw, unsigned w, unsigned h, float rawMax,
+                               float rawMin, float panelHeight, float maxZHeight) {
+    std::vector<float> out;
+    if (w == 0 || h == 0 || !rgb16 || !raw) return out;
+    out.reserve(std::size_t(w) * h * 36);
+    const float span = rawMax - rawMin;
+    // ZAxesScaleFactor = 1 / ((max - min) * (1 / (H * MaxZHeight))); a flat frame (the original's division by zero)
+    // gives a flat surface.
+    const float scale = span > 0.0f ? 1.0f / (span * (1.0f / (panelHeight * maxZHeight))) : 0.0f;
+    const float width = (float(w) / float(h)) * panelHeight;  // AspectRatioCompensatedWidth
+    const float qw = width / float(w), qh = panelHeight / float(h);
+    const float x0 = -width * 0.5f, y0 = -panelHeight * 0.5f;
+    const float conversion = 0.00001525902190f;  // 1 / 2^16
+    const auto z = [&](unsigned x, unsigned y) { return -((float(raw[std::size_t(y) * w + x]) - rawMin) * scale); };
+    for (unsigned y = 0; y < h; y++)
+        for (unsigned x = 0; x < w; x++) {
+            const unsigned x1 = x + 1 < w ? x + 1 : x, y1 = y + 1 < h ? y + 1 : y;
+            const std::size_t p = (std::size_t(y) * w + x) * 3;
+            const float r = float(rgb16[p]) * conversion, g = float(rgb16[p + 1]) * conversion, b = float(rgb16[p + 2]) * conversion;
+            const float c[4][3] = {{x0 + qw * float(x), y0 + qh * float(y), z(x, y)},
+                                   {x0 + qw * float(x + 1), y0 + qh * float(y), z(x1, y)},
+                                   {x0 + qw * float(x + 1), y0 + qh * float(y + 1), z(x1, y1)},
+                                   {x0 + qw * float(x), y0 + qh * float(y + 1), z(x, y1)}};
+            for (int k : {0, 1, 2, 0, 2, 3}) out.insert(out.end(), {c[k][0], c[k][1], c[k][2], r, g, b});
+        }
+    return out;
+}
+
+std::array<float, 16> surfaceMvp(float W, float H, const SurfaceViewState& v) {
+    // RMH_OpenGL_UpdateTextureFieldOfView: gluPerspective(60, W/H, 5, 10000) then gluLookAt on the projection stack.
+    const double distance = double(H) * 1.732051393;  // PlaneDistance = H * tan(half field of view) as written
+    const Mat projection = mul(perspective(60.0, double(W) / double(H), 5.0, 10000.0),
+                               lookAt(W * 0.5, H * 0.5, distance * 0.5, W * 0.5, H * 0.5, 0.0, 0.0, 1.0, 0.0));
+    // RMH_OpenGL_RenderSurfacePlot (the window and the panel the same size): translate(W/2 + X, H/2 - Y, Z), then
+    // rotate(180 + YAngle) about X, rotate(-XAngle) about Z, rotate(-YXAngle) about Y.
+    Mat model = translate(W * 0.5f + v.x, H * 0.5f - v.y, v.z);
+    model = mul(model, rotate(180.0f + v.yAngle, 1, 0, 0));
+    model = mul(model, rotate(-v.xAngle, 0, 0, 1));
+    model = mul(model, rotate(-v.yxAngle, 0, 1, 0));
+    return mul(projection, model);
+}
+
+int surfaceZScaleCount() { return 21; }
+float surfaceZScale(int index) { return index >= 0 && index < 21 ? kZScales[index].value : 0.5f; }
+std::string surfaceZScaleLabel(int index) { return index >= 0 && index < 21 ? kZScales[index].label : ""; }
+
+}  // namespace ircam

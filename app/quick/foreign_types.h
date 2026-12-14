@@ -20,6 +20,7 @@
 #include "statistics_model.h"
 #include "view_options.h"
 #include "histogram_model.h"
+#include "surface_model.h"
 #include "plot_model.h"
 #include "periodic_triggers.h"
 #include "source_catalog.h"
@@ -137,6 +138,13 @@ struct HistogramModelForeign {
     Q_GADGET
     QML_FOREIGN(ircam::app::HistogramModel)
     QML_NAMED_ELEMENT(HistogramModel)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct SurfaceModelForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::SurfaceModel)
+    QML_NAMED_ELEMENT(SurfaceModel)
     QML_UNCREATABLE("provided by the application")
 };
 

@@ -678,6 +678,21 @@ private slots:
         QVERIFY(texts(log).contains(QStringLiteral("Snapshot Has Been Saved To Path Location.")));
         session.close();
     }
+
+    void savesAnImageAsASnapshot() {  // RMH_ThermalViewer_SaveSurfacePlotSnapshot (the 3D surface panel)
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        QTemporaryDir dir;
+        c.chooseSnapshotFolder(dir.path());
+        QImage img(40, 30, QImage::Format_RGB32);
+        img.fill(Qt::red);
+        c.saveSnapshotImage(img);
+        QCOMPARE(filesLike(dir.path(), QStringLiteral("SnapShot_*.png")).size(), 1);
+        QCOMPARE(texts(log).last(), QStringLiteral("Snapshot Has Been Saved To Path Location."));
+        c.saveSnapshotImage(QImage());
+        QCOMPARE(texts(log).last(), QStringLiteral("Could Not Save The Snapshot To Path Location!"));
+    }
 };
 
 QTEST_MAIN(TestCaptures)

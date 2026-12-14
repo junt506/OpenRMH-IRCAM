@@ -82,6 +82,8 @@ public:
     void setScreenRecorder(int index);
 
     Q_INVOKABLE void snapshot();          // S: the panel PNG and, when on, the RAW snapshot
+    // RMH_ThermalViewer_SaveSurfacePlotSnapshot: an image (the 3D surface panel) as "SnapShot_….png", with the messages.
+    Q_INVOKABLE void saveSnapshotImage(const QImage& image);
     Q_INVOKABLE void saveTemperatures();  // the full-frame temperature file, from the next frame
     Q_INVOKABLE void toggleRecording();
     Q_INVOKABLE void chooseSnapshotFolder(const QString& folder);   // empty: the dialog was closed

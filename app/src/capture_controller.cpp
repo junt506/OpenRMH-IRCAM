@@ -277,6 +277,15 @@ void CaptureController::snapshot() {
     else savePanel(QImage());
 }
 
+void CaptureController::saveSnapshotImage(const QImage& image) {
+    const QDateTime now = QDateTime::currentDateTime();
+    const QString path = QDir(snapshotFolder_).filePath(QStringLiteral("SnapShot_%1.png").arg(QString::fromStdString(formatFileTimestamp(toLocal(now)))));
+    const bool ok = !image.isNull() && image.save(path, "PNG");
+    writeLine(ok ? QStringLiteral("Snapshot Has Been Saved To Path Location.") : QStringLiteral("Could Not Save The Snapshot To Path Location!"),
+              ok ? kSuccess : kError);
+    if (ok) emit captured();
+}
+
 void CaptureController::saveRawSnapshot() {
     const QDateTime now = QDateTime::currentDateTime();
     bool ok = false;

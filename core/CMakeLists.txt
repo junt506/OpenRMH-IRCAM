@@ -6,6 +6,7 @@
 add_library(ircam_core STATIC
     src/palettes.cpp
     src/clear_view.cpp
+    src/surface_plot.cpp
     src/warm_detector.cpp
     src/warm_tracker.cpp
     src/cameras.cpp
