@@ -181,7 +181,8 @@ double ReadingSources::logValue(int s) const {
     if (s >= 14 && s <= 28) return element(1, (s - 14) / 3, kStats[(s - 14) % 3]);
     if (s >= 29 && s <= 58) return element(2, (s - 29) / 3, kStats[(s - 29) % 3]);
     if (s == 59) return cursor();
-    return kNaN;  // 60: the thermal sensor drift needs the camera's drift calibration (not ported yet)
+    if (s == 60 && session_ && session_->lastFrame()) return session_->sensorDrift();  // SensorTemperatureCalDrift
+    return kNaN;
 }
 
 }  // namespace ircam::app

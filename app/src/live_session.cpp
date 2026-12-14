@@ -129,6 +129,10 @@ void LiveSession::triggerSingleFrame() {
     emit stateChanged();
 }
 
+void LiveSession::setRangeFlag(int flag) {
+    if (camera_) camera_->CurrentIRTempRangeFlag = static_cast<decltype(camera_->CurrentIRTempRangeFlag)>(flag);
+}
+
 void LiveSession::setUnit(const QString& unit, float scale, float offset) {
     unit_ = unit;
     settings_.unitScale = scale;
@@ -347,6 +351,7 @@ bool LiveSession::processPendingFrame() {
         pipeline_->regenerateLookUpTable(frame.data);
         calDetector_ = camera_->temp_fpa;  // CurrentCalDetectorTemperature = IRCamera.temp_fpa
         lutPending_ = false;
+        tables_++;
     }
     lastCameraFrame_.assign(frame.data.begin(), frame.data.end());
     pipeline_->process(frame.data, effectiveSettings());

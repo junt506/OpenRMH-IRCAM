@@ -179,6 +179,17 @@ public:
     std::uint64_t framesArrived() const { return arrived_.load(std::memory_order_relaxed); }  // IRCamera.NumbOfCapturedFrames
     // CurrentCalDetectorTemperature: the detector temperature (temp_fpa) at the last calibration (table regeneration).
     double calibrationDetectorTemperature() const { return calDetector_; }
+    // SensorTemperatureCalDrift = CurrentCalDetectorTemperature - IRCamera.temp_fpa (degC; 0 without a camera).
+    double sensorDrift() const { return camera_ ? calDetector_ - camera_->temp_fpa : 0.0; }
+    // The open camera's table index and pool (-1 / 0 when none), as the calibration and range buttons need them.
+    int cameraIndex() const { return camera_ ? int(camera_->SellectedCameraIndex) : -1; }
+    int pool() const { return camera_ ? int(camera_->ThermalCameraSupportPool) : 0; }
+    // IRCamera.CurrentIRTempRangeFlag: 1 low, 2 high (the pool 1/3 temperature conversion uses it).
+    int rangeFlag() const { return camera_ ? int(camera_->CurrentIRTempRangeFlag) : 1; }
+    void setRangeFlag(int flag);
+    // RMH_IRThermalCamera_GenerateThermoGrapicLookUpTable after a calibration: from the next frame.
+    void regenerateLookUpTable() { lutPending_ = true; }
+    int tablesGenerated() const { return tables_; }  // look-up tables made since construction
     std::uint64_t lostFrames() const { return lost_.load(std::memory_order_relaxed); }
     // The viewfinder's status line: "<camera> · <USB port> · <fps> FPS · LOST <n>", or "NO CAMERA".
     QString statusText() const;
@@ -210,6 +221,7 @@ private:
     std::atomic<std::uint64_t> lost_{0};
     double fps_ = 0.0;
     double calDetector_ = 0.0;
+    int tables_ = 0;
     std::uint64_t windowStart_ = 0;
     QElapsedTimer window_;
     QString usbPort_;

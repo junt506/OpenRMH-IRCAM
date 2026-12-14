@@ -44,6 +44,9 @@ public:
 
     // For QML: connect, and on failure write the error to the log as the legacy app does.
     Q_INVOKABLE bool connectTo(int index, ircam::app::LiveSession* session, ircam::app::StatusLog* log);
+    // DisconnectButton_Click / CameraSourceDropList_SelectedIndexChanged (RMH_ThermalViewer_HandleSellectedDeviceOrModeChange):
+    // the stream stopped and the camera closed, with the original's line when one was connected.
+    Q_INVOKABLE void disconnectFrom(ircam::app::LiveSession* session, ircam::app::StatusLog* log);
 
     // After refresh(): why a camera that is on USB is not offered, or empty. (A video-class device no driver claimed:
     // the computer sees it, but its video could not start, typically a cable signal problem.)

@@ -149,4 +149,10 @@ bool SourceCatalog::connect(int index, LiveSession& session, StatusLog& log, QSt
     return true;
 }
 
+void SourceCatalog::disconnectFrom(LiveSession* session, StatusLog* log) {
+    if (!session || !session->isOpen()) return;
+    session->close();
+    if (log) log->writeLine("Thermal Camera Has Been Disconnected And The Video Stream Has Stopped!", StatusType::Normal);
+}
+
 }  // namespace ircam::app
