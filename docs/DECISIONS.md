@@ -737,3 +737,20 @@ hot regulator is what is inspected).
 
 **Consequences.** On the recording, one target (the arm). A cool person appearing right beside a much warmer one
 (under 35 % of its warmth) starts no track until they move apart. No temperature reading changes.
+
+## ADR-044 — Camera access: the first-run permission check (Phase 8) (2026-12-15)
+
+**Context.** Handover §12: a first-run "Fix camera permissions" action that runs `pkexec`, for installs without the
+RPM (the script, an AppImage). The P2's video node is usually open to the seat user already; the libusb-controlled
+cameras (P3 family) need the udev rule, and a denied open only said "Permission denied" in the status line.
+
+**Decision.** `CameraAccess` (app): a connect that fails with a permission error ("Permission denied",
+"LIBUSB_ERROR_ACCESS", "Operation not permitted"; SourceCatalog::connectFailed) raises a notice. Its FIX CAMERA ACCESS
+(Linux) runs `pkexec /bin/sh -c '<script>'` that writes the rule built into the program (a resource copy of
+packaging/linux/70-openrmh-ircam.rules) to /etc/udev/rules.d/ from a here-document in the command itself (not from a
+temporary file another program of the user's could change before root reads it), then reloads the rules and replays
+the devices; success or a cancel is a status line. With the rule already installed (/etc or the RPM's /usr/lib), the
+notice only says to replug the camera.
+
+**Consequences.** The test runs the generated script as the user against a temporary path (udevadm stubbed) and
+compares the written file with the shipped rule byte for byte; pkexec itself never runs in tests.

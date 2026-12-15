@@ -88,6 +88,7 @@ bool SourceCatalog::connectTo(int index, LiveSession* session, StatusLog* log) {
         return true;
     }
     log->writeLine(error.toStdString(), StatusType::Error);
+    emit connectFailed(error);
     return false;
 }
 

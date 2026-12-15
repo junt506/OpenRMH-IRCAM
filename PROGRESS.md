@@ -593,6 +593,10 @@ Decision: ADR-036.
 - The owner's recording showed a faint warm band beside the arm tracked as a second target; a much less warm object
   right beside a warmer one is now its halo, not a target (ADR-042).
 
+### Phase 8 step 2: camera access (2026-12-15, branch `port/8-camera-access`)
+- A connect refused for lack of permission shows a notice with FIX CAMERA ACCESS (pkexec installs the built-in udev
+  rule; ADR-044).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

@@ -76,6 +76,7 @@ qt_add_qml_module(ircam_quick
         qml/SurfaceScreen.qml
         qml/AboutScreen.qml
         qml/DriverNotice.qml
+        qml/CameraAccessNotice.qml
 )
 
 add_executable(ircam-viewfinder main.cpp)

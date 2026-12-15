@@ -18,6 +18,7 @@
 #include "data_logger.h"
 #include "camera_config_model.h"
 #include "statistics_model.h"
+#include "camera_access.h"
 #include "help_controller.h"
 #include "calibration_controller.h"
 #include "view_options.h"
@@ -126,6 +127,13 @@ struct CalibrationControllerForeign {
     Q_GADGET
     QML_FOREIGN(ircam::app::CalibrationController)
     QML_NAMED_ELEMENT(CalibrationController)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct CameraAccessForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::CameraAccess)
+    QML_NAMED_ELEMENT(CameraAccess)
     QML_UNCREATABLE("provided by the application")
 };
 

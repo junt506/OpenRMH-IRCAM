@@ -28,6 +28,7 @@ Window {
     required property SurfaceModel surface
     required property HelpController help
     required property CalibrationController calibration
+    required property CameraAccess cameraAccess
     property bool showSplash: false  // set by main() only; cleared 3 s after the window is shown
     // "live", "3d", "plots", "captures", "emissivity", "settings" or "about". Settings first until a camera is connected;
     // connecting shows the live screen, as the legacy app shows the stream.
@@ -267,5 +268,9 @@ Window {
             fillMode: Image.PreserveAspectFit
         }
         MouseArea { anchors.fill: parent }  // the window is not usable under it, as the original's start
+    }
+    // Camera access (Phase 8): a camera refused for lack of permission, and the fix.
+    CameraAccessNotice {
+        access: root.cameraAccess
     }
 }

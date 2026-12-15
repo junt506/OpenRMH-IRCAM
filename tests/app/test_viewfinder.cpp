@@ -3498,6 +3498,39 @@ private slots:
         app.session().close();
     }
 
+    // Camera access (Phase 8, handover §12): a camera refused for lack of permission shows a notice whose fix installs
+    // the udev rule (through pkexec; a fake here).
+    void cameraAccessNoticeOffersTheFix() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        auto* notice = find<QObject>(app, "cameraAccessNotice");  // a Popup
+        QVERIFY(notice);
+        QVERIFY(!notice->property("visible").toBool());
+        emit app.sources().connectFailed(QStringLiteral("Error: Could Not Connect To The Selected Thermal Camera!"));
+        QTest::qWait(100);
+        QVERIFY(!notice->property("visible").toBool());  // not a permission problem
+        emit app.sources().connectFailed(QStringLiteral("open /dev/video2: Permission denied"));
+        QTRY_VERIFY(notice->property("visible").toBool());
+        QVERIFY(notice->property("detail").toString().contains(QStringLiteral("Permission denied")));
+        QStringList ran;
+        app.cameraAccess().setRunnerForTest([&](const QString& program, const QStringList&) {
+            ran << program;
+            return 0;
+        });
+        auto* fixButton = find<QQuickItem>(app, "cameraAccessNotice.fix");
+        QVERIFY(fixButton);
+        if (app.cameraAccess().ruleInstalled()) {
+            QVERIFY(!fixButton->isVisible());  // replug instead
+        } else {
+            QVERIFY(fixButton->isVisible());
+            click(app, fixButton);
+            QCOMPARE(ran, QStringList{QStringLiteral("pkexec")});
+        }
+        QTRY_VERIFY(!notice->property("visible").toBool() || app.cameraAccess().ruleInstalled());
+        if (notice->property("visible").toBool()) click(app, find<QQuickItem>(app, "cameraAccessNotice.close"));
+        QTRY_VERIFY(!notice->property("visible").toBool());
+    }
+
     void panelGoesToTwoColumnsAndBack() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
