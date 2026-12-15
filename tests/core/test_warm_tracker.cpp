@@ -398,3 +398,37 @@ TEST_CASE("tracker: a close target spanning the frame survives a short miss") {
     tr.update({box(40, 0, 180, 192)}, false, false, 256, 192);
     CHECK(tr.lockedId() == id);
 }
+
+// The aim (the hot core's middle) and the core's box glide like the box, and coast with the track.
+TEST_CASE("tracker: the aim and the core follow the object smoothly") {
+    auto aimed = [](double ax, double ay) {
+        ircam::WarmObject o = at(100, 100, 400);
+        o.ax = ax;
+        o.ay = ay;
+        o.kx = int(ax) - 4;
+        o.ky = int(ay) - 4;
+        o.kw = o.kh = 8;
+        return o;
+    };
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({aimed(100, 90)}, false, false);
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown()[0].ax == doctest::Approx(100.0));
+    CHECK(tr.shown()[0].ay == doctest::Approx(90.0));
+    CHECK(tr.shown()[0].kx == 96);
+    CHECK(tr.shown()[0].kw == 8);
+    tr.update({aimed(100, 100)}, false, false);
+    CHECK(tr.shown()[0].ay == doctest::Approx(95.0));  // half way this frame
+    for (int k = 0; k < 12; k++) tr.update({aimed(100, 100)}, false, false);
+    CHECK(tr.shown()[0].ay == doctest::Approx(100.0).epsilon(0.01));
+    CHECK(tr.shown()[0].ky == 96);
+}
+
+TEST_CASE("tracker: an object without a core aims at its centroid") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 4; k++) tr.update({at(60, 70, 100)}, false, false);
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown()[0].ax == doctest::Approx(60.0));
+    CHECK(tr.shown()[0].ay == doctest::Approx(70.0));
+    CHECK(tr.shown()[0].kw == tr.shown()[0].w);
+}

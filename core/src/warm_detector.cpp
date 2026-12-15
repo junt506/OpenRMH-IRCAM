@@ -157,6 +157,51 @@ bool WarmDetector::nearOutline(const std::vector<int>& region, const std::vector
     return false;
 }
 
+void WarmDetector::core(std::span<const float> t, double level, WarmObject& o) {
+    // The connected parts (8-neighbours) of the object at or above `level`; the one holding the most heat above it wins.
+    const int W = int(w_), H = int(h_);
+    insideMark_++;
+    seenMark_++;
+    for (int i : objectPx_)
+        if (double(t[std::size_t(i)]) >= level) inside_[std::size_t(i)] = insideMark_;
+    double best = -1.0;
+    for (int start : objectPx_) {
+        if (inside_[std::size_t(start)] != insideMark_ || seen_[std::size_t(start)] == seenMark_) continue;
+        seen_[std::size_t(start)] = seenMark_;
+        queue_.clear();
+        queue_.push_back(start);
+        double heat = 0.0, sx = 0.0, sy = 0.0;
+        int x0 = W, y0 = H, x1 = -1, y1 = -1;
+        for (std::size_t q = 0; q < queue_.size(); q++) {
+            const int i = queue_[q], x = i % W, y = i / W;
+            heat += double(t[std::size_t(i)]) - level;
+            sx += x;
+            sy += y;
+            x0 = std::min(x0, x);
+            y0 = std::min(y0, y);
+            x1 = std::max(x1, x);
+            y1 = std::max(y1, y);
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++) {
+                    const int nx = x + dx, ny = y + dy;
+                    if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                    const std::size_t j = std::size_t(ny) * std::size_t(W) + std::size_t(nx);
+                    if (inside_[j] != insideMark_ || seen_[j] == seenMark_) continue;
+                    seen_[j] = seenMark_;
+                    queue_.push_back(int(j));
+                }
+        }
+        if (heat <= best) continue;
+        best = heat;
+        o.ax = sx / double(queue_.size());
+        o.ay = sy / double(queue_.size());
+        o.kx = x0;
+        o.ky = y0;
+        o.kw = x1 - x0 + 1;
+        o.kh = y1 - y0 + 1;
+    }
+}
+
 bool WarmDetector::wide(const std::vector<int>& px) const {
     const int W = int(w_), H = int(h_);
     bool left = false, right = false, top = false, bottom = false;
@@ -290,8 +335,10 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
         double sx = 0, sy = 0, peak = -std::numeric_limits<double>::infinity();
         int area = 0, moving = 0, x0 = std::numeric_limits<int>::max(), y0 = x0, x1 = -1, y1 = -1;
         sample_.clear();
+        objectPx_.clear();
         for (std::size_t k = 0; k < found.size(); k++) {
             if (findRoot(parent, int(k)) != int(root)) continue;
+            objectPx_.insert(objectPx_.end(), found[k].begin(), found[k].end());
             for (int i : found[k]) {
                 const int x = i % W, y = i / W;
                 const double v = t[std::size_t(i)];
@@ -322,6 +369,7 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
         o.peak = peak;
         o.warmth = peak - room;
         o.moving = movement && double(moving) >= kObjectMoving * area;
+        core(t, room + kCoreShare * (peak - room), o);
         out.push_back(o);
     }
     return out;

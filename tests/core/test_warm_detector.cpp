@@ -342,3 +342,56 @@ TEST_CASE("detector: a person in front of a warm wall, with the default preset")
         CHECK(objects[0].area < 12000);        // the person, not the 21700-px wall
     }
 }
+
+// Owner, 2026-12-15: the dot pointed at a shoulder (the middle of the whole body) and the tile barely zoomed. Each
+// object now also reports its hot core (the hottest connected part, holding the most heat near its peak) and an aim
+// point at the core's middle.
+TEST_CASE("detector: the aim is the hot core, a face rather than the middle of the body") {
+    Scene s(22.0f);
+    auto rect = [&](int x0, int y0, int w, int h, float level) {
+        for (int y = y0; y < y0 + h; y++)
+            for (int x = x0; x < x0 + w; x++) s.t[std::size_t(y) * W + std::size_t(x)] = level + s.noise(s.rng);
+    };
+    rect(60, 70, 130, 122, 27.0f);  // clothes, to the bottom of the frame
+    rect(48, 90, 12, 70, 31.0f);    // arms, cooler than the face
+    rect(190, 90, 12, 70, 31.0f);
+    s.disc(125, 54, 18, 34.0f);     // the face, the hottest, touching the clothes
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    const auto& o = objects[0];
+    CHECK(o.cy > 70);                  // the centroid lies in the body
+    CHECK(std::abs(o.ax - 125) < 3);   // the aim on the face
+    CHECK(std::abs(o.ay - 54) < 3);
+    CHECK(o.kx >= 105);                // the core is the face alone
+    CHECK(o.kx + o.kw <= 146);
+    CHECK(o.ky >= 34);
+    CHECK(o.ky + o.kh <= 75);
+    CHECK(o.kw * o.kh < o.w * o.h / 4);
+}
+
+TEST_CASE("detector: a small uniform blob aims at its middle, its core the blob") {
+    Scene s;
+    s.disc(80, 120, 6, 34.0f);
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    CHECK(std::abs(objects[0].ax - 80) < 1.5);
+    CHECK(std::abs(objects[0].ay - 120) < 1.5);
+    CHECK(objects[0].kw >= 8);
+    CHECK(objects[0].kh >= 8);
+}
+
+TEST_CASE("detector: the core with the most heat wins over a lone hottest pixel") {
+    Scene s;
+    s.disc(80, 100, 12, 33.0f);       // a face
+    s.t[std::size_t(100) * W + 160] = 34.0f;  // a hot speck in the same object's clothes
+    for (std::uint32_t y = 90; y < 110; y++)
+        for (std::uint32_t x = 92; x < 170; x++)
+            if (s.t[std::size_t(y) * W + x] < 25.0f) s.t[std::size_t(y) * W + x] = 26.0f + s.noise(s.rng);
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    CHECK(std::abs(objects[0].ax - 80) < 3);
+    CHECK(std::abs(objects[0].ay - 100) < 3);
+}

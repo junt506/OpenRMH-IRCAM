@@ -65,6 +65,28 @@ void takeBox(WarmTrack& t, const WarmObject& o, bool steady) {
     roundBox(t);
 }
 
+void roundCore(WarmTrack& t) {
+    t.kx = int(std::lround(t.skx));
+    t.ky = int(std::lround(t.sky));
+    t.kw = std::max(1, int(std::lround(t.skw)));
+    t.kh = std::max(1, int(std::lround(t.skh)));
+}
+
+// The aim and the core box: the object's hot core (or, without one, its centroid and box), steady like the box.
+void takeAim(WarmTrack& t, const WarmObject& o, bool steady) {
+    const bool has = o.kw > 0 && o.kh > 0;
+    const double ax = has ? o.ax : o.cx, ay = has ? o.ay : o.cy;
+    const double kx = has ? o.kx : o.x, ky = has ? o.ky : o.y, kw = has ? o.kw : o.w, kh = has ? o.kh : o.h;
+    const double keep = steady ? kBoxKeep : 1.0;
+    t.ax += keep * (ax - t.ax);
+    t.ay += keep * (ay - t.ay);
+    t.skx += keep * (kx - t.skx);
+    t.sky += keep * (ky - t.sky);
+    t.skw += keep * (kw - t.skw);
+    t.skh += keep * (kh - t.skh);
+    roundCore(t);
+}
+
 }  // namespace
 
 void WarmTracker::reset() {
@@ -157,6 +179,7 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.cx = o.cx;
         t.cy = o.cy;
         takeBox(t, o, true);
+        takeAim(t, o, true);
         t.atEdge = atEdge(o, t.vx, t.vy);
         t.area = o.area;
         t.peak = o.peak;
@@ -180,6 +203,11 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.sx += t.vx;
         t.sy += t.vy;
         roundBox(t);
+        t.ax += t.vx;
+        t.ay += t.vy;
+        t.skx += t.vx;
+        t.sky += t.vy;
+        roundCore(t);
         t.vx *= kCoastDecay;
         t.vy *= kCoastDecay;
     }
@@ -206,6 +234,13 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
             t.y = std::clamp(t.y, 0, int(height) - t.h);
             t.cx = std::clamp(t.cx, 0.0, width - 1.0);
             t.cy = std::clamp(t.cy, 0.0, height - 1.0);
+            t.ax = std::clamp(t.ax, 0.0, width - 1.0);
+            t.ay = std::clamp(t.ay, 0.0, height - 1.0);
+            t.skw = std::min(t.skw, double(width));
+            t.skh = std::min(t.skh, double(height));
+            t.skx = std::clamp(t.skx, 0.0, width - t.skw);
+            t.sky = std::clamp(t.sky, 0.0, height - t.skh);
+            roundCore(t);
         }
     // New objects start tracks (only moving ones with Movement, and not while the camera moves).
     for (std::size_t oi = 0; oi < objects.size(); oi++) {
@@ -223,6 +258,7 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.cx = o.cx;
         t.cy = o.cy;
         takeBox(t, o, false);
+        takeAim(t, o, false);
         t.atEdge = atEdge(o, 0.0, 0.0);
         t.area = o.area;
         t.peak = o.peak;
