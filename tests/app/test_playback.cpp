@@ -93,6 +93,24 @@ private slots:
         QVERIFY(!playback.active());
     }
 
+    // A jump in the recording is announced (Steady Surface starts its average over; deferred review minor 2026-12-15).
+    void aSeekIsAJump() {
+        QTemporaryDir dir;
+        const QString path = writeRecording(dir, 10);
+        LiveSession session;
+        StatusLog log;
+        SourceCatalog sources;
+        PlaybackModel playback(&session);
+        QVERIFY(openFile(sources, session, log, path));
+        QTRY_VERIFY(playback.active());
+        QSignalSpy jumps(&session, &LiveSession::jumped);
+        playback.seek(7);
+        QCOMPARE(jumps.count(), 1);
+        playback.stepBackward();
+        QCOMPARE(jumps.count(), 2);
+        session.close();
+    }
+
     void stepsWrapAsTheOriginal() {
         QTemporaryDir dir;
         const QString path = writeRecording(dir, 10);

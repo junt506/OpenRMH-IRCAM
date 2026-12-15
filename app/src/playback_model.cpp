@@ -142,6 +142,7 @@ void PlaybackModel::seek(int frame) {
     if (!r) return;
     r->seek(std::uint64_t(std::max(0, frame)));
     if (LivePipeline* pipe = session_->pipeline()) pipe->resetClearView();  // no blend of the old frames into the new one
+    emit session_->jumped();  // nor any other average (Steady Surface)
     refresh();
 }
 

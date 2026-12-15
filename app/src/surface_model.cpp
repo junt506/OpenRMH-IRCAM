@@ -18,6 +18,10 @@ constexpr float kSteadyKeep = 0.75f;  // Steady Surface: each frame moves the he
 SurfaceModel::SurfaceModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
     connect(session_, &LiveSession::frameProcessed, this, &SurfaceModel::frame);
     connect(session_, &LiveSession::pipelineChanged, this, [this] { steadyState_.reset(); });  // another camera
+    connect(session_, &LiveSession::jumped, this, [this] {  // a seek: the average starts over, from the frame shown
+        steadyState_.reset();
+        frame();
+    });
     lastUnit_ = session_->unit();
     connect(session_, &LiveSession::stateChanged, this, [this] {
         if (session_->unit() == lastUnit_) return;

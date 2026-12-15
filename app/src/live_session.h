@@ -212,6 +212,7 @@ public:
 signals:
     void frameProcessed();
     void frameSizeChanged(QSize size);
+    void jumped();  // the next frame does not follow the last (a seek in a recording): averages start over
     void pipelineChanged(ircam::LivePipeline* pipeline);  // a camera was opened: the colour bar drives its model
     void cameraError(const QString& message);             // "Connection To The Thermal Camera Was Lost!"
     void stateChanged();                                  // running, single trigger or unit changed

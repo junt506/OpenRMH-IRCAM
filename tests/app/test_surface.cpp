@@ -324,6 +324,29 @@ private slots:
         QVERIFY2(std::abs(top - (2.0f + 192 * 0.5f * m.maxZHeight())) < 0.01f, qPrintable(QString::number(top)));
         session.close();
     }
+
+    // A jump (a seek in a recording) starts the steady average over: the frame is shown as it is at once.
+    void steadyStartsOverAfterAJump() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        m.setActive(true);
+        m.setSteady(true);
+        QVERIFY(openSynthetic(session));
+        const auto differs = [&] {
+            const ircam::LiveFrame* f = session.lastFrame();
+            const auto& d = m.data();
+            for (std::size_t i = 0; i < d.raw.size(); i++)
+                if (d.raw[i] != f->thermal[i]) return true;
+            return false;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 10 && differs(), 5000);
+        session.setRunning(false);
+        QTest::qWait(50);
+        QVERIFY(differs());  // averaged
+        emit session.jumped();
+        QVERIFY(!differs());  // the frame as it is
+        session.close();
+    }
 };
 
 QTEST_MAIN(TestSurface)
