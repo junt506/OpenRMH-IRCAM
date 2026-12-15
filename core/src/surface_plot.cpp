@@ -337,7 +337,14 @@ std::optional<std::array<float, 2>> surfacePixelOnScreen(const std::array<float,
     float c[4];
     for (int r = 0; r < 4; r++)
         c[r] = mvp[std::size_t(r)] * px + mvp[std::size_t(4 + r)] * py + mvp[std::size_t(8 + r)] * pz + mvp[std::size_t(12 + r)];
-    if (c[3] <= 0.0f) return std::nullopt;
+    if (c[3] <= 0.0f) {
+        // Behind the eye: no screen position, but a side. A point far outside the item in the clip-space direction
+        // (x right, y up), so a marker pins to that edge; straight behind, below the item.
+        const float len = std::hypot(c[0], c[1]);
+        const float dx = len > 1e-6f ? c[0] / len : 0.0f, dy = len > 1e-6f ? c[1] / len : -1.0f;
+        const float far = 4.0f * std::max(W, H);
+        return std::array<float, 2>{0.5f * W + dx * far, 0.5f * H - dy * far};
+    }
     return std::array<float, 2>{(c[0] / c[3] + 1.0f) * 0.5f * W, (1.0f - c[1] / c[3]) * 0.5f * H};
 }
 
