@@ -103,7 +103,8 @@ public:
     void setUltraResolution(bool on);
     // The last frame's Ultra Resolution image (2x, ultraResolutionGray), made once per frame and shared by every view
     // that shows it (the live view, the zoom window, the tracking tiles). Empty without a frame. Called from the scene
-    // graph's synchronisation (the GUI thread waits); locked in case two windows synchronise at once.
+    // graph's synchronisation, the GUI thread waiting (the lock keeps two windows' render threads apart: each
+    // synchronises its own window). Made again for a new frame, a new camera or the frozen frame processed again.
     std::vector<std::uint16_t> ultraGray();
     std::uint64_t ultraImagesMade() const { return ultraMade_; }
     void setFixedAspect(bool fixed);
@@ -248,6 +249,7 @@ private:
     std::vector<std::uint16_t> ultraGray_;
     std::mutex ultraMutex_;
     std::uint64_t ultraFor_ = ~std::uint64_t(0), ultraGen_ = ~std::uint64_t(0), ultraMade_ = 0;
+    std::uint64_t reprocessed_ = 0, ultraRe_ = 0;  // stopped re-processing of the same frame (compare)
     QRectF dualBox_{10, 10, 32, 24};
     QSize frameSize_;
     bool compare_ = false;
