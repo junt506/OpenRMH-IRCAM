@@ -46,6 +46,7 @@ qt_add_qml_module(ircam_quick
         qml/Rail.qml
         qml/ToolGrid.qml
         qml/SettingsScreen.qml
+        qml/DecimalSpin.qml
         qml/PendingScreen.qml
         qml/ElementLabel.qml
         qml/CrossMark.qml

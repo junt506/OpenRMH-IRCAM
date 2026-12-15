@@ -579,6 +579,10 @@ Decision: ADR-036.
 - Later options told to the owner: a trained person/animal detector (licence and size questions), heights in °C with
   a scale, a fixed height range, hover read-out.
 
+### 3D read-out and height range (2026-12-15, branch `port/surface-readout`)
+- The 3D view shows the temperature under the mouse (depth-buffer pick, ADR-038), a HEIGHT legend (top, middle,
+  bottom temperatures) and **Hold Height Range** with editable low / high; DecimalSpin is its own file now.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

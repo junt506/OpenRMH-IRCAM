@@ -2783,6 +2783,95 @@ private slots:
         app.session().close();
     }
 
+    // Paused, then the 3D screen: it shows the paused frame (found 2026-12-15).
+    void surfaceShowsAPausedFrame() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 3000);
+        app.session().setRunning(false);
+        QTest::qWait(200);
+        app.window()->setProperty("currentScreen", QStringLiteral("3d"));
+        QTRY_VERIFY_WITH_TIMEOUT(app.surface().data().width == 256, 3000);
+        app.session().close();
+    }
+
+    // The 3D read-out and height range (2026-12-15): the temperature under the mouse, what the heights mean, and a
+    // range that can be held and set.
+    void surfaceReadoutAndHeightRange() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1100, 700);
+        QVERIFY(openSynthetic(app));
+        app.window()->setProperty("currentScreen", QStringLiteral("3d"));
+        auto* view = find<QQuickItem>(app, "surface.view");
+        QVERIFY(view);
+        QTRY_VERIFY(view->isVisible());
+        QTRY_VERIFY_WITH_TIMEOUT(app.surface().data().width == 256, 3000);
+        app.session().setRunning(false);
+        QTest::qWait(100);
+        const ircam::LiveFrame* f = app.session().lastFrame();
+        auto* high = find<QQuickItem>(app, "surface.legend.high");
+        auto* low = find<QQuickItem>(app, "surface.legend.low");
+        QVERIFY(high && low && high->isVisible());
+        QTRY_VERIFY(high->property("text").toString().contains(QString::number(f->maximum, 'f', 2)));
+        QVERIFY(low->property("text").toString().contains(QString::number(f->minimum, 'f', 2)));
+        QVERIFY(high->property("text").toString().contains(app.session().unit()));
+        // The mouse over the surface: its pixel and temperature.
+        auto* readout = find<QQuickItem>(app, "surface.readout");
+        QVERIFY(readout);
+        QTest::qWait(200);
+        const QPoint c = view->mapToScene(QPointF(view->width() / 2, view->height() / 2)).toPoint();
+        QTest::mouseMove(app.window(), c - QPoint(5, 5));
+        QTest::mouseMove(app.window(), c);
+        // The middle of the image (a pick from where the mouse was before may come first).
+        const auto inMiddle = [&] {
+            const QPoint p = view->property("pickedPixel").toPoint();
+            return p.x() > 64 && p.x() < 192 && p.y() > 48 && p.y() < 144;
+        };
+        QTRY_VERIFY2_WITH_TIMEOUT(inMiddle(), qPrintable(QStringLiteral("%1,%2").arg(view->property("pickedPixel").toPoint().x())
+                                                              .arg(view->property("pickedPixel").toPoint().y())), 3000);
+        const QPoint picked = view->property("pickedPixel").toPoint();
+        QTRY_VERIFY(!readout->property("text").toString().isEmpty());
+        QCOMPARE(readout->property("text").toString(), app.surface().readout(picked.x(), picked.y()));
+        // The image's top rows are at the top (the original's view): higher on the screen, a lower row.
+        QTest::mouseMove(app.window(), view->mapToScene(QPointF(view->width() / 2, view->height() * 0.3)).toPoint());
+        QTRY_VERIFY2(view->property("pickedPixel").toPoint().y() >= 0 && view->property("pickedPixel").toPoint().y() < 80, qPrintable(QStringLiteral("%1,%2").arg(view->property("pickedPixel").toPoint().x()).arg(view->property("pickedPixel").toPoint().y())));
+        // Another screen and back, the mouse not moved: no old read-out.
+        QTRY_VERIFY(!readout->property("text").toString().isEmpty());
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        QTRY_VERIFY(!view->isVisible());
+        app.window()->setProperty("currentScreen", QStringLiteral("3d"));
+        QTRY_VERIFY(view->isVisible());
+        QTest::qWait(200);
+        QVERIFY(readout->property("text").toString().isEmpty());
+        QTest::mouseMove(app.window(), c);
+        // Hold Height Range from the menu; the low and high fields set it.
+        auto* hold = find<QObject>(app, "surfaceMenu.holdHeightRange");
+        QVERIFY(hold);
+        QVERIFY(QMetaObject::invokeMethod(hold, "triggered"));
+        QVERIFY(app.surface().holdRange());
+        auto* lowField = find<QQuickItem>(app, "surface.heightLow");
+        auto* highField = find<QQuickItem>(app, "surface.heightHigh");
+        QVERIFY(lowField && highField);
+        QTRY_VERIFY(lowField->isVisible() && highField->isVisible());
+        // The fields take what they show, the unit included (review: the validator refused "20.50 °C").
+        auto* input = lowField->property("contentItem").value<QQuickItem*>();
+        QVERIFY(input);
+        input->setProperty("text", QStringLiteral("21.25 ") + app.surface().unit());
+        QVERIFY(input->property("acceptableInput").toBool());
+        QVERIFY(QMetaObject::invokeMethod(highField, "committed", Q_ARG(double, 40.0)));
+        QVERIFY(QMetaObject::invokeMethod(lowField, "committed", Q_ARG(double, 20.5)));
+        QCOMPARE(app.surface().heightLow(), 20.5);
+        QCOMPARE(app.surface().heightHigh(), 40.0);
+        QTRY_VERIFY(high->property("text").toString().contains(QStringLiteral("40.0")));
+        QVERIFY(find<QQuickItem>(app, "surface.legend.held")->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(hold, "triggered"));
+        QVERIFY(!app.surface().holdRange());
+        QTRY_VERIFY(!lowField->isVisible());
+        app.session().close();
+    }
+
     // The 3D surface (surface design 2026-12-14).
     void surfaceScreenDrawsAndMenu() {
         ViewfinderApp app;
