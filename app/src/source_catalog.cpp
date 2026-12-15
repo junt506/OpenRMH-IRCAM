@@ -88,7 +88,9 @@ bool SourceCatalog::connectTo(int index, LiveSession* session, StatusLog* log) {
         return true;
     }
     log->writeLine(error.toStdString(), StatusType::Error);
-    emit connectFailed(error);
+    // A camera's failure, for the permission check (a file's "Permission denied" is not the camera's).
+    const QString key = index >= 0 && index < keys_.size() ? keys_[index] : QString();
+    if (!key.isEmpty() && !key.startsWith(QLatin1String("file:")) && key != QLatin1String("synthetic")) emit connectFailed(error);
     return false;
 }
 

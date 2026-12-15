@@ -3524,7 +3524,7 @@ private slots:
         } else {
             QVERIFY(fixButton->isVisible());
             click(app, fixButton);
-            QCOMPARE(ran, QStringList{QStringLiteral("pkexec")});
+            QCOMPARE(ran, QStringList{QStringLiteral("/usr/bin/pkexec")});
         }
         QTRY_VERIFY(!notice->property("visible").toBool() || app.cameraAccess().ruleInstalled());
         if (notice->property("visible").toBool()) click(app, find<QQuickItem>(app, "cameraAccessNotice.close"));

@@ -45,7 +45,8 @@ Dialog {
             Button {
                 objectName: "cameraAccessNotice.fix"
                 visible: Qt.platform.os === "linux" && notice.access !== null && !notice.access.ruleInstalled
-                text: "FIX CAMERA ACCESS"
+                enabled: !notice.access.busy
+                text: notice.access.busy ? "WAITING FOR THE PASSWORD…" : "FIX CAMERA ACCESS"
                 onClicked: notice.access.fix()
             }
             Button {

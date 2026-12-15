@@ -94,7 +94,7 @@ bool P3LibusbBackend::open(const DeviceInfo& device, std::string* error) {
     if (list) libusb_free_device_list(list, 1);
     if (!handle_) {
         setError(error, std::string("libusb_open: ") + libusb_error_name(rc) +
-                            (rc == LIBUSB_ERROR_ACCESS ? " (install packaging/linux/70-openrmh-ircam.rules)" : ""));
+                            (rc == LIBUSB_ERROR_ACCESS ? " (Fix Camera Access installs the camera rule)" : ""));
         return false;
     }
     libusb_set_auto_detach_kernel_driver(handle_, 1);

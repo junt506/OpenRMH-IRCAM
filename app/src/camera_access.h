@@ -22,6 +22,7 @@ class CameraAccess : public QObject {
     Q_PROPERTY(bool needed READ needed NOTIFY changed)
     Q_PROPERTY(QString detail READ detail NOTIFY changed)
     Q_PROPERTY(bool ruleInstalled READ ruleInstalled NOTIFY changed)
+    Q_PROPERTY(bool busy READ busy NOTIFY changed)  // the password is being asked
 public:
     explicit CameraAccess(StatusLog* log, QObject* parent = nullptr);
 
@@ -29,6 +30,7 @@ public:
     bool needed() const { return needed_; }
     QString detail() const { return detail_; }
     bool ruleInstalled() const;
+    bool busy() const { return busy_; }
 
     Q_INVOKABLE void report(const QString& error);  // a failed connect: a notice when it was the permission
     Q_INVOKABLE void fix();                         // installs the rule through pkexec
@@ -43,7 +45,7 @@ signals:
 
 private:
     StatusLog* log_;
-    bool needed_ = false;
+    bool needed_ = false, busy_ = false;
     QString detail_;
     Runner runner_;
 };

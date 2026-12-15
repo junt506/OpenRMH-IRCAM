@@ -746,10 +746,12 @@ cameras (P3 family) need the udev rule, and a denied open only said "Permission 
 
 **Decision.** `CameraAccess` (app): a connect that fails with a permission error ("Permission denied",
 "LIBUSB_ERROR_ACCESS", "Operation not permitted"; SourceCatalog::connectFailed) raises a notice. Its FIX CAMERA ACCESS
-(Linux) runs `pkexec /bin/sh -c '<script>'` that writes the rule built into the program (a resource copy of
-packaging/linux/70-openrmh-ircam.rules) to /etc/udev/rules.d/ from a here-document in the command itself (not from a
-temporary file another program of the user's could change before root reads it), then reloads the rules and replays
-the devices; success or a cancel is a status line. With the rule already installed (/etc or the RPM's /usr/lib), the
+(Linux) runs `/usr/bin/pkexec /bin/sh -c '<script>'` that writes the rule built into the program (a resource copy of
+packaging/linux/70-openrmh-ircam.rules) from a here-document in the command itself (not from a temporary file another
+program of the user's could change before root reads it): with `umask 022`, into a temporary dot file in
+/etc/udev/rules.d (udev ignores it; it gets the folder's SELinux type), chmod 0644, moved into place whole; then it
+reloads the rules and replays the USB and video devices. The button waits (disabled) while the password is asked;
+success or a cancel is a status line. Only a camera's failed connect is checked (not a file's). With the rule already installed (/etc or the RPM's /usr/lib), the
 notice only says to replug the camera.
 
 **Consequences.** The test runs the generated script as the user against a temporary path (udevadm stubbed) and
