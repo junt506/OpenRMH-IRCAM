@@ -4,6 +4,7 @@
 // Smart tracking (design 2026-12-12 Part B): warm objects against their surroundings, with presets and movement.
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cstdint>
 #include <random>
 #include <string>
@@ -411,4 +412,25 @@ TEST_CASE("detector: an object's hot cores come hottest first, up to three") {
     CHECK(std::abs(o.cores[0].ax - 70) < 2);  // the bigger face first
     CHECK(std::abs(o.cores[1].ax - 180) < 2);
     CHECK(o.ax == o.cores[0].ax);
+}
+
+// Deferred review minor (2026-12-15): the detector's visit marks only ever count up; at the int limit they start
+// over (the arrays cleared) instead of overflowing, and detection is unchanged.
+TEST_CASE("detector: the visit marks start over at the limit") {
+    Scene s;
+    s.disc(60, 60, 6, 34.0f);
+    s.disc(180, 120, 8, 33.0f);
+    ircam::WarmDetector fresh, old;
+    const auto want = fresh.detect(s.t, W, H, preset("Any"), 0.0, false);
+    old.detect(s.t, W, H, preset("Any"), 0.0, false);  // sized for this frame
+    old.primeMarksForTest(std::numeric_limits<int>::max() - 1);
+    for (int k = 0; k < 3; k++) {
+        const auto got = old.detect(s.t, W, H, preset("Any"), 0.0, false);
+        REQUIRE(got.size() == want.size());
+        for (std::size_t i = 0; i < got.size(); i++) {
+            CHECK(got[i].area == want[i].area);
+            CHECK(got[i].ax == doctest::Approx(want[i].ax));
+        }
+    }
+    CHECK(old.smallestMarkForTest() > 0);
 }

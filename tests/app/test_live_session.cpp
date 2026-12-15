@@ -471,6 +471,25 @@ private slots:
         s.tracking().maximum = true;
         QVERIFY(s.tracking().maximum);
     }
+
+    // Deferred review minor (2026-12-15): comparing with the original while stopped processes the frozen frame again
+    // (without Clear view); the shared Ultra Resolution image is made again from it, not kept from before.
+    void ultraFollowsAStoppedCompare() {
+        LiveSession s;
+        s.setNoiseReduction(true);
+        QVERIFY(openSynthetic(s));
+        QTRY_VERIFY_WITH_TIMEOUT(s.framesProcessed() >= 3, 5000);
+        s.setRunning(false);
+        QTest::qWait(100);
+        const auto before = s.ultraGray();
+        const auto made = s.ultraImagesMade();
+        QVERIFY(!before.empty());
+        s.setCompareOriginal(true);
+        const auto after = s.ultraGray();
+        QCOMPARE(s.ultraImagesMade(), made + 1);
+        QVERIFY(after != before);  // Clear view's cleaning is gone from it
+        s.close();
+    }
 };
 
 QTEST_MAIN(TestLiveSession)
