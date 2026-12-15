@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 qewave and contributors
+# rpmlint filters for openrmh-ircam (each with its reason).
+# A desktop application started from the menu; it has no command-line interface to document.
+addFilter("no-manual-page-for-binary openrmh-ircam")

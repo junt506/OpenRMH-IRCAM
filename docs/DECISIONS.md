@@ -737,3 +737,23 @@ hot regulator is what is inspected).
 
 **Consequences.** On the recording, one target (the arm). A cool person appearing right beside a much warmer one
 (under 35 % of its warmth) starts no track until they move apart. No temperature reading changes.
+
+## ADR-043 — The RPM (Phase 8, step 1) (2026-12-15)
+
+**Context.** Handover §12 / Phase 8: an RPM (published via COPR), rpmlint clean, installable in a clean `fedora:42`.
+Until now the laptop used `scripts/install-linux.sh` (a per-user build).
+
+**Decision.** `packaging/linux/openrmh-ircam.spec`: the viewer built with `%cmake` (no tests, no tools, no -Werror:
+Fedora's own flags), installed as `/usr/bin/openrmh-ircam` with the desktop file (from the same template as the
+script), the 256 px icon, the udev rule in `%{_udevrulesdir}` (no scriptlet: systemd-udev's file trigger reloads
+rules) and AppStream metainfo `io.github.junt506.openrmh_ircam` (launchable: `openrmh-ircam.desktop`). Runtime
+`Requires` for what the library scan misses (qt6-qtdeclarative's QML modules, qt6-qtsvg). Bundled stb and
+nlohmann/json are declared (`Provides: bundled(...)`) and their licences shipped. `packaging/linux/build-rpm.sh`
+builds the RPM and source RPM of HEAD into `build/rpm/` without root and runs rpmlint (one filter, with its reason: no
+man page for a desktop application). The CI job `rpm` builds it in `fedora:42`, requires rpmlint's "0 errors,
+0 warnings", installs it in that clean container, starts it under xvfb and keeps the packages as an artifact. The
+user manual PDF is not built by CMake, so it is not packaged (the About screen links to the online manual).
+
+**Consequences.** Locally: rpmlint 0 errors, 0 warnings; installed in a clean `fedora:42` (podman) and started for
+10 s without errors. COPR needs the owner's Fedora account (steps in docs/LINUX.md). Next: the AppImage, the
+first-run camera-permission check.

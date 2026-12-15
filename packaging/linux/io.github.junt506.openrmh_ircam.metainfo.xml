@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 qewave and contributors -->
+<component type="desktop-application">
+  <id>io.github.junt506.openrmh_ircam</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>IRCAM Thermal Viewer</name>
+  <summary>Live view, measurements and recording for USB thermal cameras</summary>
+  <description>
+    <p>
+      OpenRMH-IRCAM is a cross-platform port of Rune Mark Hansen's IRCAM Thermal Viewer for USB thermal cameras such
+      as the Thermal Master P2. It shows the live thermal image with colour palettes and a temperature scale,
+      measures spots, lines and areas, tracks warm targets, draws the image as a 3D surface, and records and
+      plays back raw recordings.
+    </p>
+  </description>
+  <launchable type="desktop-id">openrmh-ircam.desktop</launchable>
+  <url type="homepage">https://github.com/junt506/OpenRMH-IRCAM</url>
+  <url type="bugtracker">https://github.com/junt506/OpenRMH-IRCAM/issues</url>
+  <developer id="io.github.junt506">
+    <name>qewave and contributors</name>
+  </developer>
+  <categories>
+    <category>Graphics</category>
+    <category>Viewer</category>
+  </categories>
+  <keywords>
+    <keyword>thermal</keyword>
+    <keyword>infrared</keyword>
+    <keyword>camera</keyword>
+  </keywords>
+  <provides>
+    <binary>openrmh-ircam</binary>
+    <modalias>usb:v3474p4281d*</modalias>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="4.0.0" date="2026-12-15"/>
+  </releases>
+</component>
