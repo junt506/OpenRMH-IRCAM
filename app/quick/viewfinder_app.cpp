@@ -46,6 +46,7 @@ ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     tools_.setAutomation(&periodic_, &logger_);
     tools_.setStatistics(&statistics_);
     tools_.setCalibration(&calibration_);
+    connect(&sources_, &SourceCatalog::connectFailed, &cameraAccess_, &CameraAccess::report);  // a permission problem: a notice
     tools_.setHistogram(&histogram_);
     // RMH_Application_SetSavedSessionConfigToApplication at start; RMH_Application_SaveLastSessionConfigToFile when the
     // program ends (and on every change, in SessionStore).
@@ -93,6 +94,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("surface"), QVariant::fromValue(&surface_)},
         {QStringLiteral("help"), QVariant::fromValue(&help_)},
         {QStringLiteral("calibration"), QVariant::fromValue(&calibration_)},
+        {QStringLiteral("cameraAccess"), QVariant::fromValue(&cameraAccess_)},
         {QStringLiteral("showSplash"), showSplash_},
     });
     engine_->loadFromModule("IrcamUi", "Main");

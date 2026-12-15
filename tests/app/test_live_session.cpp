@@ -258,6 +258,20 @@ private slots:
         QVERIFY(!s.isOpen());
     }
 
+    // Camera access (ADR-044, review): only a camera's failed connect is offered to the permission check, never a file's.
+    void onlyACameraFailureIsAnnounced() {
+        SourceCatalog catalog;
+        LiveSession s;
+        ircam::app::StatusLog log;
+        QSignalSpy failed(&catalog, &SourceCatalog::connectFailed);
+        catalog.addForTest(QStringLiteral("a file"), QStringLiteral("file:/nonexistent/recording.avi"));
+        QVERIFY(!catalog.connectTo(int(catalog.keys().size()) - 1, &s, &log));
+        QCOMPARE(failed.count(), 0);
+        catalog.addForTest(QStringLiteral("gone"), QStringLiteral("v4l2:does-not-exist"));
+        QVERIFY(!catalog.connectTo(int(catalog.keys().size()) - 1, &s, &log));
+        QCOMPARE(failed.count(), 1);
+    }
+
     void catalogOpensARawFile() {
         SourceCatalog catalog;
         catalog.setOpenedFile(QStringLiteral(IRCAM_FIXTURE_DIR "/thermal-master-p2/2026-12-09-room-hc1/snapshot.png"));

@@ -757,3 +757,21 @@ user manual PDF is not built by CMake, so it is not packaged (the About screen l
 **Consequences.** Locally: rpmlint 0 errors, 0 warnings; installed in a clean `fedora:42` (podman) and started for
 10 s without errors. COPR needs the owner's Fedora account (steps in docs/LINUX.md). Next: the AppImage, the
 first-run camera-permission check.
+## ADR-044 — Camera access: the first-run permission check (Phase 8) (2026-12-15)
+
+**Context.** Handover §12: a first-run "Fix camera permissions" action that runs `pkexec`, for installs without the
+RPM (the script, an AppImage). The P2's video node is usually open to the seat user already; the libusb-controlled
+cameras (P3 family) need the udev rule, and a denied open only said "Permission denied" in the status line.
+
+**Decision.** `CameraAccess` (app): a connect that fails with a permission error ("Permission denied",
+"LIBUSB_ERROR_ACCESS", "Operation not permitted"; SourceCatalog::connectFailed) raises a notice. Its FIX CAMERA ACCESS
+(Linux) runs `/usr/bin/pkexec /bin/sh -c '<script>'` that writes the rule built into the program (a resource copy of
+packaging/linux/70-openrmh-ircam.rules) from a here-document in the command itself (not from a temporary file another
+program of the user's could change before root reads it): with `umask 022`, into a temporary dot file in
+/etc/udev/rules.d (udev ignores it; it gets the folder's SELinux type), chmod 0644, moved into place whole; then it
+reloads the rules and replays the USB and video devices. The button waits (disabled) while the password is asked;
+success or a cancel is a status line. Only a camera's failed connect is checked (not a file's). With the rule already installed (/etc or the RPM's /usr/lib), the
+notice only says to replug the camera.
+
+**Consequences.** The test runs the generated script as the user against a temporary path (udevadm stubbed) and
+compares the written file with the shipped rule byte for byte; pkexec itself never runs in tests.

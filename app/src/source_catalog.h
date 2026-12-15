@@ -57,6 +57,7 @@ public:
 
 signals:
     void changed();
+    void connectFailed(const QString& error);  // a connect that failed, with the backend's reason (camera access)
 
 private:
     QStringList names_, keys_;

@@ -41,4 +41,7 @@
     <file alias="TempUnitKButton.Image.png">liveviewtools/TempUnitKButton.Image.png</file>
     <file alias="UltraResolutionButton.Image.png">liveviewtools/UltraResolutionButton.Image.png</file>
 </qresource>
+<qresource prefix="/packaging">
+    <file alias="70-openrmh-ircam.rules">../../packaging/linux/70-openrmh-ircam.rules</file>
+</qresource>
 </RCC>

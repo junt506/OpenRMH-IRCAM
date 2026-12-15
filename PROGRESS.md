@@ -597,6 +597,9 @@ Decision: ADR-036.
 - `packaging/linux/openrmh-ircam.spec`, `build-rpm.sh`, AppStream metainfo; rpmlint 0 errors 0 warnings; installed in
   a clean fedora:42 and started; CI job `rpm` (artifact). COPR steps for the owner in docs/LINUX.md (ADR-043).
 - **Next:** AppImage; first-run camera-permission check; HC-6 (the owner installs the RPM on the laptop).
+### Phase 8 step 2: camera access (2026-12-15, branch `port/8-camera-access`)
+- A connect refused for lack of permission shows a notice with FIX CAMERA ACCESS (pkexec installs the built-in udev
+  rule; ADR-044).
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
