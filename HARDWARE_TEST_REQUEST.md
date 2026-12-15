@@ -10,7 +10,10 @@ works with the real camera.
 
 ## 0. Install on the laptop (≈ 5 min, the only steps that need your password)
 
-Follow [`docs/LINUX.md`](docs/LINUX.md): one `sudo dnf install` line, `git clone` and `scripts/install-linux.sh`, then
+**The laptop already has the viewer (2026-12-14):** update it to today's version. In the `OpenRMH-IRCAM` folder:
+`git pull`, then `scripts/install-linux.sh` (about five minutes, no password). Then start it as below.
+
+A fresh machine: follow [`docs/LINUX.md`](docs/LINUX.md): one `sudo dnf install` line, `git clone` and `scripts/install-linux.sh`, then
 the two lines for the camera rule (unplug and replug the camera after them). Start **IRCAM Thermal Viewer** from the
 application menu, choose the camera in **SETTINGS** and press **CONNECT**.
 
