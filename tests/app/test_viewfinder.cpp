@@ -2797,6 +2797,52 @@ private slots:
         app.session().close();
     }
 
+    // Max / min markers on the 3D surface (2026-12-15): at the frame's hottest and coldest pixels, with their temperatures.
+    void surfaceMarkersSitOnTheExtremes() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1500, 760);  // the default view's surface fits
+        QVERIFY(openSynthetic(app));
+        app.window()->setProperty("currentScreen", QStringLiteral("3d"));
+        auto* view = find<QQuickItem>(app, "surface.view");
+        QTRY_VERIFY(view && view->isVisible());
+        QTRY_VERIFY_WITH_TIMEOUT(app.surface().data().width == 256, 3000);
+        app.session().setRunning(false);
+        QTest::qWait(200);
+        const ircam::LiveFrame* f = app.session().lastFrame();
+        QVERIFY(app.surface().showMarkers());
+        auto* maxMark = find<QQuickItem>(app, "surface.marker.max");
+        auto* minMark = find<QQuickItem>(app, "surface.marker.min");
+        QVERIFY(maxMark && minMark);
+        QTRY_VERIFY(maxMark->isVisible());  // the hottest pixel is inside the image here
+        // A marker whose point falls outside the view (perspective at the image's edge) stays on the view's edge, with
+        // an arrow towards it.
+        QVERIFY(minMark->isVisible());
+        const QPointF minAt = minMark->property("at").toPointF();
+        const bool off = !(minAt.x() >= 0 && minAt.y() >= 0 && minAt.x() <= view->width() && minAt.y() <= view->height());
+        QCOMPARE(minMark->property("offView").toBool(), off);
+        QVERIFY(minMark->x() >= 0 && minMark->x() <= view->width() && minMark->y() >= 0 && minMark->y() <= view->height());
+        QVERIFY(!maxMark->property("offView").toBool());
+        QVERIFY(maxMark->property("label").toString().contains(QString::number(f->maximum, 'f', 2)));
+        QVERIFY(maxMark->property("label").toString().startsWith(QStringLiteral("MAX")));
+        QVERIFY(minMark->property("label").toString().contains(QString::number(f->minimum, 'f', 2)));
+        // The marker's point is the hottest pixel: the read-out there says so.
+        const QPoint at = maxMark->mapToScene(QPointF(0, 0)).toPoint();
+        QTest::mouseMove(app.window(), at + QPoint(3, 3));
+        QTest::mouseMove(app.window(), at);
+        QTRY_VERIFY2_WITH_TIMEOUT(std::abs(view->property("pickedPixel").toPoint().x() - f->maxX) <= 2 &&
+                                      std::abs(view->property("pickedPixel").toPoint().y() - f->maxY) <= 2,
+                                  qPrintable(QStringLiteral("picked %1,%2; max %3,%4").arg(view->property("pickedPixel").toPoint().x())
+                                                 .arg(view->property("pickedPixel").toPoint().y()).arg(f->maxX).arg(f->maxY)),
+                                  3000);
+        auto* toggle = find<QObject>(app, "surfaceMenu.showMarkers");
+        QVERIFY(toggle);
+        QVERIFY(QMetaObject::invokeMethod(toggle, "triggered"));
+        QVERIFY(!app.surface().showMarkers());
+        QTRY_VERIFY(!maxMark->isVisible());
+        app.session().close();
+    }
+
     // The 3D read-out and height range (2026-12-15): the temperature under the mouse, what the heights mean, and a
     // range that can be held and set.
     void surfaceReadoutAndHeightRange() {

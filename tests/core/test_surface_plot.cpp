@@ -282,3 +282,45 @@ TEST_CASE("surface stl: a closed solid, the heights on top of the base") {
         }
     }
 }
+
+// Max / min markers (2026-12-15): a pixel at its drawn height, projected to the item; picking there gives it back.
+TEST_CASE("surface point: a pixel at its drawn height projects to where picking finds it") {
+    const unsigned w = 32, h = 24;
+    std::vector<std::uint16_t> raw(w * h);
+    for (unsigned i = 0; i < w * h; i++) raw[i] = std::uint16_t(1000 + (i * 37) % 400);
+    raw[10 * w + 20] = 2000;
+    const float W = 640, H = 480, maxZ = 0.5f;
+    SurfaceViewState v{};
+    v.xAngle = 15;
+    v.yAngle = -25;
+    const auto mvp = surfaceMvp(W, H, v);
+    for (bool smooth : {false, true}) {
+        CAPTURE(smooth);
+        for (const auto& [px, py] : {std::array<unsigned, 2>{20, 10}, {3, 4}, {31, 23}}) {
+            const auto at = surfacePixelOnScreen(mvp, W, H, raw.data(), w, h, px, py, 2000.0f, 1000.0f, maxZ, smooth);
+            REQUIRE(at.has_value());
+            // The depth there, from the same point through mvp (what the depth buffer would hold).
+            const auto p = surfacePixelPoint(raw.data(), w, h, px, py, 2000.0f, 1000.0f, H, maxZ, smooth);
+            const auto c = apply(mvp, p[0], p[1], p[2]);
+            const float nx = (*at)[0] / W * 2 - 1, ny = 1 - (*at)[1] / H * 2;
+            CHECK(nx == doctest::Approx(c[0] / c[3]).epsilon(1e-4));
+            CHECK(ny == doctest::Approx(c[1] / c[3]).epsilon(1e-4));
+            const auto picked = surfacePickPixel(mvp, nx, ny, c[2] / c[3] * 0.5f + 0.5f, w, h, H);
+            REQUIRE(picked.has_value());
+            CHECK((*picked)[0] == int(px));
+            CHECK((*picked)[1] == int(py));
+        }
+    }
+    // The point lies on the drawn surface (review, 2026-12-15): the smooth surface's vertex; on the classic quads a point
+    // on the quad's diagonal near its first corner, between the mesh's corners 0 and 2.
+    std::vector<std::uint16_t> rgb(w * h * 3, 0);
+    const auto classic = surfaceMesh(rgb.data(), raw.data(), w, h, 2000.0f, 1000.0f, H, maxZ);
+    const float* q = &classic[(10 * w + 20) * 36];
+    const float* c0 = q;
+    const float* c2 = q + 2 * 6;
+    const auto pc = surfacePixelPoint(raw.data(), w, h, 20, 10, 2000.0f, 1000.0f, H, maxZ, false);
+    for (int k = 0; k < 3; k++) CHECK(pc[std::size_t(k)] == doctest::Approx(c0[k] + 0.1f * (c2[k] - c0[k])));
+    const auto smooth = surfaceSmoothMesh(rgb.data(), raw.data(), w, h, 2000.0f, 1000.0f, H, maxZ);
+    const auto ps = surfacePixelPoint(raw.data(), w, h, 20, 10, 2000.0f, 1000.0f, H, maxZ, true);
+    for (int k = 0; k < 3; k++) CHECK(ps[std::size_t(k)] == doctest::Approx(smooth[(10 * w + 20) * 9 + std::size_t(k)]));
+}

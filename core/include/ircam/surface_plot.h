@@ -64,6 +64,19 @@ private:
 // first row first) on a base `baseMm` thick, `pixelMm` apart: the top surface (two triangles a cell), the walls and the
 // bottom. The image's first row lies at the back (+y). Empty below 2 x 2.
 std::string surfaceStl(const std::vector<float>& heightsMm, unsigned w, unsigned h, float pixelMm, float baseMm);
+// A pixel's point on the drawn surface (mesh coordinates): the smooth surface's vertex at its centre, or, on the
+// classic quads, a point on the quad's diagonal a tenth of the way from its first corner (where its height is drawn)
+// to the opposite one, so it lies on both triangles and picks back as this pixel. The item point (x right, y down,
+// W x H) of it; none behind the eye. For the max / min markers.
+// A pixel's drawn height (mesh units, drawn at -z): the classic quad's first corner, or the smooth surface's smoothed
+// value (1 2 1 / 4 each way, the edges repeated). From the raw values alone.
+float surfacePixelHeight(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                         float panelHeight, float maxZHeight, bool smooth);
+std::array<float, 3> surfacePixelPoint(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                                       float panelHeight, float maxZHeight, bool smooth);
+std::optional<std::array<float, 2>> surfacePixelOnScreen(const std::array<float, 16>& mvp, float W, float H, const std::uint16_t* raw,
+                                                         unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                                                         float maxZHeight, bool smooth);
 
 // "Surface Z Height Scale": 21 entries, -90% .. +90% (SurfacePlotMaxZHeight); index 4 is the default 0.5.
 int surfaceZScaleCount();
