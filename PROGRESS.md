@@ -9,7 +9,9 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   CHANGELOG / NOTICE (Phase 10 docs). Then fixes from the owner's feedback, then the tag `v4.0.0-qewave.1`.
 - **Owner decided (2026-12-15):** correct physics for emissivity (ADR-045, done). Version name by default:
   `v4.0.0-qewave.1`. Optional items (Phase 5 physics, Phase 6 P2 controls, Phase 7 polish, AppImage, Phase 9) wait.
-- **Waiting on owner:** the deep test results.
+- **Waiting on owner:** the deep test results (HARDWARE_TEST_REQUEST, ≈ 60 min).
+- **Done 2026-12-15 (owner away):** the physical temperature model (#73), the Windows installer (#74), a 3D marker
+  fix (#76), the release docs (README, CHANGELOG, manual chapter 14). Next: fixes from the deep test, then the tag.
 - **Done:** parity 370 of 370; HC-0 and HC-1 passed (2026-12-09).
 
 ## Phase status
@@ -626,4 +628,12 @@ Decision: ADR-036.
 - `packaging/windows/`: stage.ps1 (windeployqt), openrmh-ircam.iss (Inno Setup, next to the original's installer),
   the icon, Qt's licence texts. CI builds the installer and checks the staged program starts. ADR-046.
 - HARDWARE_TEST_REQUEST §15: the owner installs it on the Windows PC.
+
+### Release docs (2026-12-15, branch `port/10-release-docs`)
+- README (the cross-platform edition first), CHANGELOG `v4.0.0-qewave.1 - unreleased`, manual chapter 14
+  (installing, the layout, the physical temperature model, the new features). The test sheet is now the deep test.
+- Also merged: a 3D max/min marker whose point is behind the eye pins to the edge (#76).
+- Deferred: RAW files store the distance in whole metres (a tenths field could be appended after the metadata end
+  marker); the FLIR transmission at extreme settings; AppImage; Phase 5 steps 2+ (per-element emissivity, spot size,
+  drift, uncertainty); Phase 6, 7, 9 (optional, owner's choice).
 

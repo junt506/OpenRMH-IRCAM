@@ -10,6 +10,8 @@ OpenRMH-IRCAM, the community build of IRCAM Thermal Viewer 3.0.0. It differs fro
 - The supported camera list is updated to the camera list of version 3.0.0.
 - The MATLAB examples are the versions in the source repository (`examples/matlab/`).
 - Settings added since the original manual are described, and small corrections are made.
+- Chapter 14 describes the cross-platform edition (4.0): installing on Linux and Windows, the new layout, the
+  physical temperature model and the new features.
 
 The screenshots come from the original manual and show an earlier version of the program (2.0). The 3.0.0 layout
 is the same except where this text says otherwise.
@@ -18,7 +20,8 @@ is the same except where this text says otherwise.
 repository): Copyright (c) 2022-2026 Rune Mark Hansen, Copyright (c) 2026 Cyclotronic. Product names mentioned are
 trademarks of their respective owners.
 
-**Questions and problems.** Report issues at <https://github.com/Cyclotronic/OpenRMH-IRCAM/issues>.
+**Questions and problems.** For the cross-platform edition (4.0): <https://github.com/junt506/OpenRMH-IRCAM/issues>;
+for the original Windows program (3.0): <https://github.com/Cyclotronic/OpenRMH-IRCAM/issues>.
 
 # 1.0 – Introduction
 
@@ -953,3 +956,74 @@ grid on, grid minor
 The code produces the plots below:
 
 <img src="media/image112.png" width="833" alt="" />
+
+# 14.0 – The Cross-Platform Edition (4.0)
+
+Version 4.0 (OpenRMH-IRCAM, <https://github.com/junt506/OpenRMH-IRCAM>) runs natively on Linux (Fedora) and on
+Windows. It is a new program around the original's own calculations: every button, menu, hotkey and setting
+described in chapters 3 to 13 is there, in a new layout. This chapter covers what is different. The original
+Windows program (3.0) still builds from the same source and can be installed next to it.
+
+## 14.1 – Installing
+
+**Linux (Fedora).** Either install the package (`sudo dnf install ./openrmh-ircam-<version>.fc42.x86_64.rpm`), or
+build and install for your user with `scripts/install-linux.sh` (see `docs/LINUX.md` in the source). The program
+appears in the application menu as **IRCAM Thermal Viewer**. If a camera is refused for lack of permission, the
+program offers **FIX CAMERA ACCESS**: it asks for your password once and installs the camera rule; then unplug and
+replug the camera.
+
+**Windows.** Run `OpenRMH-IRCAM-<version>-qt-setup.exe`. It installs into `Program Files\OpenRMH-IRCAM 4` with its
+own Start-menu entry, and leaves the original program alone.
+
+## 14.2 – The Layout
+
+The live image fills the window. The camera, USB port, frame rate and lost frames are in the status line; the colour
+bar is the **temperature tape** on the right (its tags can be dragged, and the wheel moves the range).
+
+The **rail** slides out from the left edge (or press **Tab**) and hides again after a few seconds. It holds the
+screens **LIVE**, **3D SURFACE**, **PLOTS**, **CAPTURES**, **EMISSIVITY**, **SETTINGS** and **ABOUT**, the
+**TOOLS** (the original's Live View Tools Panel, with the same hotkeys) and **TRACK**. **POP OUT** puts the live view,
+the settings, the plot, the emissivity table or the 3D surface in a window of its own; DOCK or closing it brings
+it back.
+
+Where the original's windows went:
+
+- Thermal Camera window (connect, configuration, calibration, captures, alarms, triggers, data logging): **SETTINGS**,
+  one section each.
+- Recording and snapshot analysis (VideoPlayBackTools): **CAPTURES** lists everything saved; **ANALYSE** opens a RAW
+  snapshot or recording, and a recording shows the playback bar under the image.
+- The 2D plot, the emissivity table and the 3D surface plot: their own screens.
+
+## 14.3 – Temperature Model
+
+On the cameras that send ready-made temperatures (the Thermal Master P2 and P2 Pro, the P3 and the other cameras of
+pools 2, 4 and 5) the emissivity, reflected temperature, ambient temperature, humidity and distance are applied the
+way thermography does it: in radiance, with Planck's law over the camera's 8–14 µm band and the standard atmosphere
+model. A lower emissivity therefore makes a warm object read **hotter**: a shiny object gives off less of its own
+heat, and the camera underestimates it. The distance may be given in tenths of a metre.
+
+The original's formula is kept: **SETTINGS → THERMAL CAMERA CONFIGURATION → Physical temperature model** off uses it
+(on these cameras it moves a warm object's reading down as the emissivity goes down). Other cameras use the
+original's calculations in both settings.
+
+To check your camera: put a strip of black electrical tape (emissivity about 0.95) on a mug of hot water with a
+thermometer in it, set the emissivity to 0.95 and the distance, and compare the tape's reading with the thermometer.
+
+## 14.4 – New Features
+
+- **Smart tracking (TRACK, hotkey G).** Finds warm objects (people, animals, electronics: choose a preset and the
+  sensitivity) and follows them. **HOTTEST** follows one target until it leaves, **ALL** every target, **MOVING**
+  only what moves. Each target gets a zoomed tile on the right, aimed at its hottest part; click a tile to pin it,
+  right-click to dismiss it. Faint warm halos beside a warmer object are not tracked.
+- **Clear view** (SETTINGS → DISPLAY): less grain and crisp edges on the display only; readings never change. Hold
+  **B** to see the original processing. The smoothing used by Enhanced Resolution (X) can be bilinear (the original),
+  bicubic or Lanczos-3.
+- **Measurements.** Each spot has its own colour (right-click → Classic Spot Colors for the original's); **Ctrl+Z**
+  undoes and **Ctrl+Shift+Z** / **Ctrl+Y** redoes changes to spots, lines, boxes and colours. The zoom window's
+  **Fit** makes the zoom box exactly the dual palette box, **Linked** keeps it there.
+- **3D surface.** **Smooth Surface** (blended colours, smoothed and lit; off gives the original's flat quads), the
+  temperature under the mouse, a height legend, **Hold Height Range** with editable low and high, markers on the
+  hottest and coldest points, **Steady Surface** (averages the heights over recent frames) and **Save Surface As
+  STL** (a closed solid for 3D printing, in the snapshot folder).
+- **Captures.** Snapshots can include the colour bar; recordings can be the clean thermal picture or what you see on
+  the screen; **V** starts the desktop's screen recorder.
