@@ -413,6 +413,37 @@ private slots:
         s.close();
     }
 
+    void aStaleTimerLeavesTheNewCameraBusy() {  // final review: the old connection's wait must not end the new one's
+        LiveSession s;
+        StatusLog log;
+        CalibrationController c(&s, &log);
+        open(s, kP3);
+        c.toggleRange();  // 5 s ready time
+        s.close();
+        Opened o = open(s, kP3);
+        QTest::qWait(1000);
+        c.toggleRange();  // the new camera's switch, started 1 s later
+        QVERIFY(c.rangeSwitching());
+        QTest::qWait(4300);  // past the old switch's 5 s, before the new one's
+        QVERIFY(c.rangeSwitching());
+        const auto sent = o.ranges->size();
+        c.toggleRange();  // still refused
+        QCOMPARE(o.ranges->size(), sent);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.rangeSwitching(), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.calibrating(), 3000);
+        // The same for a calibration (500 + 850 ms).
+        c.calibrate();
+        s.close();
+        o = open(s, kP3);
+        QTest::qWait(700);
+        c.calibrate();
+        QVERIFY(c.calibrating());
+        QTest::qWait(800);  // past the old one's 1350 ms, before the new one's
+        QVERIFY(c.calibrating());
+        QTRY_VERIFY_WITH_TIMEOUT(!c.calibrating(), 2000);
+        s.close();
+    }
+
     void automaticCalibrationWarnsOnce() {  // a camera without the command: one warning, not one every 2 s
         LiveSession s;
         StatusLog log;

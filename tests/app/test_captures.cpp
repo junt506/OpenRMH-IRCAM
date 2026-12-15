@@ -698,6 +698,7 @@ private slots:
         CaptureController c(&session, &log);
         QTemporaryDir dir;
         c.chooseSnapshotFolder(dir.path());
+        c.chooseRecordingFolder(dir.path());  // not the default (the real Desktop), whatever is saved there
         c.setGrabber(fakeGrabber());
         CapturesModel model(&c);
         model.refresh();

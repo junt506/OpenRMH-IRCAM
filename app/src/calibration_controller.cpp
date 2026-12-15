@@ -50,7 +50,8 @@ void CalibrationController::reset() {
     autoTimer_.stop();
     driftTimer_.stop();
     autoShutter_ = drift_ = highRange_ = false;
-    calibrating_ = rangeSwitching_ = false;  // their timers check the session, so nothing is left half done
+    calibrating_ = rangeSwitching_ = false;
+    epoch_++;  // pending waits from before this reset end silently
     warnedAutomatic_ = false;
     emit changed();
 }
@@ -99,7 +100,8 @@ void CalibrationController::calibrateNow(bool automatic) {
     log_->writeLine(pool == 3 ? "Thermal Camera Shutter Is Closed..." : "Thermal Camera Is Calibrating...", StatusType::Normal);
     const int wait = pool == 5 ? kShutterCloseMs + kShutterOpenMs : pool == 3 ? kShutterCloseMs + kShutterOpenMs : kShutterCloseMs;
     const std::uint64_t generation = session_->generation();
-    QTimer::singleShot(wait, Qt::PreciseTimer, this, [this, pool, generation] {
+    QTimer::singleShot(wait, Qt::PreciseTimer, this, [this, pool, generation, epoch = epoch_] {
+        if (epoch != epoch_) return;  // reset since (disconnect, another camera, a lost camera): not this operation's
         calibrating_ = false;
         if (session_->isOpen() && session_->generation() == generation) {
             log_->writeLine("Thermal Camera Calibrating Finished.", StatusType::Success);
@@ -143,7 +145,8 @@ void CalibrationController::toggleRange() {
     rangeSwitching_ = true;
     emit changed();
     const std::uint64_t generation = session_->generation();
-    QTimer::singleShot(pool == 1 ? kPool1RangeReadyMs : kRangeReadyMs, Qt::PreciseTimer, this, [this, high, generation] {
+    QTimer::singleShot(pool == 1 ? kPool1RangeReadyMs : kRangeReadyMs, Qt::PreciseTimer, this, [this, high, generation, epoch = epoch_] {
+        if (epoch != epoch_) return;  // reset since: a later operation's flags are not this one's to clear
         rangeSwitching_ = false;
         if (session_->isOpen() && session_->generation() == generation) {
             session_->setRangeFlag(high ? 2 : 1);

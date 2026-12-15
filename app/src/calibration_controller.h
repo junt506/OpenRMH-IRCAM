@@ -73,6 +73,7 @@ private:
     bool calibrating_ = false, rangeSwitching_ = false, highRange_ = false, autoShutter_ = false, drift_ = false;
     double autoPeriod_ = 10.0, driftSetPoint_ = 1.0;
     bool warnedAutomatic_ = false;
+    int epoch_ = 0;  // bumped by reset(): a wait started before it does nothing when it ends
     QString detector_, core_, shutter_;
     int session_generation_ = -1;
 };
