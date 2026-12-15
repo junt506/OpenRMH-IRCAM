@@ -177,6 +177,43 @@ std::array<float, 16> surfaceMvp(float W, float H, const SurfaceViewState& v) {
     return mul(projection, model);
 }
 
+std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& mvp, float ndcX, float ndcY, float depth, unsigned w,
+                                                   unsigned h, float panelHeight) {
+    if (w == 0 || h == 0 || depth >= 1.0f || depth < 0.0f) return std::nullopt;
+    // The inverse of mvp (Gauss-Jordan, partial pivoting, in double), column-major like mvp.
+    double a[4][8];
+    for (int r = 0; r < 4; r++)
+        for (int c = 0; c < 4; c++) {
+            a[r][c] = double(mvp[std::size_t(c * 4 + r)]);
+            a[r][c + 4] = r == c ? 1.0 : 0.0;
+        }
+    for (int c = 0; c < 4; c++) {
+        int pivot = c;
+        for (int r = c + 1; r < 4; r++)
+            if (std::fabs(a[r][c]) > std::fabs(a[pivot][c])) pivot = r;
+        if (std::fabs(a[pivot][c]) < 1e-12) return std::nullopt;
+        if (pivot != c)
+            for (int k = 0; k < 8; k++) std::swap(a[c][k], a[pivot][k]);
+        const double d = a[c][c];
+        for (int k = 0; k < 8; k++) a[c][k] /= d;
+        for (int r = 0; r < 4; r++) {
+            if (r == c) continue;
+            const double f = a[r][c];
+            for (int k = 0; k < 8; k++) a[r][k] -= f * a[c][k];
+        }
+    }
+    const double in[4] = {ndcX, ndcY, 2.0 * double(depth) - 1.0, 1.0};
+    double out[4] = {0, 0, 0, 0};
+    for (int r = 0; r < 4; r++)
+        for (int c = 0; c < 4; c++) out[r] += a[r][c + 4] * in[c];
+    if (std::fabs(out[3]) < 1e-12) return std::nullopt;
+    const double mx = out[0] / out[3], my = out[1] / out[3];
+    const double width = (double(w) / double(h)) * panelHeight;
+    const double px = std::floor((mx + width * 0.5) / (width / w)), py = std::floor((my + panelHeight * 0.5) / (panelHeight / h));
+    if (px < 0 || py < 0 || px >= double(w) || py >= double(h)) return std::nullopt;
+    return std::array<int, 2>{int(px), int(py)};
+}
+
 int surfaceZScaleCount() { return 21; }
 float surfaceZScale(int index) { return index >= 0 && index < 21 ? kZScales[index].value : 0.5f; }
 std::string surfaceZScaleLabel(int index) { return index >= 0 && index < 21 ? kZScales[index].label : ""; }
