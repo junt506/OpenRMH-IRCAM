@@ -97,6 +97,38 @@ jobs:
           QT_QPA_PLATFORM=offscreen "$f" texts -o -,txt; echo "offscreen texts exit $?"
           exit 0
 
+  rpm:
+    # Phase 8 (HANDOVER §12): the RPM built from the spec, rpmlint clean, installed in a clean Fedora 42 and started.
+    runs-on: ubuntu-latest
+    container: fedora:42
+    timeout-minutes: 30
+    steps:
+      - name: Install the packaging tools
+        run: dnf install -y --setopt=install_weak_deps=False git rpm-build rpmlint dnf5-plugins glibc-langpack-en  # rpmlint parses the spec under en_US.UTF-8
+      - uses: actions/checkout@v4
+      - name: Install the spec's build dependencies
+        run: dnf builddep -y packaging/linux/openrmh-ircam.spec
+      - name: Build the RPM and lint it
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          set -o pipefail
+          packaging/linux/build-rpm.sh 2>&1 | tee build-rpm.txt
+          grep -q " 0 errors, 0 warnings" build-rpm.txt  # rpmlint (run by build-rpm.sh) clean
+      - name: Install it and start it
+        run: |
+          dnf install -y build/rpm/RPMS/*/openrmh-ircam-[0-9]*.rpm xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers
+          test -f /usr/lib/udev/rules.d/70-openrmh-ircam.rules
+          timeout 10 xvfb-run -a env QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 openrmh-ircam > run.txt 2>&1 || [ $? -eq 124 ]
+          cat run.txt
+          ! grep -E "is not installed|module .* not found|Cannot load library" run.txt  # every QML module and plugin there
+      - name: Keep the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: |
+            build/rpm/RPMS/*/openrmh-ircam-[0-9]*.rpm
+            build/rpm/SRPMS/*.src.rpm
+
   fuzz:
     # File-loader fuzz targets (tests/fuzz) under libFuzzer + ASan/UBSan, 60 s each from seeds the core writes.
     # Also the clang build of everything (core, tests) with -Werror.

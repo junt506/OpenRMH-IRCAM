@@ -593,6 +593,10 @@ Decision: ADR-036.
 - The owner's recording showed a faint warm band beside the arm tracked as a second target; a much less warm object
   right beside a warmer one is now its halo, not a target (ADR-042).
 
+### Phase 8 step 1: the RPM (2026-12-15, branch `port/8-rpm`)
+- `packaging/linux/openrmh-ircam.spec`, `build-rpm.sh`, AppStream metainfo; rpmlint 0 errors 0 warnings; installed in
+  a clean fedora:42 and started; CI job `rpm` (artifact). COPR steps for the owner in docs/LINUX.md (ADR-043).
+- **Next:** AppImage; first-run camera-permission check; HC-6 (the owner installs the RPM on the laptop).
 ### Phase 8 step 2: camera access (2026-12-15, branch `port/8-camera-access`)
 - A connect refused for lack of permission shows a notice with FIX CAMERA ACCESS (pkexec installs the built-in udev
   rule; ADR-044).
