@@ -3,6 +3,32 @@
 Tags look like `v<upstream version>-community.<n>`: the first part is the version of IRCAM Thermal Viewer the source came from,
 the number counts builds of this repository.
 
+## v4.0.0-qewave.1 - unreleased (the cross-platform edition)
+
+Tags of the cross-platform edition look like `v4.0.0-qewave.<n>`, in the fork
+[junt506/OpenRMH-IRCAM](https://github.com/junt506/OpenRMH-IRCAM). Progress, decisions and test results:
+`PROGRESS.md`, `docs/DECISIONS.md`, `docs/port/`.
+
+- **Runs natively on Linux (Fedora 42) and Windows.** A new program, `ircam-viewfinder` (Qt 6 Quick, OpenGL 3.3),
+  around the author's own calculations, moved into a portable library (`core/`) with their results pinned by tests.
+  All 370 of the original's buttons, menus, hotkeys and handlers are ported (`app/parity-map.json`). The original
+  Windows program still builds from `src/` and is unchanged.
+- **Cameras:** V4L2 and libusb on Linux, DirectShow and WinUSB on Windows, plus replay of RAW snapshots and
+  recordings. Tested on a Thermal Master P2 (25 fps, no lost frames, on a desktop and a laptop with Fedora 42).
+- **Physical temperature model** for the P2 and the other pool 2/4/5 cameras: emissivity, reflected and ambient
+  temperature, humidity and distance in radiance (Planck's law over 8–14 µm, the standard atmosphere model). A lower
+  emissivity now reads a warm object hotter, as it should; the original's formula is a switch in Settings.
+- **New:** smart tracking of warm objects with zoomed tiles; Clear view; distinct spot colours; undo / redo; Fit /
+  Linked zoom box; a smoother, readable 3D surface (Smooth Surface, hover read-out, height legend, Hold Height Range,
+  max / min markers, Steady Surface, Save Surface As STL); a Captures screen; pop-out windows.
+- **Packaging:** an RPM for Fedora (`packaging/linux`), a user install script (`scripts/install-linux.sh`), a
+  camera-access fix on first use (pkexec installs the udev rule), and a Windows installer next to the original's
+  (`packaging/windows`).
+- **Fixed** (in the new program; see `docs/DEFECTS.md`): among others the emissivity maths of pools 2/4/5 (D1), the
+  distance truncated to whole metres (D2), rounded atmosphere constants (D10), ambient and reflected temperatures
+  swapped on READ (D35).
+- User manual: chapter 14, the cross-platform edition.
+
 ## v3.0.0-community.5 - 2026-09-30
 
 - Two new cameras, contributed by Krzysztof Boksa ([#2](https://github.com/Cyclotronic/OpenRMH-IRCAM/pull/2)). Both
