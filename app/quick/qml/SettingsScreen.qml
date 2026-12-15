@@ -285,6 +285,16 @@ Rectangle {
             // ThermalCameraGUI's "Thermal Camera Configuration": enabled while a camera is connected
             // (RMH_ThermalViewer_EnableCameraConfigurationControls). The boxes are applied by SET only.
             Heading { objectName: "settings.cameraConfig"; text: "THERMAL CAMERA CONFIGURATION" }
+            // ADR-045: the P2's emissivity, reflected temperature and atmosphere in the radiance domain (physics);
+            // off, the original's formula (on the P2 a lower emissivity then lowers the reading).
+            Switch {
+                objectName: "settings.radiometricModel"
+                text: "Physical temperature model (emissivity in radiance, as thermography does it). Off: the original's formula"
+                checked: settings.session ? settings.session.radiometricModel : true
+                onToggled: settings.session.radiometricModel = checked
+                font.family: Theme.numberFont
+                font.pixelSize: 12
+            }
             Column {
                 id: configGrid
                 spacing: 6
@@ -364,15 +374,16 @@ Rectangle {
                 Row {
                     spacing: 12
                     Small { text: "Surface Distance [Meters]:"; width: 230 }
-                    SpinBox {
+                    DecimalSpin {  // 0.1 m steps: the physical model takes the distance as it is (D2)
                         objectName: "settings.cameraConfig.distance"
                         enabled: configGrid.enabled
+                        decimals: 1
                         from: 1
-                        to: 100
-                        editable: true
+                        to: 1000
+                        stepSize: 1
                         width: 140
-                        value: configGrid.cc ? Math.round(configGrid.cc.distance) : 1
-                        onValueModified: configGrid.cc.distance = value
+                        value: configGrid.cc ? Math.round(configGrid.cc.distance * 10) : 10
+                        onCommitted: (v) => configGrid.cc.distance = v
                     }
                 }
             }

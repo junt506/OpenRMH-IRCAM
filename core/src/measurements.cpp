@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
 #include "ircam/measurements.h"
+#include "ircam/temperature.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,8 +24,7 @@ double spotTemperature(ThermalCameraDevice::IRCameraDeviceFormat* camera, const 
                        std::uint32_t height, double x, double y, float unitScale, float unitOffset) {
     const auto px = static_cast<unsigned short>(pixelIndex(x, width));
     const auto py = static_cast<unsigned short>(pixelIndex(y, height));
-    const double t = RMH_IRThermalCamera_ReadFramePixelTemperature(camera, const_cast<unsigned short*>(raw), px, py,
-                                                                   camera->ThermalCameraSupportPool);
+    const double t = ircam::framePixelTemperature(*camera, raw, px, py);
     return (t * unitScale) + unitOffset;
 }
 
@@ -43,8 +43,7 @@ RoiStatistics roiStatistics(ThermalCameraDevice::IRCameraDeviceFormat* camera, c
     }
     const auto ax = static_cast<unsigned>(left), ay = static_cast<unsigned>(top);
     const auto aw = static_cast<unsigned>(right - left), ah = static_cast<unsigned>(bottom - top);
-    const ROIAreaPixelInfoFormat r = RMH_IRThermalCamera_ReadROIAreaPixelInfoInsideFrameArea(
-        camera, const_cast<unsigned short*>(raw), width, ax, ay, aw, ah, false, nullptr, camera->ThermalCameraSupportPool);
+    const ROIAreaPixelInfoFormat r = ircam::roiAreaPixelInfo(*camera, raw, width, ax, ay, aw, ah, false, nullptr);
     out.max = (r.MaxValue * unitScale) + unitOffset;
     out.min = (r.MinValue * unitScale) + unitOffset;
     out.average = (r.AvgValue * unitScale) + unitOffset;

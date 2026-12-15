@@ -13,10 +13,12 @@
 #include "ircam/camera/usb_path.h"
 #include "ircam/live_camera.h"
 #include "ircam/palettes.h"
+#include "ircam/temperature.h"
 
 namespace ircam::app {
 
 LiveSession::LiveSession(QObject* parent) : QObject(parent) {
+    ircam::setTemperatureModel(ircam::TemperatureModel::Radiometric);  // the viewer's default (ADR-045)
     timer_.setInterval(5);  // well under the camera's 40 ms; each tick takes at most the newest frame
     connect(&timer_, &QTimer::timeout, this, &LiveSession::tick);
 }
@@ -281,12 +283,24 @@ void LiveSession::setCompareOriginal(bool on) {
     if (compare_ == on) return;
     compare_ = on;
     // Stopped: process the frozen frame again, so the comparison shows at once (the same frame: the same readings).
-    if (!running_ && pipeline_ && !lastCameraFrame_.empty()) {
-        pipeline_->process(lastCameraFrame_, effectiveSettings());
-        reprocessed_++;  // the same frame, processed again: a new Ultra Resolution image
-        emit frameProcessed();
-    }
+    reprocessStoppedFrame();
     emit stateChanged();
+}
+
+bool LiveSession::radiometricModel() const { return ircam::temperatureModel() == ircam::TemperatureModel::Radiometric; }
+
+void LiveSession::setRadiometricModel(bool on) {
+    if (radiometricModel() == on) return;
+    ircam::setTemperatureModel(on ? ircam::TemperatureModel::Radiometric : ircam::TemperatureModel::Original);
+    reprocessStoppedFrame();  // stopped: the frozen frame's readings in the new model at once
+    emit stateChanged();
+}
+
+void LiveSession::reprocessStoppedFrame() {
+    if (running_ || !pipeline_ || lastCameraFrame_.empty()) return;
+    pipeline_->process(lastCameraFrame_, effectiveSettings());
+    reprocessed_++;  // the same frame, processed again: a new Ultra Resolution image
+    emit frameProcessed();
 }
 
 std::vector<std::uint16_t> LiveSession::ultraGray() {

@@ -96,6 +96,7 @@ QVariantMap SessionStore::current() const {
     m[QStringLiteral("ultraResolution")] = session_->ultraResolution();  // [78] UltraResolutionEnableFlag
     m[QStringLiteral("enhancedRes")] = session_->upscale() != render::Upscale::Nearest;  // EnhancedResEnableFlag
     m[QStringLiteral("smoothUpscaleMode")] = session_->smoothUpscaleMode();  // the port's smoothing method
+    m[QStringLiteral("radiometricModel")] = session_->radiometricModel();    // the port's temperature model (ADR-045)
     m[QStringLiteral("adaptFullPaletteRange")] = session_->settings().adaptFullPaletteRange;
     if (measurements_)
         for (const char* name : kMeasurementProperties) m[QString::fromLatin1(name)] = measurements_->property(name);
@@ -127,6 +128,7 @@ void SessionStore::apply(const QSettings& s) {
     integer("dualPalette", [&](int v) { session_->setDualPalette(v); });
     integer("smoothUpscaleMode", [&](int v) { if (v >= 0 && v <= 3) session_->setSmoothUpscaleMode(v); });
     if (value("fixedAspect").isValid()) session_->setFixedAspect(value("fixedAspect").toBool());
+    if (value("radiometricModel").isValid()) session_->setRadiometricModel(value("radiometricModel").toBool());
     if (value("ultraResolution").isValid()) session_->setUltraResolution(value("ultraResolution").toBool());
     if (value("enhancedRes").isValid())
         session_->setUpscale(value("enhancedRes").toBool() ? session_->smoothUpscale() : render::Upscale::Nearest);

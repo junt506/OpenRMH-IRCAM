@@ -19,7 +19,7 @@ namespace {
 // RMH_Application_ThermalViewer.h.
 constexpr double kCorrectionMin = -1000.0, kCorrectionMax = 1000.0;  // _TempCorrectionUpDown_Default*
 constexpr double kTempMin = -20.0, kTempMax = 85.0;                  // _AmbientTempUpDown_Default*, _ReflectedTempUpDown_*
-constexpr double kDistanceMin = 1.0, kDistanceMax = 100.0;          // _DistanceUpDown_Default*
+constexpr double kDistanceMin = 0.1, kDistanceMax = 100.0;          // _DistanceUpDown_Default* (min 1); 0.1 m for D2
 constexpr double kEmissivityMin = 0.005, kEmissivityMax = 1.0;      // EmissivityUpDown's designer range
 constexpr double kHumidityMin = 0.0, kHumidityMax = 1.0;            // HumidityUpDown's designer range
 

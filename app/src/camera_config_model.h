@@ -46,7 +46,7 @@ public:
     double emissivity() const { return emissivity_; }
     void setEmissivity(double v);  // 0.005..1
     double distance() const { return distance_; }
-    void setDistance(double v);  // 1..100
+    void setDistance(double v);  // 0.1..100 m (the original: 1..100 whole metres; the physical model uses tenths)
     double temperatureMin() const;
     double temperatureMax() const;
     QString unit() const;

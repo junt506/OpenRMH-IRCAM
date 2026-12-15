@@ -10,6 +10,7 @@
 #include <RMH_ThermalCameraSupport_Core.h>
 
 #include "ircam/line_analysis.h"
+#include "ircam/temperature.h"
 #include "live_session.h"
 #include "measurement_model.h"
 
@@ -95,9 +96,7 @@ std::vector<unsigned short> HistogramModel::areaPixels(QRectF rect) const {
     if (!(right > left) || !(bottom > top)) return out;
     const auto aw = unsigned(right - left), ah = unsigned(bottom - top);
     out.resize(std::size_t(aw) * ah);
-    RMH_IRThermalCamera_ReadROIAreaPixelInfoInsideFrameArea(pipe->camera(), const_cast<unsigned short*>(f->thermal.data()), f->width,
-                                                           unsigned(left), unsigned(top), aw, ah, true, out.data(),
-                                                           pipe->camera()->ThermalCameraSupportPool);
+    ircam::roiAreaPixelInfo(*pipe->camera(), f->thermal.data(), f->width, unsigned(left), unsigned(top), aw, ah, true, out.data());
     return out;
 }
 
@@ -121,7 +120,7 @@ void HistogramModel::compute() {
     if (mode == 2) { maxT = bar.maxRange(); minT = float(f->minimum); }
     if (mode == 3) { maxT = float(f->maximum); minT = bar.minRange(); }
     const auto rawTemp = [&](unsigned short raw) {
-        return float(RMH_IRThermalCamera_ReadPixelTemperature(cam, raw, cam->ThermalCameraSupportPool) * scale + offset);
+        return float(ircam::pixelTemperature(*cam, raw) * scale + offset);
     };
     unsigned short* raw = const_cast<unsigned short*>(f->thermal.data());
     const unsigned pixels = f->width * f->height;

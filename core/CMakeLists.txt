@@ -28,6 +28,8 @@ add_library(ircam_core STATIC
     src/live_pipeline.cpp
     src/subpixel.cpp
     src/measurements.cpp
+    src/radiometry.cpp
+    src/temperature.cpp
     src/camera_profile.cpp
     legacy/RMH_MathConversions_Core.cpp
     legacy/RMH_ThermalCameraSupport_Core.cpp

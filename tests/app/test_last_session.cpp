@@ -197,6 +197,8 @@ private slots:
             SessionStore store(&session, &model, &log);
             store.load();
             session.setSmoothUpscaleMode(2);
+            QVERIFY(session.radiometricModel());  // the default
+            session.setRadiometricModel(false);
             session.setUpscale(session.smoothUpscale());
             store.save();
         }
@@ -207,6 +209,7 @@ private slots:
         SessionStore store(&session, &model, &log);
         store.load();
         QCOMPARE(session.smoothUpscaleMode(), 2);
+        QVERIFY(!session.radiometricModel());  // ADR-045: the temperature model is remembered
         QCOMPARE(session.upscale(), session.smoothUpscale());
         QCOMPARE(session.dualPalette(), 10);  // a non-number is ignored (not palette 0)
     }

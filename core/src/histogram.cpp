@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
 #include "ircam/histogram.h"
+#include "ircam/temperature.h"
 
 #include <algorithm>
 #include <cmath>
@@ -59,7 +60,7 @@ Histogram histogramTemperature(ThermalCameraDevice::IRCameraDeviceFormat& camera
                                unsigned bins, float maxBin, float minBin, float unitScale, float unitOffset) {
     Binner b(bins, maxBin, minBin);
     for (std::uint16_t v : raw) {
-        float t = static_cast<float>(RMH_IRThermalCamera_ReadPixelTemperature(&camera, v, camera.ThermalCameraSupportPool));
+        float t = static_cast<float>(ircam::pixelTemperature(camera, v));
         t = (t * unitScale) + unitOffset;
         b.add(t - b.min());
     }
@@ -71,9 +72,8 @@ Histogram histogramLine(ThermalCameraDevice::IRCameraDeviceFormat& camera, const
     Binner b(bins, maxBin, minBin);
     const std::size_t n = std::min(xs.size(), ys.size());
     for (std::size_t i = 0; i < n; i++) {
-        float t = static_cast<float>(RMH_IRThermalCamera_ReadFramePixelTemperature(
-            &camera, const_cast<std::uint16_t*>(frame), static_cast<unsigned short>(xs[i]), static_cast<unsigned short>(ys[i]),
-            camera.ThermalCameraSupportPool));
+        float t = static_cast<float>(
+            ircam::framePixelTemperature(camera, frame, static_cast<unsigned short>(xs[i]), static_cast<unsigned short>(ys[i])));
         t = (t * unitScale) + unitOffset;
         b.add(t - b.min());
     }

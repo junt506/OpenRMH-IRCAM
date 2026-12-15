@@ -775,6 +775,36 @@ notice only says to replug the camera.
 
 **Consequences.** The test runs the generated script as the user against a temporary path (udevadm stubbed) and
 compares the written file with the shipped rule byte for byte; pkexec itself never runs in tests.
+## ADR-045 — The physical temperature model for the P2 (Phase 5 core) (2026-12-15)
+
+**Context.** The owner asked for correct physics (2026-12-15, PROGRESS open question 3). On pools 2, 4 and 5 (the P2
+is pool 4) the original corrects the firmware's temperature linearly in °C: the factor is 1/τ (ε cancels), and ε only
+shifts an offset, so a lower emissivity reads a warm object COLDER (D1); the distance is truncated to whole metres
+(D2) and the atmosphere constants are rounded (D10).
+
+**Decision.** `core/src/radiometry.*`: handover §6.1-6.5. In-band radiance W(T) is Planck's law integrated over
+8-14 µm (Simpson, tabulated every 0.05 K from 100 K to 1600 K, linear interpolation; the inverse interpolates the
+same table). The firmware value raw/64 K is taken as an apparent temperature for ε = 1, τ = 1 (§6.3, to check at
+HC-3; Scene has firmwareEmissivity / firmwareReflectedC for when it is not). The FLIR atmosphere with exact constants
+and the distance as a float. `core/src/temperature.*`: `ircam::pixelTemperature`, `framePixelTemperature`,
+`roiAreaPixelInfo` and `temperatureAgc` replace the direct calls to the author's routines everywhere in core and the
+app; with the Radiometric model and a pool 2/4/5 camera they read a 65,536-entry raw -> °C table built when the
+camera's settings change (cached per thread, the four most recent kept), with the temperature correction added after.
+Other pools, and the Original model, call the author's routines unchanged (core/legacy stays verbatim; its PIN tests
+still pin it). The model is process-wide: the library starts with Original, the viewer selects Radiometric
+(LiveSession), and Settings → THERMAL CAMERA CONFIGURATION has the switch (remembered; a stopped frame is read again
+at once). The distance box takes tenths of a metre (0.1 to 100 m; the original 1 to 100 whole metres).
+
+The owner asked for the physics, so it is the default now rather than after HC-3 (handover §13 Phase 5 step 2); the
+switch keeps the original for comparison, and HARDWARE_TEST_REQUEST §8 checks it against a thermometer.
+
+**Consequences.** Readings change (test diff: test_camera_config "applyChangesTheTemperaturesPhysically"; the
+original's expectation stays in "applyChangesTheTemperatures" under the Original model). At the defaults (ε 0.98,
+25.1 °C, RH 0.45, 1 m) a 36.6 °C firmware reading becomes 36.9 °C and 85 °C becomes 86.3 °C; at ε 0.5 they become
+47.2 °C and 129.2 °C (the original: 36.2 °C and 84.9 °C at the defaults, 11.4 °C and 60.1 °C at ε 0.5). A second implementation (tests/tools/radiometry_ref.py:
+the series form of Planck's integral and bisection) agrees with the C++ to 2 mK (port.radiometry_reference).
+Per-element emissivity, the window term, spot size, drift and uncertainty (§6.6-6.10) are later steps.
+
 ## ADR-046 — The Windows installer of the Qt viewer (Phase 8) (2026-12-15)
 
 **Context.** Handover §13 Phase 8.2: "Windows: new app installer next to the legacy one". CI built the Qt viewer on

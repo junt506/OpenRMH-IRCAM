@@ -5,6 +5,7 @@
 // ToolController.
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <thread>
 
@@ -502,6 +503,25 @@ private slots:
         const auto after = s.ultraGray();
         QCOMPARE(s.ultraImagesMade(), made + 1);
         QVERIFY(after != before);  // Clear view's cleaning is gone from it
+        s.close();
+    }
+
+    void radiometricModelIsTheDefaultAndRereadsAStoppedFrame() {  // ADR-045
+        LiveSession s;
+        QVERIFY(s.radiometricModel());
+        QVERIFY(openSynthetic(s));
+        QTRY_VERIFY_WITH_TIMEOUT(s.framesProcessed() >= 3, 5000);
+        s.setRunning(false);
+        QTest::qWait(100);
+        QSignalSpy frames(&s, &LiveSession::frameProcessed);
+        const double physical = s.lastFrame()->maximum;
+        s.setRadiometricModel(false);  // the original's formula, at once on the stopped frame
+        QVERIFY(!s.radiometricModel());
+        QCOMPARE(frames.count(), 1);
+        const double original = s.lastFrame()->maximum;
+        QVERIFY(std::abs(physical - original) > 0.1);
+        s.setRadiometricModel(true);
+        QCOMPARE(s.lastFrame()->maximum, physical);
         s.close();
     }
 };

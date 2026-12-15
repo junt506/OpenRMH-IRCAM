@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 
 #include "ircam/line_analysis.h"
+#include "ircam/temperature.h"
 
 #include <cmath>
 #include <cstdint>
@@ -174,7 +175,7 @@ LineStatistics lineStatistics(ThermalCameraDevice::IRCameraDeviceFormat* camera,
             x = toU16(line.ys[j] * nativeAspect);
             y = toU16(nativeHeight - line.xs[j] / nativeAspect);
         }
-        const double t = RMH_IRThermalCamera_ReadFramePixelTemperature(camera, raw, x, y, camera->ThermalCameraSupportPool);
+        const double t = ircam::framePixelTemperature(*camera, raw, x, y);
         s.values[j] = (t * unitScale) + unitOffset;
         if (t > lineMax) {
             lineMax = t;
@@ -215,7 +216,8 @@ Histogram histogramTemperature(ThermalCameraDevice::IRCameraDeviceFormat* camera
     h.bins.assign(binCount, 0);
     const float width = (maxBin - minBin) / (static_cast<float>(binCount) - 1.0f);
     for (unsigned i = 0; i < count; i++) {
-        float t = static_cast<float>(RMH_IRThermalCamera_ReadPixelTemperature(camera, raw[i], pool));
+        float t = static_cast<float>(pool == camera->ThermalCameraSupportPool ? ircam::pixelTemperature(*camera, raw[i])
+                                                                               : RMH_IRThermalCamera_ReadPixelTemperature(camera, raw[i], pool));
         t = (t * unitScale) + unitOffset;
         addToBin(h, (t - minBin) / width, binCount);
     }
@@ -229,8 +231,7 @@ Histogram histogramLine(ThermalCameraDevice::IRCameraDeviceFormat* camera, unsig
     h.bins.assign(binCount, 0);
     const float width = (maxBin - minBin) / (static_cast<float>(binCount) - 1.0f);
     for (std::size_t i = 0; i < line.xs.size(); i++) {
-        float t = static_cast<float>(RMH_IRThermalCamera_ReadFramePixelTemperature(camera, raw, toU16(line.xs[i]), toU16(line.ys[i]),
-                                                                                  camera->ThermalCameraSupportPool));
+        float t = static_cast<float>(ircam::framePixelTemperature(*camera, raw, toU16(line.xs[i]), toU16(line.ys[i])));
         t = (t * unitScale) + unitOffset;
         addToBin(h, (t - minBin) / width, binCount);
     }

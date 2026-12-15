@@ -11,6 +11,7 @@
 #include <RMH_ImageProcessing_Core.h>
 
 #include "ircam/palettes.h"
+#include "ircam/temperature.h"
 
 namespace ircam {
 namespace {
@@ -80,7 +81,7 @@ void LivePipeline::readTemperatures(float unitScale, float unitOffset) {
     unitScale_ = unitScale;
     unitOffset_ = unitOffset;
     const auto temperature = [&](double raw) {
-        return (RMH_IRThermalCamera_ReadPixelTemperature(&camera_, static_cast<unsigned short>(raw), camera_.ThermalCameraSupportPool) *
+        return (ircam::pixelTemperature(camera_, static_cast<unsigned short>(raw)) *
                 unitScale) + unitOffset;
     };
     frame_.maximum = temperature(camera_.Tmax_Tmp_Raw);
@@ -98,7 +99,7 @@ std::span<const float> LivePipeline::temperatureFieldCelsius() {
         const std::size_t n = std::size_t(frame_.width) * frame_.height;
         d.celsius.resize(n);
         for (std::size_t i = 0; i < n; i++)
-            d.celsius[i] = float(RMH_IRThermalCamera_ReadPixelTemperature(&camera_, frame_.thermal[i], camera_.ThermalCameraSupportPool));
+            d.celsius[i] = float(ircam::pixelTemperature(camera_, frame_.thermal[i]));
         d.celsiusFrame = d.frames;
     }
     return d.celsius;
@@ -107,7 +108,7 @@ std::span<const float> LivePipeline::temperatureFieldCelsius() {
 double LivePipeline::temperatureAt(std::uint32_t x, std::uint32_t y) const {
     if (!haveFrame_ || x >= frame_.width || y >= frame_.height) return std::numeric_limits<double>::quiet_NaN();
     const unsigned short raw = frame_.thermal[std::size_t(y) * frame_.width + x];
-    return (RMH_IRThermalCamera_ReadPixelTemperature(&camera_, raw, camera_.ThermalCameraSupportPool) * unitScale_) + unitOffset_;
+    return (ircam::pixelTemperature(camera_, raw) * unitScale_) + unitOffset_;
 }
 
 const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame, const LiveViewSettings& s) {
@@ -177,7 +178,7 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
         // value outside its range would convert out of range.
         for (std::size_t i = 0; i < count; i++) d.cleanRaw[i] = std::clamp(d.cleanRaw[i], robustMin, robustMax);
         auto t = [&](std::uint16_t raw) {
-            return RMH_IRThermalCamera_ReadPixelTemperature(&camera_, raw, camera_.ThermalCameraSupportPool) * s.unitScale;
+            return ircam::pixelTemperature(camera_, raw) * s.unitScale;
         };
         barMax = frame_.maximum + (t(*hi) - t(camera_.Tmax_Tmp_Raw));
         barMin = frame_.minimum + (t(*lo) - t(camera_.Tmin_Tmp_Raw));
@@ -200,8 +201,8 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
         // MaximumTemperature (the frame's own values, in double), as the legacy calls do.
         const double maxAgc = manual || high ? static_cast<double>(colorBar_.maxRange()) : barMax;
         const double minAgc = manual || low ? static_cast<double>(colorBar_.minRange()) : barMin;
-        RMH_IRThermalCamera_LinearAutomaticGainControlTemp(&camera_, agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0,
-                                                           maxAgc, minAgc, s.unitScale, s.unitOffset);
+        ircam::temperatureAgc(camera_, agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0, maxAgc, minAgc,
+                              s.unitScale, s.unitOffset);
     } else {
         colorBar_.setRange(static_cast<float>(barMax), static_cast<float>(barMin));
         RMH_ImageProcessing_LinearAutomaticGainControlRaw(agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0, rawMax, rawMin);

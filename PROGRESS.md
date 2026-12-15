@@ -7,7 +7,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - **Phase:** release (owner's plan, 2026-12-15): the owner runs the deep test (HARDWARE_TEST_REQUEST §§0–14, which
   covers HC-2 and HC-6) while the release work goes on: Windows installer for the new app, manual / README /
   CHANGELOG / NOTICE (Phase 10 docs). Then fixes from the owner's feedback, then the tag `v4.0.0-qewave.1`.
-- **Decided by default (owner did not choose):** keep the original's emissivity maths; version name
+- **Owner decided (2026-12-15):** correct physics for emissivity (ADR-045, done). Version name by default:
   `v4.0.0-qewave.1`. Optional items (Phase 5 physics, Phase 6 P2 controls, Phase 7 polish, AppImage, Phase 9) wait.
 - **Waiting on owner:** the deep test results.
 - **Done:** parity 370 of 370; HC-0 and HC-1 passed (2026-12-09).
@@ -21,7 +21,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | 2 Camera backends + replay | ✔ done (HC-1 passed) | 2.1 interface, V4L2, synthetic, replay, doctor, capture, hot-plug (PR #9); 2.2 profiles; HC-1 |
 | 3 Renderer | ✔ done | palette path bit-exact on GPU, upscalers, colour bar / histogram / 2D plot models; zoom window and surface plot are rebuilt in Phase 4 |
 | 4 Qt parity | ✔ done (370 of 370), HC-2 pending | owner's deep test |
-| 5 Physics | — | HC-3 |
+| 5 Physics | in progress | radiometric model (ADR-045); per-element ε, spot size, drift, uncertainty later; HC-3 |
 | 6 P2 vendor controls | — | HC-4 |
 | 7 Smoothness + zoom | — | HC-5 |
 | 8 Packaging | in progress | RPM, camera access, Windows installer done; AppImage later; HC-6 pending |
@@ -609,14 +609,18 @@ Decision: ADR-036.
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
-3. **Emissivity on the P2 (found 2026-12-13).** The original's correction for pools 2/4/5 (the P2 is pool 4) is linear
-   in °C: lowering the emissivity from 0.98 to 0.5 moves readings DOWN by about 24 °C (with 25.1 °C reflected), where
-   real physics (Stefan–Boltzmann, in kelvin) says an object warmer than its surroundings reads HOTTER at a lower
-   emissivity. The port keeps the original's maths. Keep it, or switch the P2 to the physical formula (a test diff,
-   then a hardware check against a known surface)?
+3. ~~Emissivity on the P2~~ **Decided 2026-12-15: the physics** (ADR-045). The physical model is the default; the
+   original's formula is a switch. HARDWARE_TEST_REQUEST §8 checks it against a thermometer.
 
 ## Blocked
 - Anything needing Qt/OpenCV/libusb/v4l2 locally (Phases 2–4 builds) until HC-0 packages are installed; CI can build meanwhile.
+
+### Phase 5 step 1: the physical temperature model (2026-12-15, branch `port/5-radiometric`)
+- The owner chose correct physics. Pools 2/4/5 (the P2): emissivity, reflected and air temperature, humidity and
+  distance in the radiance domain (Planck over 8-14 µm, the FLIR atmosphere, the distance in tenths of a metre);
+  every reading goes through `ircam::pixelTemperature` and friends. Default on; Settings has the switch for the
+  original's formula. D1, D2, D10 fixed in that model. ADR-045. A Python reference cross-checks the C++ (2 mK).
+- HARDWARE_TEST_REQUEST §8 is now the physics check (black tape on a mug with a thermometer).
 
 ### Phase 8 step 3: the Windows installer (2026-12-15, branch `port/8-windows-installer`)
 - `packaging/windows/`: stage.ps1 (windeployqt), openrmh-ircam.iss (Inno Setup, next to the original's installer),
