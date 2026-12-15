@@ -2,10 +2,15 @@
 // Copyright (c) 2026 qewave and contributors
 //
 // The 3D surface's mesh and matrices (surface design 2026-12-14), from src/RMH_OpenGL_SurfacePlot.h.
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <map>
+#include <string>
 #include <vector>
+
 
 #include "doctest.h"
 #include "ircam/surface_plot.h"
@@ -210,4 +215,57 @@ TEST_CASE("steady state: values stay in the averaged range; frames identified") 
     st.apply(later, lo3, hi3, tlo3, thi3, 9, 0.75f);
     CHECK(later[0] == 1000);
     CHECK(hi3 == doctest::Approx(1010.0f));
+}
+
+// Save Surface As STL (2026-12-15): a closed solid (top surface, walls, bottom) of a height grid, in millimetres,
+// binary STL. The image's first row at the back (+y), as seen from above.
+TEST_CASE("surface stl: a closed solid, the heights on top of the base") {
+    const unsigned w = 4, h = 3;
+    std::vector<float> heights{0, 1, 2, 3, 1, 2, 3, 4, 0, 0, 5, 0};
+    const std::string stl = surfaceStl(heights, w, h, 0.5f, 2.0f);
+    REQUIRE(stl.size() >= 84);
+    std::uint32_t count = 0;
+    std::memcpy(&count, stl.data() + 80, 4);
+    const std::uint32_t want = 4 * (w - 1) * (h - 1) + 4 * ((w - 1) + (h - 1));
+    CHECK(count == want);
+    REQUIRE(stl.size() == 84 + std::size_t(count) * 50);
+    // Every edge is shared by exactly two triangles (watertight); the top reaches base + the highest height.
+    std::map<std::array<float, 6>, int> edges;
+    float top = -1;
+    for (std::uint32_t t = 0; t < count; t++) {
+        float v[12];
+        std::memcpy(v, stl.data() + 84 + std::size_t(t) * 50, sizeof v);
+        for (int k = 0; k < 3; k++) top = std::max(top, v[3 + k * 3 + 2]);
+        for (int k = 0; k < 3; k++) {
+            std::array<float, 3> a{v[3 + k * 3], v[4 + k * 3], v[5 + k * 3]}, b{v[3 + (k + 1) % 3 * 3], v[4 + (k + 1) % 3 * 3], v[5 + (k + 1) % 3 * 3]};
+            if (b < a) std::swap(a, b);
+            edges[{a[0], a[1], a[2], b[0], b[1], b[2]}]++;
+        }
+    }
+    for (const auto& [e, n] : edges) CHECK(n == 2);
+    CHECK(top == doctest::Approx(2.0f + 5.0f));
+    // Every face outward: the signed volume is the solid's (the base, plus the heights over each triangle).
+    double volume = 0;
+    for (std::uint32_t t = 0; t < count; t++) {
+        float v[12];
+        std::memcpy(v, stl.data() + 84 + std::size_t(t) * 50, sizeof v);
+        const double ax = v[3], ay = v[4], az = v[5], bx = v[6], by = v[7], bz = v[8], cx = v[9], cy = v[10], cz = v[11];
+        volume += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6.0;
+    }
+    double want_volume = 2.0 * (w - 1) * 0.5 * (h - 1) * 0.5;
+    const auto H = [&](unsigned c, unsigned r) { return double(heights[r * w + c]); };
+    for (unsigned r = 0; r + 1 < h; r++)
+        for (unsigned c = 0; c + 1 < w; c++)
+            want_volume += 0.125 * ((H(c, r + 1) + H(c + 1, r + 1) + H(c + 1, r)) / 3 + (H(c, r + 1) + H(c + 1, r) + H(c, r)) / 3);
+    CHECK(volume == doctest::Approx(want_volume));
+    // Pixel (2, 2), height 5, is on the front row (y = 0) at x = 2 * 0.5.
+    bool found = false;
+    for (std::uint32_t t = 0; t < count && !found; t++) {
+        float v[12];
+        std::memcpy(v, stl.data() + 84 + std::size_t(t) * 50, sizeof v);
+        for (int k = 0; k < 3; k++)
+            found = found || (v[3 + k * 3] == doctest::Approx(1.0f) && v[4 + k * 3] == doctest::Approx(0.0f) && v[5 + k * 3] == doctest::Approx(7.0f));
+    }
+    CHECK(found);
+    CHECK(surfaceStl({}, 0, 0, 0.5f, 2.0f).empty());
 }

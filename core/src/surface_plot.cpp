@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <string>
 
 namespace ircam {
 namespace {
@@ -239,6 +241,56 @@ void SurfaceSteadyState::apply(std::vector<std::uint16_t>& values, float& rawMin
     rawMax = max_;
     low = low_;
     high = high_;
+}
+
+std::string surfaceStl(const std::vector<float>& heightsMm, unsigned w, unsigned h, float pixelMm, float baseMm) {
+    if (w < 2 || h < 2 || heightsMm.size() < std::size_t(w) * h) return {};
+    using V = std::array<float, 3>;
+    // Column c, row r: x = c, y = (h - 1 - r) (the first row at the back), top at base + height, bottom at 0.
+    const auto top = [&](unsigned c, unsigned r) {
+        return V{float(c) * pixelMm, float(h - 1 - r) * pixelMm, baseMm + heightsMm[std::size_t(r) * w + c]};
+    };
+    const auto bottom = [&](unsigned c, unsigned r) { return V{float(c) * pixelMm, float(h - 1 - r) * pixelMm, 0.0f}; };
+    std::string out(80, '\0');
+    const std::string title = "OpenRMH-IRCAM thermal surface";
+    out.replace(0, title.size(), title);
+    out.append(4, '\0');
+    std::uint32_t count = 0;
+    const auto tri = [&](const V& a, const V& b, const V& c) {
+        const V u{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v{c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+        V n{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        const float len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        if (len > 0) n = {n[0] / len, n[1] / len, n[2] / len};
+        float rec[12] = {n[0], n[1], n[2], a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]};
+        out.append(reinterpret_cast<const char*>(rec), sizeof rec);
+        out.append(2, '\0');  // attribute byte count
+        count++;
+    };
+    // The top and the bottom: two triangles a cell, counter-clockwise from outside.
+    for (unsigned r = 0; r + 1 < h; r++)
+        for (unsigned c = 0; c + 1 < w; c++) {
+            const V a = top(c, r), b = top(c + 1, r), cc = top(c + 1, r + 1), d = top(c, r + 1);
+            tri(d, cc, b);
+            tri(d, b, a);
+            const V ab = bottom(c, r), bb = bottom(c + 1, r), cb = bottom(c + 1, r + 1), db = bottom(c, r + 1);
+            tri(db, bb, cb);
+            tri(db, ab, bb);
+        }
+    // The walls, along the outline counter-clockwise seen from above: front, right, back, left.
+    std::vector<std::array<unsigned, 2>> loop;
+    for (unsigned c = 0; c + 1 < w; c++) loop.push_back({c, h - 1});
+    for (unsigned r = h - 1; r > 0; r--) loop.push_back({w - 1, r});
+    for (unsigned c = w - 1; c > 0; c--) loop.push_back({c, 0});
+    for (unsigned r = 0; r + 1 < h; r++) loop.push_back({0, r});
+    for (std::size_t k = 0; k < loop.size(); k++) {
+        const auto& p = loop[k];
+        const auto& q = loop[(k + 1) % loop.size()];
+        const V pb = bottom(p[0], p[1]), qb = bottom(q[0], q[1]), pt = top(p[0], p[1]), qt = top(q[0], q[1]);
+        tri(pb, qb, qt);
+        tri(pb, qt, pt);
+    }
+    std::memcpy(out.data() + 80, &count, 4);
+    return out;
 }
 
 int surfaceZScaleCount() { return 21; }

@@ -60,6 +60,11 @@ private:
     double low_ = 0, high_ = 0;
 };
 
+// Save Surface As STL (an addition): a binary STL of a closed solid, w x h heights (millimetres, row-major, the image's
+// first row first) on a base `baseMm` thick, `pixelMm` apart: the top surface (two triangles a cell), the walls and the
+// bottom. The image's first row lies at the back (+y). Empty below 2 x 2.
+std::string surfaceStl(const std::vector<float>& heightsMm, unsigned w, unsigned h, float pixelMm, float baseMm);
+
 // "Surface Z Height Scale": 21 entries, -90% .. +90% (SurfacePlotMaxZHeight); index 4 is the default 0.5.
 int surfaceZScaleCount();
 float surfaceZScale(int index);
