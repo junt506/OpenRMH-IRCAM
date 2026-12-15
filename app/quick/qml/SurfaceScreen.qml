@@ -62,6 +62,78 @@ Item {
             }
             onWheel: (wheel) => panel.surface.wheel(wheel.angleDelta.y)
         }
+        // Max / min markers (2026-12-15): the frame's hottest and coldest pixels, where the surface draws them.
+        property int revision: 0  // a new frame or view: place the markers again
+        Connections {
+            target: panel.surface
+            function onUpdated() { panel.revision++ }
+        }
+        Repeater {
+            model: [{name: "max", tag: "MAX", colour: "#ff5a3c"}, {name: "min", tag: "MIN", colour: "#3cb4ff"}]
+            delegate: Item {
+                id: marker
+                required property var modelData
+                objectName: panel.prefix + "marker." + modelData.name
+                readonly property point pixel: panel.surface ? (modelData.name === "max" ? panel.surface.maxPixel : panel.surface.minPixel)
+                                                               : Qt.point(-1, -1)
+                readonly property point at: {
+                    panel.revision;
+                    return panel.surface ? panel.surface.screenPoint(pixel.x, pixel.y, view.width, view.height) : Qt.point(NaN, NaN);
+                }
+                readonly property string label: {
+                    if (!panel.surface) return "";
+                    const t = modelData.name === "max" ? panel.surface.frameMax : panel.surface.frameMin;
+                    return modelData.tag + " " + t.toFixed(2) + " " + panel.surface.unit;
+                }
+                // Off the view (the surface reaches past it in perspective): pinned to the nearest edge, with an arrow
+                // pointing where it is.
+                readonly property bool offView: !(at.x >= 0 && at.y >= 0 && at.x <= view.width && at.y <= view.height)
+                readonly property string arrow: {
+                    if (!offView) return "";
+                    const right = at.x > view.width, left = at.x < 0, up = at.y < 0, down = at.y > view.height;
+                    if (up && right) return " \u2197";
+                    if (down && right) return " \u2198";
+                    if (up && left) return " \u2196";
+                    if (down && left) return " \u2199";
+                    return right ? " \u2192" : left ? " \u2190" : up ? " \u2191" : " \u2193";
+                }
+                x: isNaN(at.x) ? 0 : Math.max(10, Math.min(view.width - 10, at.x))
+                y: isNaN(at.y) ? 0 : Math.max(26, Math.min(view.height - 10, at.y))
+                z: 1  // over the legend and the read-out
+                width: 0
+                height: 0
+                visible: panel.surface !== null && panel.surface.showMarkers && pixel.x >= 0 && !isNaN(at.x) && !isNaN(at.y)
+                Rectangle {
+                    visible: !marker.offView
+                    x: -7
+                    y: -7
+                    width: 14
+                    height: 14
+                    radius: 7
+                    color: "transparent"
+                    border.color: marker.modelData.colour
+                    border.width: 2
+                }
+                Rectangle {
+                    // To the left of a point near the right edge, so the label stays inside.
+                    x: marker.x + 10 + width > view.width ? -10 - width : 10
+                    y: -22
+                    width: markerText.implicitWidth + 10
+                    height: markerText.implicitHeight + 4
+                    radius: 3
+                    color: Qt.rgba(0, 0, 0, 0.7)
+                    border.color: marker.modelData.colour
+                    Text {
+                        id: markerText
+                        anchors.centerIn: parent
+                        text: marker.label + marker.arrow
+                        color: marker.modelData.colour
+                        font.family: Theme.numberFont
+                        font.pixelSize: 12
+                    }
+                }
+            }
+        }
         // The temperature under the mouse (2026-12-15), for the frame shown.
         Text {
             objectName: panel.prefix + "readout"
@@ -107,19 +179,27 @@ Item {
                         GradientStop { position: 1; color: "#2a2a2a" }
                     }
                 }
-                Column {
+                Item {
+                    width: Math.max(legendHigh.implicitWidth, legendMid.implicitWidth, legendLow.implicitWidth)
                     height: 90
                     LegendText {
+                        id: legendHigh
                         objectName: panel.prefix + "legend.high"
+                        anchors.top: parent.top
+                        anchors.topMargin: -6
                         text: panel.surface ? panel.surface.shownHigh.toFixed(2) + " " + panel.surface.unit : ""
                     }
-                    Item { width: 1; height: 90 - 3 * 16 }
                     LegendText {
+                        id: legendMid
+                        anchors.verticalCenter: parent.verticalCenter
                         text: panel.surface ? ((panel.surface.shownHigh + panel.surface.shownLow) / 2).toFixed(2) + " " + panel.surface.unit : ""
                         color: Theme.dim
                     }
                     LegendText {
+                        id: legendLow
                         objectName: panel.prefix + "legend.low"
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: -6
                         text: panel.surface ? panel.surface.shownLow.toFixed(2) + " " + panel.surface.unit : ""
                     }
                 }
@@ -144,6 +224,16 @@ Item {
                 onTriggered: {
                     panel.surface.smooth = !panel.surface.smooth;
                     checked = Qt.binding(() => panel.surface ? panel.surface.smooth : true);  // a click toggled it too
+                }
+            }
+            MenuItem {
+                objectName: panel.menuName + "showMarkers"
+                text: "Show Max / Min Markers"
+                checkable: true
+                checked: panel.surface ? panel.surface.showMarkers : true
+                onTriggered: {
+                    panel.surface.showMarkers = !panel.surface.showMarkers;
+                    checked = Qt.binding(() => panel.surface ? panel.surface.showMarkers : true);  // a click toggled it too
                 }
             }
             MenuItem {

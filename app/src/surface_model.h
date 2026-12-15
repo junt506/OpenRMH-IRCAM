@@ -11,6 +11,8 @@
 #include <vector>
 
 #include <QObject>
+#include <QPoint>
+#include <QPointF>
 #include <QStringList>
 
 #include "ircam/surface_plot.h"
@@ -39,10 +41,17 @@ class SurfaceModel : public QObject {
     Q_PROPERTY(double shownLow READ shownLow NOTIFY rangeChanged)
     Q_PROPERTY(double shownHigh READ shownHigh NOTIFY rangeChanged)
     Q_PROPERTY(QString unit READ unit NOTIFY rangeChanged)
+    // Max / min markers (an addition, 2026-12-15): the shown frame's hottest and coldest pixels and temperatures.
+    Q_PROPERTY(bool showMarkers READ showMarkers WRITE setShowMarkers NOTIFY changed)
+    Q_PROPERTY(QPoint maxPixel READ maxPixel NOTIFY rangeChanged)
+    Q_PROPERTY(QPoint minPixel READ minPixel NOTIFY rangeChanged)
+    Q_PROPERTY(double frameMax READ frameMax NOTIFY rangeChanged)
+    Q_PROPERTY(double frameMin READ frameMin NOTIFY rangeChanged)
 public:
     struct Data {
         std::vector<std::uint16_t> rgb, raw;
         std::vector<float> temps;  // the display unit, width x height (the read-out)
+        int maxX = -1, maxY = -1, minX = -1, minY = -1;  // the frame's hottest / coldest pixels
         std::uint32_t width = 0, height = 0;
         float rawMax = 0, rawMin = 0;
         std::uint64_t serial = 0;
@@ -72,6 +81,14 @@ public:
     double shownLow() const { return hold_ ? low_ : frameLow_; }
     double shownHigh() const { return hold_ ? high_ : frameHigh_; }
     QString unit() const;
+    bool showMarkers() const { return markers_; }
+    void setShowMarkers(bool on);
+    QPoint maxPixel() const { return QPoint(data_.maxX, data_.maxY); }
+    QPoint minPixel() const { return QPoint(data_.minX, data_.minY); }
+    double frameMax() const { return frameHigh_; }
+    double frameMin() const { return frameLow_; }
+    // Where an image pixel at its drawn height shows in a view itemWidth x itemHeight (item pixels); NaN if nowhere.
+    Q_INVOKABLE QPointF screenPoint(int x, int y, double itemWidth, double itemHeight) const;
     // The shown frame's temperature at an image pixel (NaN off the image or before a frame), and as a line of text
     // ("" off the image).
     Q_INVOKABLE double temperatureAt(int x, int y) const;
@@ -99,7 +116,7 @@ private:
     void frame();
 
     LiveSession* session_;
-    bool active_ = false, smooth_ = true, hold_ = false;
+    bool active_ = false, smooth_ = true, hold_ = false, markers_ = true;
     double low_ = 0, high_ = 1, frameLow_ = 0, frameHigh_ = 0;
     QString lastUnit_;
     int mode_ = 2, pointSize_ = 1, lineSize_ = 1, zIndex_ = 4;

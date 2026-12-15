@@ -91,6 +91,21 @@ void SurfaceModel::setHeightRange(double low, double high) {
 
 QString SurfaceModel::unit() const { return session_->unit(); }
 
+void SurfaceModel::setShowMarkers(bool on) {
+    if (on == markers_) return;
+    markers_ = on;
+    emit changed();
+}
+
+QPointF SurfaceModel::screenPoint(int x, int y, double itemWidth, double itemHeight) const {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    if (x < 0 || y < 0 || data_.raw.empty()) return QPointF(nan, nan);
+    const auto mvp = surfaceMvp(float(itemWidth), float(itemHeight), view_);
+    const auto p = surfacePixelOnScreen(mvp, float(itemWidth), float(itemHeight), data_.raw.data(), data_.width, data_.height, unsigned(x),
+                                        unsigned(y), data_.rawMax, data_.rawMin, maxZHeight(), smooth_);
+    return p ? QPointF((*p)[0], (*p)[1]) : QPointF(nan, nan);
+}
+
 double SurfaceModel::temperatureAt(int x, int y) const {
     if (x < 0 || y < 0 || std::uint32_t(x) >= data_.width || std::uint32_t(y) >= data_.height || data_.temps.empty())
         return std::numeric_limits<double>::quiet_NaN();
@@ -192,6 +207,10 @@ void SurfaceModel::frame() {
         for (std::uint32_t x = 0; x < f->width; x++) data_.temps[std::size_t(y) * f->width + x] = float(pipe->temperatureAt(x, y));
     frameLow_ = f->minimum;
     frameHigh_ = f->maximum;
+    data_.maxX = f->maxX;
+    data_.maxY = f->maxY;
+    data_.minX = f->minX;
+    data_.minY = f->minY;
     if (hold_) {
         // Heights follow the temperature between the held low and high, clamped (the mesh's 0..65535).
         data_.raw.resize(n);
