@@ -18,6 +18,7 @@ constexpr double kContained = 0.5;     // share of the smaller box inside the ot
 constexpr double kMinShrink = 0.2;     // an object under this share of a track's size is not that track (a seat left
                                        // where a person stood)
 constexpr int kEdgeMargin = 2;         // pixels: an object this close to the frame's edge is at it
+constexpr double kCoreSwitch = 1.3;    // another hot core must hold this much more heat to take the aim
 
 double diagonal(const WarmTrack& t) { return std::hypot(double(t.w), double(t.h)); }
 
@@ -63,6 +64,44 @@ void takeBox(WarmTrack& t, const WarmObject& o, bool steady) {
         t.sh = o.h;
     }
     roundBox(t);
+}
+
+void roundCore(WarmTrack& t) {
+    t.kx = int(std::lround(t.skx));
+    t.ky = int(std::lround(t.sky));
+    t.kw = std::max(1, int(std::lround(t.skw)));
+    t.kh = std::max(1, int(std::lround(t.skh)));
+}
+
+// The aim and the core box: the object's hot core (or, without one, its centroid and box), steady like the box. Of
+// several cores the track keeps the one nearest its aim unless another holds kCoreSwitch times its heat; then it
+// jumps there (gliding would cross the gap between them).
+void takeAim(WarmTrack& t, const WarmObject& o, bool steady) {
+    WarmCore c{o.cx, o.cy, o.x, o.y, o.w, o.h, 0.0};
+    bool jump = false;
+    if (o.coreCount > 0) {
+        int pick = 0;
+        if (steady && o.coreCount > 1) {
+            int nearest = 0;
+            for (int k = 1; k < o.coreCount; k++)
+                if (std::hypot(o.cores[std::size_t(k)].ax - t.ax, o.cores[std::size_t(k)].ay - t.ay) <
+                    std::hypot(o.cores[std::size_t(nearest)].ax - t.ax, o.cores[std::size_t(nearest)].ay - t.ay))
+                    nearest = k;
+            pick = o.cores[0].heat >= kCoreSwitch * o.cores[std::size_t(nearest)].heat ? 0 : nearest;
+            jump = pick != nearest;
+        }
+        c = o.cores[std::size_t(pick)];
+    } else if (o.kw > 0 && o.kh > 0) {
+        c = {o.ax, o.ay, o.kx, o.ky, o.kw, o.kh, 0.0};
+    }
+    const double keep = steady && !jump ? kBoxKeep : 1.0;
+    t.ax += keep * (c.ax - t.ax);
+    t.ay += keep * (c.ay - t.ay);
+    t.skx += keep * (c.kx - t.skx);
+    t.sky += keep * (c.ky - t.sky);
+    t.skw += keep * (c.kw - t.skw);
+    t.skh += keep * (c.kh - t.skh);
+    roundCore(t);
 }
 
 }  // namespace
@@ -157,6 +196,7 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.cx = o.cx;
         t.cy = o.cy;
         takeBox(t, o, true);
+        takeAim(t, o, true);
         t.atEdge = atEdge(o, t.vx, t.vy);
         t.area = o.area;
         t.peak = o.peak;
@@ -180,6 +220,11 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.sx += t.vx;
         t.sy += t.vy;
         roundBox(t);
+        t.ax += t.vx;
+        t.ay += t.vy;
+        t.skx += t.vx;
+        t.sky += t.vy;
+        roundCore(t);
         t.vx *= kCoastDecay;
         t.vy *= kCoastDecay;
     }
@@ -206,6 +251,13 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
             t.y = std::clamp(t.y, 0, int(height) - t.h);
             t.cx = std::clamp(t.cx, 0.0, width - 1.0);
             t.cy = std::clamp(t.cy, 0.0, height - 1.0);
+            t.ax = std::clamp(t.ax, 0.0, width - 1.0);
+            t.ay = std::clamp(t.ay, 0.0, height - 1.0);
+            t.skw = std::min(t.skw, double(width));
+            t.skh = std::min(t.skh, double(height));
+            t.skx = std::clamp(t.skx, 0.0, width - t.skw);
+            t.sky = std::clamp(t.sky, 0.0, height - t.skh);
+            roundCore(t);
         }
     // New objects start tracks (only moving ones with Movement, and not while the camera moves).
     for (std::size_t oi = 0; oi < objects.size(); oi++) {
@@ -223,6 +275,7 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.cx = o.cx;
         t.cy = o.cy;
         takeBox(t, o, false);
+        takeAim(t, o, false);
         t.atEdge = atEdge(o, 0.0, 0.0);
         t.area = o.area;
         t.peak = o.peak;

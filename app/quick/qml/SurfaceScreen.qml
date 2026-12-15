@@ -61,6 +61,16 @@ Item {
                 MenuItem { objectName: panel.menuName + "lineModeToolStripMenuItem"; text: "Line Mode"; font.bold: panel.surface && panel.surface.polygonMode === 1; onTriggered: panel.surface.polygonMode = 1 }
                 MenuItem { objectName: panel.menuName + "fillModeToolStripMenuItem"; text: "Fill Mode"; font.bold: panel.surface && panel.surface.polygonMode === 2; onTriggered: panel.surface.polygonMode = 2 }
             }
+            MenuItem {
+                objectName: panel.menuName + "smoothSurface"
+                text: "Smooth Surface"
+                checkable: true
+                checked: panel.surface ? panel.surface.smooth : true
+                onTriggered: {
+                    panel.surface.smooth = !panel.surface.smooth;
+                    checked = Qt.binding(() => panel.surface ? panel.surface.smooth : true);  // a click toggled it too
+                }
+            }
             Menu {
                 title: "Point Mode Size"
             MenuItem { objectName: panel.menuName + "toolStripMenuItem2"; text: "Size: 1"; font.bold: panel.surface && panel.surface.pointSize === 1; onTriggered: panel.surface.pointSize = 1 }

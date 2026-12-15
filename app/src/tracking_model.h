@@ -27,7 +27,7 @@ class TrackingModel : public QObject {
     Q_PROPERTY(QStringList presetNames READ presetNames CONSTANT)
     Q_PROPERTY(int customPreset READ customPreset CONSTANT)
     Q_PROPERTY(bool movementPaused READ movementPaused NOTIFY tracksChanged)
-    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)  // {id, slot, colour, box, centre, peak, label, pinned, lost, locked}
+    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)  // {id, slot, colour, box, centre (the aim), core, peak, label, pinned, lost, locked}
     Q_PROPERTY(QVariantList candidates READ candidates NOTIFY tracksChanged)  // Hottest: the others, {id, box}
     Q_PROPERTY(int count READ count NOTIFY tracksChanged)
     Q_PROPERTY(double customWarmth READ customWarmth NOTIFY settingsChanged)

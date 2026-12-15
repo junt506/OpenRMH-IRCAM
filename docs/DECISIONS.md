@@ -633,3 +633,29 @@ capture thread and `LiveSession`, the scene graph, Ultra Resolution, the tools w
 
 **Consequences.** The parity map is complete: 370 of 370 wirings ported, none dropped.
 
+
+## ADR-037 — Tracking aims at the hot core; Smooth Surface; points drawn as points (2026-12-15)
+
+**Context.** Owner, on the laptop (2026-12-15): the tracking modes "want to point to things that are irrelevant", the
+side tile "barely zooms in at all", the 3D surface could be "more useful and accurate", and the 3D Point Mode "simply
+doesnt work". A close person is one warm object whose box is the whole frame: the dot sat at its centroid (a shoulder)
+and the tile, framing twice the box, showed the whole frame. The surface is the original's flat-coloured quad per pixel,
+so it looks blocky and noisy. Point Mode used glPolygonMode(GL_POINT), which some drivers ignore. The owner chose to
+improve the classic tracking now; a trained detector (people / animals) stays a later option (a large dependency, and
+the well-known thermal models' licences or training needs do not fit yet).
+
+**Decision.** (1) The detector reports each object's hot core: the connected part at least 70 % of the way from the room
+to its peak that holds the most heat above that level (a face rather than a lone hot speck), and an aim point at its
+middle; the tracker keeps them steady like the box. The dot and the link go to the aim; the tile is centred on it and
+frames twice the object or 2.5 times its core (at least 24 pixels wide), never more than a third of the frame (at least
+3x zoom). (2) Smooth Surface (an addition, on by default, not saved, in the 3D menu): one vertex per pixel at its
+centre in its colour, heights smoothed 1 2 1 / 4 each way, and lighting from a light fixed to the surface (0.5 + 0.5
+|n.l|); off gives the original's quads unchanged. (3) Point Mode draws the vertices as GL_POINTS with gl_PointSize at
+the chosen size times the screen's pixel ratio.
+
+**Consequences.** No temperature reading changes. Point Mode on the owner's laptop is not verifiable here (the test
+renderer drew polygon-mode points too): a check for the laptop. Of an object's up to three hot cores the aim keeps the
+one nearest it unless another holds 1.3 times its heat, and then jumps (two equally hot faces never pull it into the gap).
+A core bigger than a third of the frame is shown whole (1.2 times it). Smooth Surface trades exactness for looks: a
+lone hot pixel stands a quarter as high, and the surface sits half a pixel inside the classic one at each side; heights
+read off it (a later °C scale) must come from the raw values, not the smoothed mesh.

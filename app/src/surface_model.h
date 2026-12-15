@@ -27,6 +27,9 @@ class SurfaceModel : public QObject {
     Q_PROPERTY(int lineSize READ lineSize WRITE setLineSize NOTIFY changed)           // LinePolygonModeLineSize 1-5
     Q_PROPERTY(int zScaleIndex READ zScaleIndex WRITE setZScaleIndex NOTIFY changed)  // the "Surface Z Height Scale" item
     Q_PROPERTY(QStringList zScaleLabels READ zScaleLabels CONSTANT)
+    // Smooth Surface (an addition, owner 2026-12-15): blended colours, lightly smoothed heights and lighting; off, the
+    // original's flat-coloured quads.
+    Q_PROPERTY(bool smooth READ smooth WRITE setSmooth NOTIFY changed)
 public:
     struct Data {
         std::vector<std::uint16_t> rgb, raw;
@@ -49,6 +52,8 @@ public:
     void setZScaleIndex(int index);  // RMH_OpenGL_UpdateSurfacePlotMaxZHeight
     float maxZHeight() const { return surfaceZScale(zIndex_); }
     QStringList zScaleLabels() const;
+    bool smooth() const { return smooth_; }
+    void setSmooth(bool on);
     const SurfaceViewState& view() const { return view_; }
     const Data& data() const { return data_; }
 
@@ -70,7 +75,7 @@ private:
     void frame();
 
     LiveSession* session_;
-    bool active_ = false;
+    bool active_ = false, smooth_ = true;
     int mode_ = 2, pointSize_ = 1, lineSize_ = 1, zIndex_ = 4;
     SurfaceViewState view_;
     int button_ = 0;  // the button held (0 none)

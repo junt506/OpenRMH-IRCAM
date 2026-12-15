@@ -2,7 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 // Smart tracking's outlines and links (design 2026-12-12 Part B): each target outlined on the live image in its
 // tile's colour with its tile's number, easing between camera frames (80 ms, about one frame behind at most), and a
-// thin line from a dot on the target itself (its centroid) to its tile in the panel: a close person's box covers most
+// thin line from a dot on the target itself (its hot core, ADR-037) to its tile in the panel: a close person's box covers most
 // of the image, so a line from the box's edge pointed at nothing (owner, 2026-12-14). In Hottest mode the other targets show as thin grey outlines with a LOCK chip; only the
 // chips take clicks (the image stays free for measurements).
 import QtQuick
@@ -150,7 +150,7 @@ Item {
                     font.bold: true
                 }
             }
-            // The dot on the target (its centroid), where the link starts.
+            // The dot on the target (its aim, the hot core), where the link starts.
             readonly property point centre: { overlay.image.imageRect; return overlay.image.mapToItem(overlay, overlay.image.imageToItem(cx, cy)); }
             Rectangle {
                 id: dot

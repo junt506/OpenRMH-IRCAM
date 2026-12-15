@@ -98,3 +98,55 @@ TEST_CASE("surface Z height scale: the menu's values, D38 and D39 fixed") {
     CHECK(surfaceZScaleLabel(4) == std::string("-50% - Default"));
     CHECK(surfaceZScaleLabel(17) == std::string("+60%"));
 }
+
+// Smooth Surface (owner, 2026-12-15: "are we able to improve?" the blocky, spiky surface): one vertex per pixel at its
+// centre, in its colour (blended across each triangle), heights lightly smoothed (1 2 1 / 4 each way, edges repeated)
+// and a normal for the lighting. Nine floats per vertex (x y z r g b nx ny nz); surfaceGridIndices joins them.
+TEST_CASE("smooth surface: a vertex per pixel at its centre, in its colour") {
+    const unsigned w = 4, h = 3;
+    std::vector<std::uint16_t> raw(w * h, 100), rgb(w * h * 3);
+    for (unsigned i = 0; i < w * h; i++) rgb[i * 3] = std::uint16_t(i * 1000);
+    const float H = 300.0f;
+    const auto v = surfaceSmoothMesh(rgb.data(), raw.data(), w, h, 200.0f, 100.0f, H, 0.5f);
+    REQUIRE(v.size() == std::size_t(w) * h * 9);
+    const float width = (float(w) / float(h)) * H, qw = width / w, qh = H / h;
+    const float* p = &v[(1 * w + 2) * 9];  // pixel (2, 1)
+    CHECK(p[0] == doctest::Approx(-width / 2 + 2.5f * qw));
+    CHECK(p[1] == doctest::Approx(-H / 2 + 1.5f * qh));
+    CHECK(p[2] == doctest::Approx(0.0f));
+    CHECK(p[3] == doctest::Approx(6000.0f / 65536.0f));
+    CHECK(p[8] == doctest::Approx(1.0f));  // flat: the normal is +z
+    const auto idx = surfaceGridIndices(w, h);
+    REQUIRE(idx.size() == std::size_t(w - 1) * (h - 1) * 6);
+    CHECK(idx[0] == 0);
+    CHECK(idx[1] == 1);
+    CHECK(idx[2] == w + 1);
+    CHECK(idx[5] == w);
+}
+
+TEST_CASE("smooth surface: a lone spike is softened, its neighbours raised") {
+    const unsigned w = 5, h = 5;
+    std::vector<std::uint16_t> raw(w * h, 100), rgb(w * h * 3, 0);
+    raw[2 * w + 2] = 260;
+    const float H = 100.0f, maxZ = 0.5f;
+    const float full = -(260.0f - 100.0f) * (1.0f / ((260.0f - 100.0f) * (1.0f / (H * maxZ))));  // the classic height
+    const auto v = surfaceSmoothMesh(rgb.data(), raw.data(), w, h, 260.0f, 100.0f, H, maxZ);
+    CHECK(v[(2 * w + 2) * 9 + 2] == doctest::Approx(full * 4.0f / 16.0f));
+    CHECK(v[(2 * w + 1) * 9 + 2] == doctest::Approx(full * 2.0f / 16.0f));
+    CHECK(v[(1 * w + 1) * 9 + 2] == doctest::Approx(full * 1.0f / 16.0f));
+    CHECK(v[(0 * w + 0) * 9 + 2] == doctest::Approx(0.0f));
+    // The slope left of the spike leans its normal away from it (x), not up or down (y).
+    const float* n = &v[(2 * w + 1) * 9 + 6];
+    CHECK(std::fabs(n[0]) > 0.1f);
+    CHECK(n[1] == doctest::Approx(0.0f));
+    CHECK(std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) == doctest::Approx(1.0f));
+}
+
+TEST_CASE("smooth surface: a flat frame is flat; a frame too small gives nothing") {
+    std::vector<std::uint16_t> raw(4, 500), rgb(12, 0);
+    const auto v = surfaceSmoothMesh(rgb.data(), raw.data(), 2, 2, 500.0f, 500.0f, 100.0f, 0.5f);
+    REQUIRE(v.size() == 36);
+    for (std::size_t i = 2; i < v.size(); i += 9) CHECK(v[i] == 0.0f);
+    CHECK(surfaceSmoothMesh(rgb.data(), raw.data(), 1, 4, 500.0f, 500.0f, 100.0f, 0.5f).empty());
+    CHECK(surfaceGridIndices(1, 4).empty());
+}

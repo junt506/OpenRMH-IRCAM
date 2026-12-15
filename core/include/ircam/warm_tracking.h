@@ -25,9 +25,25 @@ struct WarmPreset {
 const std::array<WarmPreset, 7>& warmPresets();
 constexpr int kCustomPreset = 6;
 
+// One hot core of an object (see WarmObject): its middle (the aim), its box and the heat it holds above the core level.
+struct WarmCore {
+    double ax = 0, ay = 0;
+    int kx = 0, ky = 0, kw = 0, kh = 0;
+    double heat = 0;
+};
+
 struct WarmObject {
     double cx = 0, cy = 0;            // centroid, image pixels
     int x = 0, y = 0, w = 0, h = 0;   // bounding box
+    // The hot core: the connected part at or above kCoreShare of the way from the room to the peak holding the most heat
+    // above that level (a face rather than a lone hot speck), and the aim point at its middle. kw == 0: none (the
+    // centroid and the box stand in).
+    double ax = 0, ay = 0;
+    int kx = 0, ky = 0, kw = 0, kh = 0;
+    // Its hot cores, the hottest first (up to kMaxCores; ax..kh repeat the first): the tracker keeps the one it aims at.
+    static constexpr int kMaxCores = 3;
+    std::array<WarmCore, kMaxCores> cores{};
+    int coreCount = 0;
     int area = 0;
     double peak = 0;                  // hottest temperature, deg C
     double warmth = 0;                // how much its hottest point stands out from the room, deg C
@@ -43,6 +59,7 @@ struct WarmObject {
 class WarmDetector {
 public:
     static constexpr int kMaxSplits = 4;
+    static constexpr double kCoreShare = 0.7;  // the hot core: at least this share of the way from the room to the peak
     // The warm objects of one frame. warmthOverride > 0 replaces the preset's warmth (the sensitivity slider).
     std::vector<WarmObject> detect(std::span<const float> celsius, std::uint32_t width, std::uint32_t height, const WarmPreset& preset,
                                    double warmthOverride, bool movement);
@@ -54,13 +71,14 @@ private:
     void regions(std::span<const float> t, const std::vector<int>& pool, double floor, double seed, std::vector<std::vector<int>>& out);
     double ringContrast(std::span<const float> t, const std::vector<int>& px);  // its mean minus a ring's outside it
     bool wide(const std::vector<int>& px) const;  // touching two frame edges (maybe a gradient or a warm wall)
+    void core(std::span<const float> t, double level, WarmObject& o);  // o's hot cores among objectPx_ (see WarmObject)
     // Whether any of the parts lies within kOutline pixels of the region's outer edge (not the frame's edge).
     bool nearOutline(const std::vector<int>& region, const std::vector<std::vector<int>>& parts);
 
     std::uint32_t w_ = 0, h_ = 0;
     bool paused_ = false;
     std::vector<float> slow_, previous_, sample_;
-    std::vector<int> all_, queue_, pool_, seen_, inside_;
+    std::vector<int> all_, queue_, pool_, seen_, inside_, objectPx_;
     int poolMark_ = 0, seenMark_ = 0, insideMark_ = 0;
     std::vector<std::uint8_t> moving_;
 };
@@ -76,6 +94,9 @@ struct WarmTrack {
     bool atEdge = false;                 // its object last touched the frame's edge: unseen, it has left
     int age = 0, misses = 0;
     double sx = 0, sy = 0, sw = 0, sh = 0;  // the steady box (x, y, w, h are it, rounded)
+    double ax = 0, ay = 0;               // the steady aim (the hot core's middle)
+    int kx = 0, ky = 0, kw = 0, kh = 0;  // the steady core box, rounded
+    double skx = 0, sky = 0, skw = 0, skh = 0;
 };
 
 // Follows warm objects over time. A track never switches to another object; it keeps its object through a short

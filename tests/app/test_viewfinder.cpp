@@ -2814,6 +2814,11 @@ private slots:
         QCOMPARE(app.surface().polygonMode(), 0);
         trigger("surfaceMenu.size4ToolStripMenuItem");  // Point Mode Size: 4
         QCOMPARE(app.surface().pointSize(), 4);
+        // Owner, 2026-12-15: Point Mode drew nothing on the laptop (its driver ignores polygon-mode points); the
+        // vertices are now drawn as points themselves.
+        QTest::qWait(300);
+        QVERIFY2(drawnPixels() > 50, "Point Mode draws the surface's points");
+        QVERIFY(view->property("pointsDrawn").toInt() > 0);
         trigger("surfaceMenu.lineModeToolStripMenuItem");
         QCOMPARE(app.surface().polygonMode(), 1);
         trigger("surfaceMenu.size2ToolStripMenuItem");  // Line Mode Size: 2
@@ -2822,6 +2827,17 @@ private slots:
         QCOMPARE(app.surface().polygonMode(), 2);
         trigger("surfaceMenu.toolStripMenuItem9");  // +60% (D38)
         QCOMPARE(app.surface().maxZHeight(), 1.6f);
+        // Smooth Surface (owner, 2026-12-15): on by default; off gives the original's flat-coloured quads. Both draw.
+        QVERIFY(app.surface().smooth());
+        QVERIFY(view->property("smoothDrawn").toBool());
+       
+        trigger("surfaceMenu.smoothSurface");
+        QVERIFY(!app.surface().smooth());
+        QTRY_VERIFY(!view->property("smoothDrawn").toBool());
+        QVERIFY2(drawnPixels() > 50, "the original's quads draw");
+        trigger("surfaceMenu.smoothSurface");
+        QVERIFY(app.surface().smooth());
+        QTRY_VERIFY(view->property("smoothDrawn").toBool());
         trigger("surfaceMenu.toolStripMenuItem5");  // -50% - Default
         QCOMPARE(app.surface().maxZHeight(), 0.5f);
         // The mouse: a left drag rotates; Reset To Default View.
@@ -3292,6 +3308,40 @@ private slots:
         app.session().close();
     }
 
+    // Owner, 2026-12-15: "when it shows the small tile on the side it barely zooms in at all" - a close person's box is
+    // the whole frame. The tile frames the target's hot core (its face) and always zooms at least 3x.
+    void tileZoomsOnTheHotCore() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.session().setRunning(false);
+        app.tracking().setEnabled(true);
+        const ircam::LiveFrame* f = app.session().lastFrame();
+        QVariantMap t = testTracks(1).first().toMap();
+        t[QStringLiteral("box")] = QRectF(0, 0, f->width, f->height);  // a person filling the frame
+        t[QStringLiteral("centre")] = QPointF(90, 60);                // the aim: the face
+        t[QStringLiteral("core")] = QRectF(84, 52, 12, 16);
+        app.tracking().setTestTracks({t});
+        auto* view = find<ircam::app::ThermalImageItem>(app, "tracking.tile.1.image");
+        QTRY_VERIFY(view != nullptr);
+        QTest::qWait(600);  // the framing glides
+        const QRectF source = view->property("sourceRect").toRectF();
+        const QString seen = QStringLiteral("source %1,%2 %3x%4").arg(source.x()).arg(source.y()).arg(source.width()).arg(source.height());
+        QVERIFY2(source.width() <= f->width / 3.0 + 0.5, qPrintable(seen));
+        QVERIFY2(source.contains(QRectF(84, 52, 12, 16)), qPrintable(seen));
+        QVERIFY2(QLineF(source.center(), QPointF(90, 60)).length() < 2, qPrintable(seen));
+        // A face filling a large part of the frame: the tile shows all of it (review, 2026-12-15).
+        t[QStringLiteral("core")] = QRectF(40, 20, 100, 80);
+        app.tracking().setTestTracks({t});
+        QTest::qWait(600);
+        const QRectF big = view->property("sourceRect").toRectF();
+        QVERIFY2(big.width() >= 100 && big.height() >= 80,
+                 qPrintable(QStringLiteral("source %1,%2 %3x%4").arg(big.x()).arg(big.y()).arg(big.width()).arg(big.height())));
+        app.session().close();
+    }
+
     void panelGoesToTwoColumnsAndBack() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
@@ -3363,7 +3413,7 @@ private slots:
         app.session().setRunning(false);
         app.tracking().setEnabled(true);
         QVariantList tracks = testTracks(3);
-        for (int i = 0; i < 3; i++) {  // the centroid off the box's centre, as for a real body
+        for (int i = 0; i < 3; i++) {  // the aim off the box's centre, as for a real body
             QVariantMap t = tracks[i].toMap();
             t[QStringLiteral("centre")] = t.value(QStringLiteral("box")).toRectF().topLeft() + QPointF(3, 9);
             tracks[i] = t;

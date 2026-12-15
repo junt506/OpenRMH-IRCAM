@@ -116,6 +116,7 @@ bool TrackingModel::lockTrack(int id) {
             shown.insert(QStringLiteral("id"), id);
             shown.insert(QStringLiteral("box"), c.value(QStringLiteral("box")));
             shown.insert(QStringLiteral("centre"), c.value(QStringLiteral("box")).toRectF().center());
+            shown.insert(QStringLiteral("core"), c.value(QStringLiteral("box")));  // not the old target's core
             tracks_[0] = shown;
             emit tracksChanged();
             return true;
@@ -167,7 +168,8 @@ void TrackingModel::publish() {
                            {QStringLiteral("slot"), t.slot},
                            {QStringLiteral("colour"), MeasurementModel::distinctColour(t.slot)},
                            {QStringLiteral("box"), QRectF(t.x, t.y, t.w, t.h)},
-                           {QStringLiteral("centre"), QPointF(t.cx, t.cy)},
+                           {QStringLiteral("centre"), QPointF(t.ax, t.ay)},  // the aim: the hot core's middle
+                           {QStringLiteral("core"), QRectF(t.kx, t.ky, t.kw, t.kh)},
                            {QStringLiteral("peak"), peak},
                            {QStringLiteral("label"), LiveView::temperatureLabel("Max", peak, session_->unit())},
                            {QStringLiteral("pinned"), t.pinned},
