@@ -88,10 +88,18 @@ Item {
                 // Off the view (the surface reaches past it in perspective): pinned to the nearest edge, with an arrow
                 // pointing where it is.
                 readonly property bool offView: !(at.x >= 0 && at.y >= 0 && at.x <= view.width && at.y <= view.height)
-                readonly property string arrow: !offView ? "" : at.x > view.width ? " \u2192" : at.x < 0 ? " \u2190"
-                                                : at.y < 0 ? " \u2191" : " \u2193"
-                x: Math.max(10, Math.min(view.width - 10, at.x))
-                y: Math.max(26, Math.min(view.height - 10, at.y))
+                readonly property string arrow: {
+                    if (!offView) return "";
+                    const right = at.x > view.width, left = at.x < 0, up = at.y < 0, down = at.y > view.height;
+                    if (up && right) return " \u2197";
+                    if (down && right) return " \u2198";
+                    if (up && left) return " \u2196";
+                    if (down && left) return " \u2199";
+                    return right ? " \u2192" : left ? " \u2190" : up ? " \u2191" : " \u2193";
+                }
+                x: isNaN(at.x) ? 0 : Math.max(10, Math.min(view.width - 10, at.x))
+                y: isNaN(at.y) ? 0 : Math.max(26, Math.min(view.height - 10, at.y))
+                z: 1  // over the legend and the read-out
                 width: 0
                 height: 0
                 visible: panel.surface !== null && panel.surface.showMarkers && pixel.x >= 0 && !isNaN(at.x) && !isNaN(at.y)

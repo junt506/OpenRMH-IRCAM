@@ -214,8 +214,8 @@ std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& 
     return std::array<int, 2>{int(px), int(py)};
 }
 
-float surfacePixelHeight(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
-                         float panelHeight, float maxZHeight, bool smooth) {
+static float surfacePixelHeight(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                                float panelHeight, float maxZHeight, bool smooth) {
     if (!raw || x >= w || y >= h) return 0.0f;
     const float span = rawMax - rawMin;
     const float scale = span > 0.0f ? 1.0f / (span * (1.0f / (panelHeight * maxZHeight))) : 0.0f;
@@ -227,13 +227,27 @@ float surfacePixelHeight(const std::uint16_t* raw, unsigned w, unsigned h, unsig
     return -((across(at(y, -1, h)) + 2.0f * across(y) + across(at(y, 1, h))) * 0.25f) * scale;
 }
 
+std::array<float, 3> surfacePixelPoint(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                                       float panelHeight, float maxZHeight, bool smooth) {
+    const float width = (float(w) / float(h)) * panelHeight, qw = width / float(w), qh = panelHeight / float(h);
+    const float x0 = -width * 0.5f, y0 = -panelHeight * 0.5f;
+    if (smooth)
+        return {x0 + qw * (float(x) + 0.5f), y0 + qh * (float(y) + 0.5f),
+                surfacePixelHeight(raw, w, h, x, y, rawMax, rawMin, panelHeight, maxZHeight, true)};
+    // The classic quad: its corner 0 carries this pixel's height, corner 2 the next row's and column's (repeated at the
+    // last ones, as surfaceMesh); the point a tenth of the way along that diagonal.
+    const unsigned x1 = x + 1 < w ? x + 1 : x, y1 = y + 1 < h ? y + 1 : y;
+    const float z0 = surfacePixelHeight(raw, w, h, x, y, rawMax, rawMin, panelHeight, maxZHeight, false);
+    const float z2 = surfacePixelHeight(raw, w, h, x1, y1, rawMax, rawMin, panelHeight, maxZHeight, false);
+    constexpr float t = 0.1f;
+    return {x0 + qw * (float(x) + t), y0 + qh * (float(y) + t), z0 + t * (z2 - z0)};
+}
+
 std::optional<std::array<float, 2>> surfacePixelOnScreen(const std::array<float, 16>& mvp, float W, float H, const std::uint16_t* raw,
                                                          unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
                                                          float maxZHeight, bool smooth) {
     if (!raw || w == 0 || h == 0 || x >= w || y >= h || W <= 0 || H <= 0) return std::nullopt;
-    const float width = (float(w) / float(h)) * H, qw = width / float(w), qh = H / float(h);
-    const float px = -width * 0.5f + qw * (float(x) + 0.5f), py = -H * 0.5f + qh * (float(y) + 0.5f);
-    const float pz = surfacePixelHeight(raw, w, h, x, y, rawMax, rawMin, H, maxZHeight, smooth);
+    const auto [px, py, pz] = surfacePixelPoint(raw, w, h, x, y, rawMax, rawMin, H, maxZHeight, smooth);
     float c[4];
     for (int r = 0; r < 4; r++)
         c[r] = mvp[std::size_t(r)] * px + mvp[std::size_t(4 + r)] * py + mvp[std::size_t(8 + r)] * pz + mvp[std::size_t(12 + r)];

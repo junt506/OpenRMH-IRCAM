@@ -44,10 +44,12 @@ std::array<float, 16> surfaceMvp(float W, float H, const SurfaceViewState& view)
 std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& mvp, float ndcX, float ndcY, float depth, unsigned w,
                                                    unsigned h, float panelHeight);
 
-// A pixel's drawn height (as surfaceMesh's corner or surfaceSmoothMesh's smoothed value), and the item point (x right,
-// y down, W x H) of that pixel's centre at that height; none behind the eye. For the max / min markers.
-float surfacePixelHeight(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
-                         float panelHeight, float maxZHeight, bool smooth);
+// A pixel's point on the drawn surface (mesh coordinates): the smooth surface's vertex at its centre, or, on the
+// classic quads, a point on the quad's diagonal a tenth of the way from its first corner (where its height is drawn)
+// to the opposite one, so it lies on both triangles and picks back as this pixel. The item point (x right, y down,
+// W x H) of it; none behind the eye. For the max / min markers.
+std::array<float, 3> surfacePixelPoint(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                                       float panelHeight, float maxZHeight, bool smooth);
 std::optional<std::array<float, 2>> surfacePixelOnScreen(const std::array<float, 16>& mvp, float W, float H, const std::uint16_t* raw,
                                                          unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
                                                          float maxZHeight, bool smooth);
