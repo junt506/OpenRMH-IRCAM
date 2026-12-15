@@ -677,3 +677,18 @@ releases the hold (its numbers were in the old unit). DecimalSpin moves to its o
 
 **Consequences.** No temperature reading changes. Point Mode picks only on its dots (the gaps are background). For the
 P2 the temperature is linear in the raw value, so held and not held give the same shape for the same range.
+
+## ADR-039 — Max / min markers on the 3D surface (2026-12-15)
+
+**Context.** The owner's 3D request ("more useful"): where is the heat at a glance, and how hot. The live view marks
+the frame's hottest and coldest points; the 3D view did not.
+
+**Decision.** Two markers (on by default; "Show Max / Min Markers" in the 3D menu, not saved) at the frame's hottest and
+coldest pixels (LiveFrame maxX/Y, minX/Y), at the height the surface draws there (`surfacePixelHeight`: the classic
+quad's corner or the smooth surface's smoothed value), projected with the view's matrices (`surfacePixelOnScreen`),
+labelled "MAX 34.08 °C" / "MIN …" in the display unit. A marker whose point falls outside the view (the default view's
+surface reaches past the panel in perspective) is pinned to the nearest edge with an arrow towards it. Markers are
+drawn over the surface (not hidden behind hills).
+
+**Consequences.** No temperature reading changes. The test hovers the MAX marker and checks the read-out picks the
+hottest pixel (±2), tying the markers, the pick and the read-out together.

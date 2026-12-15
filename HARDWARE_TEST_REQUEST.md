@@ -124,6 +124,8 @@ Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder
   of dots. Tell me if it is empty.
 - **New:** move the mouse over the surface: its temperature shows at the bottom left. Right click → Hold Height
   Range: the surface stops rescaling; type a LOW and HIGH in the header.
+- **New:** MAX and MIN markers on the surface at the hottest and coldest spots (an arrow at the edge when the spot is
+  off the view); right click → Show Max / Min Markers hides them.
 - **Tracking (new aim):** TRACK, then HOTTEST with you in view: the dot should sit on your face (the hottest part),
   not your shoulder, and the side tile should be clearly zoomed in on it.
 
