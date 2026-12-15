@@ -57,6 +57,8 @@ public:
 
     void synchronize(QQuickFramebufferObject* item) override {
         auto* self = static_cast<SurfaceView*>(item);
+        item_ = self;
+        hover_ = self->hoverPoint();
         counter_ = &self->pointsDrawn_;
         smoothFlag_ = &self->smoothDrawn_;
         SurfaceModel* m = self->model();
@@ -68,6 +70,8 @@ public:
         lineSize_ = m->lineSize();
         const float z = m->maxZHeight();
         const SurfaceModel::Data& d = m->data();
+        dataW_ = d.width;
+        dataH_ = d.height;
         if (d.serial != serial_ || z != maxZ_ || itemSize_.height() != meshHeight_ || m->smooth() != smooth_) {
             serial_ = d.serial;
             maxZ_ = z;
@@ -149,16 +153,42 @@ public:
                 if (counter_) counter_->store(0);
             }
             if (smoothFlag_) smoothFlag_->store(smoothReady);
+            pick(mvp);
             gl_->glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
             gl_->glLineWidth(1.0f);
             gl_->glBindVertexArray(0);
             gl_->glUseProgram(0);
             gl_->glDisable(GL_DEPTH_TEST);
+        } else {
+            report(QPoint(-1, -1));
         }
         QQuickOpenGLUtils::resetOpenGLState();
     }
 
 private:
+    // The image pixel under the mouse: the depth there, back through the matrices (surfacePickPixel).
+    void pick(const std::array<float, 16>& mvp) {
+        QPoint found(-1, -1);
+        if (hover_.x() >= 0 && hover_.y() >= 0 && itemSize_.width() > 0 && itemSize_.height() > 0) {
+            const double sx = fbSize_.width() / itemSize_.width(), sy = fbSize_.height() / itemSize_.height();
+            const int px = int(hover_.x() * sx), py = fbSize_.height() - 1 - int(hover_.y() * sy);  // GL rows go up
+            if (px >= 0 && py >= 0 && px < fbSize_.width() && py < fbSize_.height()) {
+                float depth = 1.0f;
+                gl_->glReadPixels(px, py, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth);
+                const float nx = (float(px) + 0.5f) / float(fbSize_.width()) * 2.0f - 1.0f;
+                const float ny = (float(py) + 0.5f) / float(fbSize_.height()) * 2.0f - 1.0f;
+                if (const auto p = surfacePickPixel(mvp, nx, ny, depth, dataW_, dataH_, float(meshHeight_))) found = QPoint((*p)[0], (*p)[1]);
+            }
+        }
+        report(found);
+    }
+    void report(const QPoint& p) {
+        if (p == reported_ || !item_) return;
+        reported_ = p;
+        SurfaceView* item = item_;
+        QMetaObject::invokeMethod(item, [item, p] { item->setPickedPixel(p); }, Qt::QueuedConnection);
+    }
+
     void init() {
         const auto shader = [&](GLenum type, const char* src) {
             const GLuint s = gl_->glCreateShader(type);
@@ -213,6 +243,10 @@ private:
     GLint mvpLocation_ = -1, pointSizeLocation_ = -1, litLocation_ = -1;
     std::atomic<int>* counter_ = nullptr;
     std::atomic<bool>* smoothFlag_ = nullptr;
+    SurfaceView* item_ = nullptr;  // set in synchronize; outlives its renderer
+    QPointF hover_{-1, -1};
+    QPoint reported_{-1, -1};
+    unsigned dataW_ = 0, dataH_ = 0;
     bool smooth_ = true, indicesDirty_ = false;
     unsigned gridW_ = 0, gridH_ = 0;
     std::vector<float> smoothMesh_;
@@ -233,6 +267,19 @@ private:
 SurfaceView::SurfaceView(QQuickItem* parent) : QQuickFramebufferObject(parent) {}
 
 QQuickFramebufferObject::Renderer* SurfaceView::createRenderer() const { return new SurfaceRenderer(); }
+
+void SurfaceView::setHoverPoint(const QPointF& p) {
+    if (p == hover_) return;
+    hover_ = p;
+    emit hoverPointChanged();
+    update();  // draw (and pick) again, a frozen frame too
+}
+
+void SurfaceView::setPickedPixel(const QPoint& p) {
+    if (p == picked_) return;
+    picked_ = p;
+    emit pickedPixelChanged();
+}
 
 void SurfaceView::setModel(SurfaceModel* model) {
     if (model_ == model) return;

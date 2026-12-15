@@ -22,6 +22,14 @@ Item {
         when: screen.surface !== null
     }
 
+    component LegendText: Text {
+        color: Theme.text
+        font.family: Theme.numberFont
+        font.pixelSize: 12
+        style: Text.Outline
+        styleColor: "#000000"
+    }
+
     component SurfacePanel: Item {
         id: panel
         property SurfaceModel surface
@@ -36,11 +44,15 @@ Item {
         }
         MouseArea {
             anchors.fill: parent
+            hoverEnabled: true  // the read-out
+            onExited: view.hoverPoint = Qt.point(-1, -1)
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             property point down
             property bool dragged: false
             onPressed: (mouse) => { down = Qt.point(mouse.x, mouse.y); dragged = false; panel.surface.setPanelSize(width, height); panel.surface.press(mouse.button, mouse.x, mouse.y) }
             onPositionChanged: (mouse) => {
+                view.hoverPoint = Qt.point(mouse.x, mouse.y);
+                if (!pressed) return;
                 if (Math.abs(mouse.x - down.x) + Math.abs(mouse.y - down.y) > 3) dragged = true;
                 panel.surface.move(mouse.x, mouse.y);
             }
@@ -49,6 +61,69 @@ Item {
                 if (mouse.button === Qt.RightButton && !dragged) menu.popup();  // the ContextMenuStrip
             }
             onWheel: (wheel) => panel.surface.wheel(wheel.angleDelta.y)
+        }
+        // The temperature under the mouse (2026-12-15), for the frame shown.
+        Text {
+            objectName: panel.prefix + "readout"
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: 10
+            text: {
+                if (!panel.surface) return "";
+                panel.surface.shownHigh;  // a new frame: read again
+                const p = view.pickedPixel;
+                return p.x >= 0 ? panel.surface.readout(p.x, p.y) : "";
+            }
+            visible: text !== ""
+            color: Theme.lime
+            font.family: Theme.numberFont
+            font.pixelSize: 14
+            style: Text.Outline
+            styleColor: "#000000"
+        }
+        // What the heights mean: the temperatures at the top, middle and bottom of the range (held or the frame's).
+        Column {
+            objectName: panel.prefix + "legend"
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 10
+            spacing: 4
+            visible: panel.surface !== null && panel.surface.shownHigh > panel.surface.shownLow
+            LegendText { text: "HEIGHT"; color: Theme.dim; font.family: Theme.labelFont; font.letterSpacing: 1 }
+            LegendText {
+                objectName: panel.prefix + "legend.held"
+                visible: panel.surface !== null && panel.surface.holdRange
+                text: "HELD"
+                color: Theme.lime
+                font.family: Theme.labelFont
+            }
+            Row {
+                spacing: 6
+                Rectangle {
+                    width: 6
+                    height: 90
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Theme.lime }
+                        GradientStop { position: 1; color: "#2a2a2a" }
+                    }
+                }
+                Column {
+                    height: 90
+                    LegendText {
+                        objectName: panel.prefix + "legend.high"
+                        text: panel.surface ? panel.surface.shownHigh.toFixed(2) + " " + panel.surface.unit : ""
+                    }
+                    Item { width: 1; height: 90 - 3 * 16 }
+                    LegendText {
+                        text: panel.surface ? ((panel.surface.shownHigh + panel.surface.shownLow) / 2).toFixed(2) + " " + panel.surface.unit : ""
+                        color: Theme.dim
+                    }
+                    LegendText {
+                        objectName: panel.prefix + "legend.low"
+                        text: panel.surface ? panel.surface.shownLow.toFixed(2) + " " + panel.surface.unit : ""
+                    }
+                }
+            }
         }
         Menu {
             id: menu
@@ -69,6 +144,16 @@ Item {
                 onTriggered: {
                     panel.surface.smooth = !panel.surface.smooth;
                     checked = Qt.binding(() => panel.surface ? panel.surface.smooth : true);  // a click toggled it too
+                }
+            }
+            MenuItem {
+                objectName: panel.menuName + "holdHeightRange"
+                text: "Hold Height Range"
+                checkable: true
+                checked: panel.surface ? panel.surface.holdRange : false
+                onTriggered: {
+                    panel.surface.holdRange = !panel.surface.holdRange;
+                    checked = Qt.binding(() => panel.surface ? panel.surface.holdRange : false);  // a click toggled it too
                 }
             }
             Menu {
@@ -140,10 +225,46 @@ Item {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            visible: !(screen.surface && screen.surface.holdRange)
             text: "Drag: rotate (left), move (middle), turn (right). Wheel: nearer."
             color: Theme.dim
             font.family: Theme.numberFont
             font.pixelSize: 12
+        }
+        // Hold Height Range: the low and high it holds, editable.
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+            visible: screen.surface !== null && screen.surface.holdRange
+            component RangeLabel: Text {
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.dim
+                font.family: Theme.labelFont
+                font.pixelSize: 13
+                font.letterSpacing: 1
+            }
+            RangeLabel { text: "HEIGHT LOW" }
+            DecimalSpin {
+                objectName: "surface.heightLow"
+                from: -100000
+                to: 300000
+                stepSize: 50
+                width: 130
+                suffix: screen.surface ? " " + screen.surface.unit : ""
+                value: screen.surface ? Math.round(screen.surface.heightLow * 100) : 0
+                onCommitted: (v) => screen.surface.setHeightRange(v, screen.surface.heightHigh)
+            }
+            RangeLabel { text: "HIGH" }
+            DecimalSpin {
+                objectName: "surface.heightHigh"
+                from: -100000
+                to: 300000
+                stepSize: 50
+                width: 130
+                suffix: screen.surface ? " " + screen.surface.unit : ""
+                value: screen.surface ? Math.round(screen.surface.heightHigh * 100) : 0
+                onCommitted: (v) => screen.surface.setHeightRange(screen.surface.heightLow, v)
+            }
         }
     }
     Row {

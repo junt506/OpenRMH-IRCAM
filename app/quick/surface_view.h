@@ -24,6 +24,10 @@ class SurfaceView : public QQuickFramebufferObject {
     Q_PROPERTY(ircam::app::SurfaceModel* model READ model WRITE setModel NOTIFY modelChanged)
     Q_PROPERTY(int pointsDrawn READ pointsDrawn)  // tests: points in the last Point Mode frame
     Q_PROPERTY(bool smoothDrawn READ smoothDrawn)  // tests: the last frame drew the Smooth Surface
+    // The 3D read-out (2026-12-15): the mouse in item pixels ((-1, -1): none) and the image pixel drawn there ((-1, -1):
+    // none, the background), read from the depth buffer after each draw.
+    Q_PROPERTY(QPointF hoverPoint READ hoverPoint WRITE setHoverPoint NOTIFY hoverPointChanged)
+    Q_PROPERTY(QPoint pickedPixel READ pickedPixel NOTIFY pickedPixelChanged)
 public:
     explicit SurfaceView(QQuickItem* parent = nullptr);
     Renderer* createRenderer() const override;
@@ -31,14 +35,22 @@ public:
     void setModel(SurfaceModel* model);
     int pointsDrawn() const { return pointsDrawn_.load(); }
     bool smoothDrawn() const { return smoothDrawn_.load(); }
+    QPointF hoverPoint() const { return hover_; }
+    void setHoverPoint(const QPointF& p);
+    QPoint pickedPixel() const { return picked_; }
+    void setPickedPixel(const QPoint& p);  // from the renderer, on the GUI thread
     std::atomic<int> pointsDrawn_{0};  // written by the renderer
     std::atomic<bool> smoothDrawn_{false};
 
 signals:
     void modelChanged();
+    void hoverPointChanged();
+    void pickedPixelChanged();
 
 private:
     QPointer<SurfaceModel> model_;
+    QPointF hover_{-1, -1};
+    QPoint picked_{-1, -1};
     QMetaObject::Connection updated_;
 };
 
