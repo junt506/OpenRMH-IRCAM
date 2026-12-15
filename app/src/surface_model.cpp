@@ -99,6 +99,24 @@ void SurfaceModel::setHeightRange(double low, double high) {
 
 QString SurfaceModel::unit() const { return session_->unit(); }
 
+QByteArray SurfaceModel::stl() const {
+    constexpr float kPixelMm = 0.5f, kBaseMm = 2.0f;
+    const unsigned w = data_.width, h = data_.height;
+    if (w < 2 || h < 2 || data_.raw.size() < std::size_t(w) * h) return {};
+    const float panelMm = float(h) * kPixelMm;  // the mesh's panel height, in millimetres
+    std::vector<float> heights(std::size_t(w) * h);
+    if (smooth_) {
+        const auto mesh = surfaceSmoothMesh(data_.rgb.data(), data_.raw.data(), w, h, data_.rawMax, data_.rawMin, panelMm, maxZHeight());
+        for (std::size_t i = 0; i < heights.size(); i++) heights[i] = -mesh[i * 9 + 2];
+    } else {
+        const float span = data_.rawMax - data_.rawMin;
+        const float scale = span > 0.0f ? 1.0f / (span * (1.0f / (panelMm * maxZHeight()))) : 0.0f;  // as surfaceMesh
+        for (std::size_t i = 0; i < heights.size(); i++) heights[i] = (float(data_.raw[i]) - data_.rawMin) * scale;
+    }
+    const std::string out = surfaceStl(heights, w, h, kPixelMm, kBaseMm);
+    return QByteArray(out.data(), qsizetype(out.size()));
+}
+
 void SurfaceModel::setSteady(bool on) {
     if (on == steady_) return;
     steady_ = on;

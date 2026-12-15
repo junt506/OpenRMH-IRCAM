@@ -286,6 +286,15 @@ void CaptureController::saveSnapshotImage(const QImage& image) {
     if (ok) emit captured();
 }
 
+void CaptureController::saveSurfaceStl(const QByteArray& stl) {
+    const QDateTime now = QDateTime::currentDateTime();
+    const QString path = QDir(snapshotFolder_).filePath(QStringLiteral("Surface_%1.stl").arg(QString::fromStdString(formatFileTimestamp(toLocal(now)))));
+    const bool ok = !stl.isEmpty() && writeFile(path, stl);
+    writeLine(ok ? QStringLiteral("3D Surface Has Been Saved To Path Location.") : QStringLiteral("Could Not Save The 3D Surface To Path Location!"),
+              ok ? kSuccess : kError);
+    if (ok) emit captured();
+}
+
 void CaptureController::saveRawSnapshot() {
     const QDateTime now = QDateTime::currentDateTime();
     bool ok = false;

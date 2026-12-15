@@ -191,6 +191,11 @@ Item {
                 // A grab that cannot start (the window not shown) still gives the original's error line.
                 onTriggered: if (!view.grabToImage((result) => screen.captures.saveSnapshotImage(result.image))) screen.captures.saveSnapshotImage(undefined)
             }
+            MenuItem {
+                objectName: panel.menuName + "saveSurfaceStl"
+                text: "Save Surface As STL"
+                onTriggered: screen.captures.saveSurfaceStl(panel.surface.stl())
+            }
             MenuSeparator {}
             Menu {
                 title: "Surface Z Height Scale"

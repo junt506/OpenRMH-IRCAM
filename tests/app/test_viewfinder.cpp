@@ -24,6 +24,7 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <QDir>
+#include <QFileInfo>
 #include <QSet>
 #include <QImage>
 #include <QTemporaryDir>
@@ -2952,6 +2953,9 @@ private slots:
         app.captures().chooseSnapshotFolder(dir.path());
         trigger("surfaceMenu.saveSnapshotToolStripMenuItem");
         QTRY_COMPARE(QDir(dir.path()).entryList({QStringLiteral("SnapShot_*.png")}).size(), 1);
+        trigger("surfaceMenu.saveSurfaceStl");  // Save Surface As STL (2026-12-15)
+        QTRY_COMPARE(QDir(dir.path()).entryList({QStringLiteral("Surface_*.stl")}).size(), 1);
+        QVERIFY(QFileInfo(QDir(dir.path()).filePath(QDir(dir.path()).entryList({QStringLiteral("Surface_*.stl")}).first())).size() > 1000000);
         click(app, find<QQuickItem>(app, "surface.popOut"));
         QQuickWindow* w = nullptr;
         QTRY_VERIFY((w = find<QQuickWindow>(app, "surface.window")) && w->isVisible());

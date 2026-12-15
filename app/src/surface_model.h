@@ -81,6 +81,9 @@ public:
     // ("" off the image).
     Q_INVOKABLE double temperatureAt(int x, int y) const;
     Q_INVOKABLE QString readout(int x, int y) const;
+    // Save Surface As STL (an addition): the surface as shown (smooth or not, held or steady), a binary STL solid,
+    // 0.5 mm a pixel on a 2 mm base, the heights the Z scale of the image's height. Empty before a frame.
+    Q_INVOKABLE QByteArray stl() const;
     const SurfaceViewState& view() const { return view_; }
     const Data& data() const { return data_; }
 

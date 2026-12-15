@@ -693,3 +693,15 @@ markers stay the frame's own temperatures.
 
 **Consequences.** No temperature reading changes. Moving things lag a little and leave a short trail on the surface
 while it is on, which is why it is off by default.
+
+## ADR-041 — Save Surface As STL (2026-12-15)
+
+**Context.** The 3D view is only on screen; a model of it can be opened in Blender, a CAD tool or a slicer (a printed
+heat relief), which the "export" option offered to the owner covers.
+
+**Decision.** "Save Surface As STL" in the 3D menu writes `Surface_<time>.stl` to the snapshot folder (the snapshot's
+status lines): a binary STL closed solid (`surfaceStl`: top surface two triangles a cell, walls, bottom; every edge
+shared by two triangles, faces outward) of the surface as shown (smooth or not, held, steady, the Z scale), 0.5 mm a
+pixel (128 x 96 mm for the P2) on a 2 mm base, the image's first row at the back.
+
+**Consequences.** About 10 MB for a 256 x 192 frame. No temperature reading changes.

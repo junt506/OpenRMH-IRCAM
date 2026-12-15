@@ -2,7 +2,9 @@
 // Copyright (c) 2026 qewave and contributors
 //
 // The 3D surface screen's model (surface design 2026-12-14): the original's mouse, menu options and data.
+#include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <memory>
 
 #include <QSignalSpy>
@@ -293,6 +295,33 @@ private slots:
         session.pipeline()->readTemperatures(1.8f, 32.0f);
         session.setUnit(QStringLiteral("°F"), 1.8f, 32.0f);  // the same frame read again
         QVERIFY(m.data().raw == before);
+        session.close();
+    }
+
+    // Save Surface As STL (2026-12-15): the surface as shown, 0.5 mm a pixel on a 2 mm base, the heights at the menu's
+    // Z scale of the image's height.
+    void stlIsTheShownSurface() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        QVERIFY(m.stl().isEmpty());  // nothing shown yet
+        m.setActive(true);
+        QVERIFY(openSynthetic(session));
+        session.setRunning(false);
+        QTRY_VERIFY(m.data().width == 256u);
+        m.setSmooth(false);
+        const QByteArray stl = m.stl();
+        QVERIFY(stl.size() > 84);
+        std::uint32_t count = 0;
+        std::memcpy(&count, stl.constData() + 80, 4);
+        QCOMPARE(count, std::uint32_t(4 * 255 * 191 + 4 * (255 + 191)));
+        QCOMPARE(qsizetype(stl.size()), qsizetype(84 + qsizetype(count) * 50));
+        float top = 0;
+        for (std::uint32_t t = 0; t < count; t++) {
+            float v[12];
+            std::memcpy(v, stl.constData() + 84 + qsizetype(t) * 50, sizeof v);
+            top = std::max({top, v[5], v[8], v[11]});
+        }
+        QVERIFY2(std::abs(top - (2.0f + 192 * 0.5f * m.maxZHeight())) < 0.01f, qPrintable(QString::number(top)));
         session.close();
     }
 };

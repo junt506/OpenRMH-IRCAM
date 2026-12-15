@@ -124,6 +124,8 @@ Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder
   of dots. Tell me if it is empty.
 - **New:** move the mouse over the surface: its temperature shows at the bottom left. Right click → Hold Height
   Range: the surface stops rescaling; type a LOW and HIGH in the header.
+- **New:** right click → Steady Surface (calmer heights), and Save Surface As STL (a Surface_….stl in your snapshot
+  folder; open it in any 3D viewer).
 - **Tracking (new aim):** TRACK, then HOTTEST with you in view: the dot should sit on your face (the hottest part),
   not your shoulder, and the side tile should be clearly zoomed in on it.
 
