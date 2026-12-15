@@ -72,8 +72,8 @@ public:
     double heightLow() const { return low_; }
     double heightHigh() const { return high_; }
     Q_INVOKABLE void setHeightRange(double low, double high);  // holds; high at least 0.1 above low
-    double shownLow() const { return hold_ ? low_ : frameLow_; }
-    double shownHigh() const { return hold_ ? high_ : frameHigh_; }
+    double shownLow() const { return hold_ ? low_ : steady_ ? steadyLow_ : frameLow_; }
+    double shownHigh() const { return hold_ ? high_ : steady_ ? steadyHigh_ : frameHigh_; }
     QString unit() const;
     bool steady() const { return steady_; }
     void setSteady(bool on);
@@ -105,7 +105,8 @@ private:
 
     LiveSession* session_;
     bool steady_ = false;
-    std::vector<float> steadyState_;  // the averaged heights (empty: start over)
+    SurfaceSteadyState steadyState_;  // the averaged heights and their range
+    double steadyLow_ = 0, steadyHigh_ = 0;  // the averaged range in temperature (the legend, not held)
     bool active_ = false, smooth_ = true, hold_ = false;
     double low_ = 0, high_ = 1, frameLow_ = 0, frameHigh_ = 0;
     QString lastUnit_;

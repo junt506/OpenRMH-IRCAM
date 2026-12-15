@@ -17,7 +17,7 @@ constexpr float kSteadyKeep = 0.75f;  // Steady Surface: each frame moves the he
 
 SurfaceModel::SurfaceModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
     connect(session_, &LiveSession::frameProcessed, this, &SurfaceModel::frame);
-    connect(session_, &LiveSession::pipelineChanged, this, [this] { steadyState_.clear(); });  // another camera
+    connect(session_, &LiveSession::pipelineChanged, this, [this] { steadyState_.reset(); });  // another camera
     lastUnit_ = session_->unit();
     connect(session_, &LiveSession::stateChanged, this, [this] {
         if (session_->unit() == lastUnit_) return;
@@ -30,6 +30,7 @@ SurfaceModel::SurfaceModel(LiveSession* session, QObject* parent) : QObject(pare
 void SurfaceModel::setActive(bool on) {
     if (on == active_) return;
     active_ = on;
+    steadyState_.reset();  // what it averaged before is old
     emit changed();
     if (on) frame();
 }
@@ -76,7 +77,7 @@ void SurfaceModel::setHoldRange(bool on) {
         high_ = std::max(frameHigh_, frameLow_ + 0.1);
     }
     hold_ = on;
-    steadyState_.clear();  // other height values: the average starts over
+    steadyState_.reset();  // other height values: the average starts over
     emit changed();
     emit heldRangeChanged();
     emit rangeChanged();
@@ -89,7 +90,7 @@ void SurfaceModel::setHeightRange(double low, double high) {
     high_ = std::max({low, high, low_ + 0.1});
     const bool was = hold_;
     hold_ = true;
-    steadyState_.clear();
+    steadyState_.reset();
     if (!was) emit changed();
     emit heldRangeChanged();
     emit rangeChanged();
@@ -101,7 +102,7 @@ QString SurfaceModel::unit() const { return session_->unit(); }
 void SurfaceModel::setSteady(bool on) {
     if (on == steady_) return;
     steady_ = on;
-    steadyState_.clear();
+    steadyState_.reset();
     emit changed();
     frame();
 }
@@ -223,9 +224,11 @@ void SurfaceModel::frame() {
         data_.rawMin = float(pipe->camera()->Tmin_Tmp_Raw);
     }
     if (steady_) {
-        std::vector<std::uint16_t> steadyRaw;
-        surfaceSteady(steadyState_, data_.raw.data(), data_.raw.size(), kSteadyKeep, steadyRaw);
-        data_.raw.swap(steadyRaw);
+        // The heights and their range averaged over consecutive frames (this frame's identity: the camera and its count).
+        steadyLow_ = frameLow_;
+        steadyHigh_ = frameHigh_;
+        const std::uint64_t id = (session_->generation() << 40) + std::uint64_t(session_->framesProcessed());
+        steadyState_.apply(data_.raw, data_.rawMin, data_.rawMax, steadyLow_, steadyHigh_, id, kSteadyKeep);
     }
     data_.serial++;
     emit rangeChanged();

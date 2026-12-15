@@ -684,9 +684,12 @@ P2 the temperature is linear in the raw value, so held and not held give the sam
 which the eye reads as an "orange peel" surface even where the scene is still.
 
 **Decision.** Steady Surface (3D menu, off by default, not saved): each pixel's height value is averaged over recent
-frames (state += 0.25 x (value - state), about 0.15 s at 25 fps; `surfaceSteady`). The average starts over when it
-is switched on, when the height values change meaning (hold on or off, a new held range) and for another camera.
-Only the heights are averaged: the read-out, the legend and the markers stay the frame's own temperatures.
+frames (state += 0.25 x (value - state), about 0.15 s at 25 fps; `SurfaceSteadyState`), and so is their range (the
+raw min / max that scale them, and its temperatures for the legend), so the averaged heights always lie inside the
+averaged range and the surface stops rescaling with each frame's noisy extremes. Frames are identified (the camera's
+session and frame count): the same frame shown again does not advance the average, a frame that does not follow the
+last, reopening the 3D view, switching it on, the hold changing and another camera start it over. The read-out and the
+markers stay the frame's own temperatures.
 
 **Consequences.** No temperature reading changes. Moving things lag a little and leave a short trail on the surface
 while it is on, which is why it is off by default.

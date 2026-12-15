@@ -214,16 +214,31 @@ std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& 
     return std::array<int, 2>{int(px), int(py)};
 }
 
-void surfaceSteady(std::vector<float>& state, const std::uint16_t* values, std::size_t n, float keep, std::vector<std::uint16_t>& out) {
-    out.resize(n);
-    if (!values) return;
-    if (state.size() != n) {
-        state.assign(values, values + n);
-    } else {
+void SurfaceSteadyState::apply(std::vector<std::uint16_t>& values, float& rawMin, float& rawMax, double& low, double& high, std::uint64_t id,
+                               float keep) {
+    const bool same = have_ && id == id_ && values_.size() == values.size();
+    const bool follows = have_ && id == id_ + 1 && values_.size() == values.size();
+    if (!same && !follows) {  // the first frame, a gap or another size: start over at this frame
+        values_.assign(values.begin(), values.end());
+        min_ = rawMin;
+        max_ = rawMax;
+        low_ = low;
+        high_ = high;
+    } else if (follows) {
         const float take = 1.0f - std::clamp(keep, 0.0f, 1.0f);
-        for (std::size_t i = 0; i < n; i++) state[i] += take * (float(values[i]) - state[i]);
+        for (std::size_t i = 0; i < values.size(); i++) values_[i] += take * (float(values[i]) - values_[i]);
+        min_ += take * (rawMin - min_);
+        max_ += take * (rawMax - max_);
+        low_ += double(take) * (low - low_);
+        high_ += double(take) * (high - high_);
     }
-    for (std::size_t i = 0; i < n; i++) out[i] = std::uint16_t(std::lround(std::clamp(state[i], 0.0f, 65535.0f)));
+    have_ = true;
+    id_ = id;
+    for (std::size_t i = 0; i < values.size(); i++) values[i] = std::uint16_t(std::lround(std::clamp(values_[i], 0.0f, 65535.0f)));
+    rawMin = min_;
+    rawMax = max_;
+    low = low_;
+    high = high_;
 }
 
 int surfaceZScaleCount() { return 21; }

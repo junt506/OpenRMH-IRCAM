@@ -177,23 +177,37 @@ TEST_CASE("surface pick: a projected pixel centre picks that pixel back") {
     CHECK_FALSE(surfacePickPixel(mvp, c[0] / c[3], c[1] / c[3], c[2] / c[3] * 0.5f + 0.5f, w, h, panel).has_value());
 }
 
-// Steady Surface (2026-12-15): each pixel's height value averaged over recent frames (exponentially), so sensor noise
-// does not shimmer; the first frame, or a frame of another size, starts it over.
-TEST_CASE("steady surface: averages over frames, starts over on a new size") {
-    std::vector<float> state;
-    std::vector<std::uint16_t> out;
-    const std::vector<std::uint16_t> a(6, 1000), b(6, 2000);
-    surfaceSteady(state, a.data(), a.size(), 0.75f, out);
-    REQUIRE(out.size() == 6);
-    CHECK(out[0] == 1000);  // the first frame as it is
-    surfaceSteady(state, b.data(), b.size(), 0.75f, out);
-    CHECK(out[0] == 1250);  // a quarter of the way to the new value
-    for (int k = 0; k < 60; k++) surfaceSteady(state, b.data(), b.size(), 0.75f, out);
-    CHECK(out[5] == 2000);  // and there in time
-    const std::vector<std::uint16_t> c(4, 500);
-    surfaceSteady(state, c.data(), c.size(), 0.75f, out);
-    REQUIRE(out.size() == 4);
-    CHECK(out[0] == 500);  // another size: as it is
-    surfaceSteady(state, c.data(), c.size(), 0.0f, out);
-    CHECK(out[3] == 500);  // keep 0: no averaging
+// Review (2026-12-15): the range is averaged with the values, so averaged values stay inside it when the frame's own
+// range shrinks (a hot hand leaving); frames are identified: the same frame again does not advance the average, a frame
+// that does not follow the last starts it over.
+TEST_CASE("steady state: values stay in the averaged range; frames identified") {
+    SurfaceSteadyState st;
+    std::vector<std::uint16_t> v{2000, 1000, 1000, 1000};
+    float lo = 1000, hi = 2000;
+    double tlo = 20, thi = 34;
+    st.apply(v, lo, hi, tlo, thi, 1, 0.75f);
+    CHECK(v[0] == 2000);
+    v = {1000, 1000, 1000, 1005};  // the hand has gone: the frame's range is 1000..1010
+    lo = 1000;
+    hi = 1010;
+    tlo = 20;
+    thi = 20.2;
+    st.apply(v, lo, hi, tlo, thi, 2, 0.75f);
+    CHECK(v[0] == 1750);
+    CHECK(hi == doctest::Approx(0.75f * 2000 + 0.25f * 1010));
+    CHECK(float(v[0]) <= hi);
+    CHECK(thi == doctest::Approx(0.75 * 34 + 0.25 * 20.2));
+    // The same frame again: no step.
+    std::vector<std::uint16_t> again{1000, 1000, 1000, 1005};
+    float lo2 = 1000, hi2 = 1010;
+    double tlo2 = 20, thi2 = 20.2;
+    st.apply(again, lo2, hi2, tlo2, thi2, 2, 0.75f);
+    CHECK(again[0] == 1750);
+    // Not the next frame: starts over.
+    std::vector<std::uint16_t> later{1000, 1000, 1000, 1005};
+    float lo3 = 1000, hi3 = 1010;
+    double tlo3 = 20, thi3 = 20.2;
+    st.apply(later, lo3, hi3, tlo3, thi3, 9, 0.75f);
+    CHECK(later[0] == 1000);
+    CHECK(hi3 == doctest::Approx(1010.0f));
 }

@@ -249,6 +249,52 @@ private slots:
         QCOMPARE(d.raw[hot], std::uint16_t(65535));
         session.close();
     }
+
+    // Review (2026-12-15): averaged heights stay inside the (averaged) height range, every frame.
+    void steadyHeightsStayInTheirRange() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        m.setActive(true);
+        m.setSteady(true);
+        int frames = 0, outside = 0;
+        QObject::connect(&session, &LiveSession::frameProcessed, &m, [&] {
+            const auto& d = m.data();
+            frames++;
+            for (std::uint16_t v : d.raw)
+                if (float(v) > d.rawMax + 1.0f || float(v) < d.rawMin - 1.0f) {
+                    outside++;
+                    break;
+                }
+        });
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(frames >= 40, 5000);
+        QCOMPARE(outside, 0);
+        QVERIFY(m.shownHigh() > m.shownLow());
+        session.close();
+    }
+
+    // Review: the average belongs to consecutive frames; reopening the view, or the same frame again, shows the frame.
+    void steadyStartsOverForAFrameShownAgain() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        m.setActive(true);
+        m.setSteady(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 20, 5000);
+        session.setRunning(false);
+        QTest::qWait(100);
+        m.setActive(false);
+        m.setActive(true);  // the 3D view again, the camera stopped
+        const ircam::LiveFrame* f = session.lastFrame();
+        const auto& d = m.data();
+        for (std::size_t i = 0; i < d.raw.size(); i++)
+            if (d.raw[i] != f->thermal[i]) QFAIL(qPrintable(QStringLiteral("pixel %1: %2, frame %3").arg(i).arg(d.raw[i]).arg(f->thermal[i])));
+        const auto before = d.raw;
+        session.pipeline()->readTemperatures(1.8f, 32.0f);
+        session.setUnit(QStringLiteral("°F"), 1.8f, 32.0f);  // the same frame read again
+        QVERIFY(m.data().raw == before);
+        session.close();
+    }
 };
 
 QTEST_MAIN(TestSurface)
