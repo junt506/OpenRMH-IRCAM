@@ -6,6 +6,7 @@
 // the room, size, plausible surface temperature), not what it is. Reads temperatures only.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <span>
@@ -65,6 +66,8 @@ public:
                                    double warmthOverride, bool movement);
     bool movementPaused() const { return paused_; }  // the camera itself is moving: Movement waits
     void reset();
+    void primeMarksForTest(int value) { poolMark_ = seenMark_ = insideMark_ = value; }
+    int smallestMarkForTest() const { return std::min({poolMark_, seenMark_, insideMark_}); }
 
 private:
     // The connected parts (8-neighbours) of `pool` at or above `floor` that hold a pixel at or above `seed`.

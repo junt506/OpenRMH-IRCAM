@@ -20,6 +20,15 @@ constexpr int kOutline = 8;               // pixels: a hotter part this close to
 constexpr int kRingFrom = 2, kRingTo = 5; // the ring outside a region (pixels away), past the optics' blur
 constexpr double kTypical = 0.90;         // the share of an object's pixels at or under its "typical" temperature
 
+// A new visit mark: one more, or, at the int limit, 1 again with the array cleared (it only ever counts up).
+int nextMark(int& mark, std::vector<int>& marks) {
+    if (mark >= std::numeric_limits<int>::max() - 1) {
+        std::fill(marks.begin(), marks.end(), 0);
+        mark = 0;
+    }
+    return ++mark;
+}
+
 int findRoot(std::vector<int>& parent, int a) {
     while (parent[std::size_t(a)] != a) {
         parent[std::size_t(a)] = parent[std::size_t(parent[std::size_t(a)])];
@@ -56,8 +65,8 @@ void WarmDetector::reset() {
 void WarmDetector::regions(std::span<const float> t, const std::vector<int>& pool, double floor, double seed,
                            std::vector<std::vector<int>>& out) {
     const int W = int(w_), H = int(h_);
-    poolMark_++;
-    seenMark_++;
+    nextMark(poolMark_, pool_);
+    nextMark(seenMark_, seen_);
     for (int i : pool) pool_[std::size_t(i)] = poolMark_;
     for (int start : pool) {
         if (seen_[std::size_t(start)] == seenMark_ || double(t[std::size_t(start)]) < floor) continue;
@@ -85,8 +94,8 @@ void WarmDetector::regions(std::span<const float> t, const std::vector<int>& poo
 double WarmDetector::ringContrast(std::span<const float> t, const std::vector<int>& px) {
     // The region's mean against the mean of a ring kRingFrom..kRingTo pixels outside it (grown layer by layer).
     const int W = int(w_), H = int(h_);
-    insideMark_++;
-    seenMark_++;
+    nextMark(insideMark_, inside_);
+    nextMark(seenMark_, seen_);
     double inside = 0.0;
     for (int i : px) {
         inside_[std::size_t(i)] = insideMark_;
@@ -122,8 +131,8 @@ double WarmDetector::ringContrast(std::span<const float> t, const std::vector<in
 bool WarmDetector::nearOutline(const std::vector<int>& region, const std::vector<std::vector<int>>& parts) {
     // Layers kOutline deep into the region from its outer edge (where it meets cooler pixels, not the frame's edge).
     const int W = int(w_), H = int(h_);
-    insideMark_++;
-    seenMark_++;
+    nextMark(insideMark_, inside_);
+    nextMark(seenMark_, seen_);
     for (int i : region) inside_[std::size_t(i)] = insideMark_;
     std::vector<int>& layer = queue_;
     layer.clear();
@@ -161,8 +170,8 @@ void WarmDetector::core(std::span<const float> t, double level, WarmObject& o) {
     // The connected parts (8-neighbours) of the object at or above `level`; the kMaxCores holding the most heat above
     // it, the hottest first.
     const int W = int(w_), H = int(h_);
-    insideMark_++;
-    seenMark_++;
+    nextMark(insideMark_, inside_);
+    nextMark(seenMark_, seen_);
     for (int i : objectPx_)
         if (double(t[std::size_t(i)]) >= level) inside_[std::size_t(i)] = insideMark_;
     o.coreCount = 0;
