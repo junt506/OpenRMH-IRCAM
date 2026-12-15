@@ -144,6 +144,7 @@ void SessionStore::apply(const QSettings& s) {
 
 void SessionStore::load() {
     QSettings s;
+    session_->setRadiometricModel(true);  // the viewfinder's default (ADR-045); a saved choice below overrides it
     const bool saved = s.value(QStringLiteral("session/saved"), false).toBool();
     auto& legacy = legacyLines();
     if (!legacy.isEmpty()) {  // the Windows original's file, imported at start-up: its messages

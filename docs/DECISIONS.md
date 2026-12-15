@@ -805,6 +805,14 @@ original's expectation stays in "applyChangesTheTemperatures" under the Original
 the series form of Planck's integral and bisection) agrees with the C++ to 2 mK (port.radiometry_reference).
 Per-element emissivity, the window term, spot size, drift and uncertainty (§6.6-6.10) are later steps.
 
+Review (2026-12-15): the default is set by the viewfinder's `SessionStore::load` (not by every LiveSession: the
+Widgets viewer keeps the original's formula); table keys compare bit for bit, so a NaN setting from a damaged RAW
+file builds its table once; in the automatic range a physical-model camera is coloured linearly in temperature
+between the bar's ends (`ircam::temperatureAgc`), since raw values are not linear in temperature there; distances
+below 1 m are accepted only when the physical model reads the camera. Known limits: RAW files store the distance in
+whole metres (the original's metadata), so a file recorded at 0.5 m plays back at 0 m (about 0.2-0.4 °C at 85 °C);
+the FLIR transmission formula leaves its range at extreme settings (85 °C air, RH 1, 100 m) and is clamped.
+
 ## ADR-046 — The Windows installer of the Qt viewer (Phase 8) (2026-12-15)
 
 **Context.** Handover §13 Phase 8.2: "Windows: new app installer next to the legacy one". CI built the Qt viewer on

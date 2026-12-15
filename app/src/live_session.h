@@ -55,7 +55,9 @@ class LiveSession : public QObject {
     // While held (B): the original processing, Clear view skipped; the setting itself stays.
     Q_PROPERTY(bool compareOriginal READ compareOriginal WRITE setCompareOriginal NOTIFY stateChanged)
     // ADR-045: emissivity and the rest applied in the radiance domain (on, the viewer's default) or with the original's
-    // formula (off). Process-wide (ircam::setTemperatureModel); a stopped frame is read again at once.
+    // formula (off). Process-wide (ircam::setTemperatureModel; the library starts with Original, the viewfinder's
+    // SessionStore::load selects the physical model unless a saved choice says otherwise); a stopped frame is read
+    // again at once.
     Q_PROPERTY(bool radiometricModel READ radiometricModel WRITE setRadiometricModel NOTIFY stateChanged)
     // "Invert Color Palette": the live, dual and colour-bar background palettes.
     Q_PROPERTY(bool invertLive READ invertLive WRITE setInvertLive NOTIFY stateChanged)

@@ -11,6 +11,7 @@
 #include "ircam/emissivity.h"
 #include "ircam/text_format.h"
 #include "ircam/live_pipeline.h"
+#include "ircam/temperature.h"
 #include "status_log.h"
 
 namespace ircam::app {
@@ -19,7 +20,8 @@ namespace {
 // RMH_Application_ThermalViewer.h.
 constexpr double kCorrectionMin = -1000.0, kCorrectionMax = 1000.0;  // _TempCorrectionUpDown_Default*
 constexpr double kTempMin = -20.0, kTempMax = 85.0;                  // _AmbientTempUpDown_Default*, _ReflectedTempUpDown_*
-constexpr double kDistanceMin = 0.1, kDistanceMax = 100.0;          // _DistanceUpDown_Default* (min 1); 0.1 m for D2
+constexpr double kDistanceMin = 1.0, kDistanceMax = 100.0;          // _DistanceUpDown_Default*
+constexpr double kPhysicalDistanceMin = 0.1;                         // the physical model takes tenths (D2, ADR-045)
 constexpr double kEmissivityMin = 0.005, kEmissivityMax = 1.0;      // EmissivityUpDown's designer range
 constexpr double kHumidityMin = 0.0, kHumidityMax = 1.0;            // HumidityUpDown's designer range
 
@@ -92,8 +94,15 @@ void CameraConfigModel::setEmissivity(double v) {
     emissivity_ = std::clamp(v, kEmissivityMin, kEmissivityMax);
     emit changed();
 }
+double CameraConfigModel::distanceMin() const {
+    // Below 1 m only where the physical model reads it: the original's routines truncate it (and never had it).
+    const LivePipeline* pipe = session_->pipeline();
+    const bool physical = session_->radiometricModel() && (!pipe || ircam::isRadiometric(*pipe->camera()));
+    return physical ? kPhysicalDistanceMin : kDistanceMin;
+}
+
 void CameraConfigModel::setDistance(double v) {
-    distance_ = std::clamp(v, kDistanceMin, kDistanceMax);
+    distance_ = std::clamp(v, distanceMin(), kDistanceMax);
     emit changed();
 }
 
@@ -114,7 +123,7 @@ QStringList CameraConfigModel::show(const CameraConfig& c, bool keepCorrection) 
     reflected_ = box(toUnit(decimalOf(c.reflectedC)), temperatureMin(), temperatureMax(), toUnit(decimalOf(d.reflectedC)), "Reflected Temperature");
     humidity_ = box(decimalOf(c.humidity), kHumidityMin, kHumidityMax, decimalOf(d.humidity), "Humidity");
     emissivity_ = box(decimalOf(c.emissivity), kEmissivityMin, kEmissivityMax, decimalOf(d.emissivity), "Emissivity");
-    distance_ = box(decimalOf(c.distance), kDistanceMin, kDistanceMax, decimalOf(d.distance), "Distance");
+    distance_ = box(decimalOf(c.distance), distanceMin(), kDistanceMax, decimalOf(d.distance), "Distance");
     emit changed();
     return bad;
 }

@@ -18,7 +18,6 @@
 namespace ircam::app {
 
 LiveSession::LiveSession(QObject* parent) : QObject(parent) {
-    ircam::setTemperatureModel(ircam::TemperatureModel::Radiometric);  // the viewer's default (ADR-045)
     timer_.setInterval(5);  // well under the camera's 40 ms; each tick takes at most the newest frame
     connect(&timer_, &QTimer::timeout, this, &LiveSession::tick);
 }

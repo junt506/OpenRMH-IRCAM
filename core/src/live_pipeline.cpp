@@ -205,7 +205,12 @@ const LiveFrame& LivePipeline::process(std::span<const std::uint8_t> cameraFrame
                               s.unitScale, s.unitOffset);
     } else {
         colorBar_.setRange(static_cast<float>(barMax), static_cast<float>(barMin));
-        RMH_ImageProcessing_LinearAutomaticGainControlRaw(agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0, rawMax, rawMin);
+        if (ircam::isRadiometric(camera_))  // raw is not linear in temperature here: colour by the bar's temperatures
+            ircam::temperatureAgc(camera_, agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0, barMax, barMin,
+                                  s.unitScale, s.unitOffset);
+        else
+            RMH_ImageProcessing_LinearAutomaticGainControlRaw(agcSource, agcTarget, w, h, _ImageProcessing_ImageResolution_14Bit, 0, rawMax,
+                                                              rawMin);
     }
     if (s.sharpening) {
         RMH_ImageProcessing_2DUnsharpMaskKernelImageSharpening(d.agcSharp.data(), _ImageProcessing_ImageResolution_14Bit, w, h,

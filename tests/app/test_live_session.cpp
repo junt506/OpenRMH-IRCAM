@@ -19,6 +19,7 @@
 #include "ircam/camera/replay_backend.h"
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/cameras.h"
+#include "ircam/temperature.h"
 #include "live_session.h"
 #include "source_catalog.h"
 #include "tool_controller.h"
@@ -507,8 +508,10 @@ private slots:
     }
 
     void radiometricModelIsTheDefaultAndRereadsAStoppedFrame() {  // ADR-045
+        ircam::setTemperatureModel(ircam::TemperatureModel::Original);
         LiveSession s;
-        QVERIFY(s.radiometricModel());
+        QVERIFY(!s.radiometricModel());  // a session leaves the process-wide model alone (the Widgets viewer)
+        s.setRadiometricModel(true);     // the viewfinder's default comes from its saved settings (SessionStore)
         QVERIFY(openSynthetic(s));
         QTRY_VERIFY_WITH_TIMEOUT(s.framesProcessed() >= 3, 5000);
         s.setRunning(false);

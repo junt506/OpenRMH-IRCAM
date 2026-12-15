@@ -11,6 +11,8 @@
 // reading (cached per thread, so the per-pixel cost is one lookup). The temperature correction setting is added after.
 #pragma once
 
+#include <cstdint>
+
 #include <RMH_ThermalCameraSupport_Core.h>
 
 namespace ircam {
@@ -18,6 +20,7 @@ namespace ircam {
 enum class TemperatureModel { Original = 0, Radiometric = 1 };
 void setTemperatureModel(TemperatureModel model);  // process-wide; the next reading uses it
 TemperatureModel temperatureModel();
+std::uint64_t temperatureTablesBuilt();  // how many raw -> degC tables were built (for tests)
 
 // True when readings of this camera use the radiometric model (the model is Radiometric and the pool is 2, 4 or 5).
 bool isRadiometric(const ThermalCameraDevice::IRCameraDeviceFormat& camera);

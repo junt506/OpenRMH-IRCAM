@@ -6,6 +6,7 @@
 // live in tests/port/test_radiometry_reference.py.
 
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -200,3 +201,15 @@ TEST_CASE("frame pixel, ROI and AGC agree with the pixel reading in both models"
         CHECK(gray[10 * 256 + 12] == static_cast<unsigned short>(16383.0 / 200.0 * t));
     }
 }
+
+// Review of ADR-045: a NaN setting (from a damaged RAW file) must not rebuild the table at every reading.
+TEST_CASE("a NaN setting builds its table once") {
+    ModelScope scope(ircam::TemperatureModel::Radiometric);
+    auto cam = makeP2();
+    cam->ReflectedTemperatureSetting = std::numeric_limits<float>::quiet_NaN();
+    (void)ircam::pixelTemperature(*cam, kelvin64(30.0));
+    const auto built = ircam::temperatureTablesBuilt();
+    for (int i = 0; i < 5; i++) (void)ircam::pixelTemperature(*cam, kelvin64(30.0 + i));
+    CHECK(ircam::temperatureTablesBuilt() == built);
+}
+
