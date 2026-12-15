@@ -128,6 +128,8 @@ Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder
   off the view); right click → Show Max / Min Markers hides them.
 - **New:** right click → Steady Surface (calmer heights), and Save Surface As STL (a Surface_….stl in your snapshot
   folder; open it in any 3D viewer).
+- **Tracking (halos):** TRACK → ALL with you sitting near something only slightly warm (a cushion you just left, a
+  warm wall beside you): only you get a tile, not the faint warm patch next to you.
 - **Tracking (new aim):** TRACK, then HOTTEST with you in view: the dot should sit on your face (the hottest part),
   not your shoulder, and the side tile should be clearly zoomed in on it.
 
