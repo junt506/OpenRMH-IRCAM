@@ -102,11 +102,9 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:42
     timeout-minutes: 30
-    env:
-      LC_ALL: C.UTF-8  # the image has no en_US.UTF-8; without this rpmlint reports the shell's setlocale warning
     steps:
       - name: Install the packaging tools
-        run: dnf install -y --setopt=install_weak_deps=False git rpm-build rpmlint dnf5-plugins
+        run: dnf install -y --setopt=install_weak_deps=False git rpm-build rpmlint dnf5-plugins glibc-langpack-en  # rpmlint parses the spec under en_US.UTF-8
       - uses: actions/checkout@v4
       - name: Install the spec's build dependencies
         run: dnf builddep -y packaging/linux/openrmh-ircam.spec
