@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Camera check on the laptop: install, then everything since the tracking check (≈ 40 min)
+# The deep test on the laptop (≈ 60 min; §15 on the Windows PC is optional)
 
-> The earlier cable check is no longer needed: the owner found a cable that works (2026-12-11). HC-0 and HC-1
-> passed on 2026-12-09; their results are in `docs/port/HC-0.md` and `docs/port/HC-1.md`. The tracking check
-> passed on 2026-12-12 ("it works much better now"). Every feature of the original is now ported (370 of 370).
+> HC-0 and HC-1 passed on 2026-12-09 (`docs/port/HC-0.md`, `docs/port/HC-1.md`); the tracking check passed on
+> 2026-12-12. Every feature of the original is ported (370 of 370). New on 2026-12-15: the physical temperature
+> model (§8), the 3D additions and the tracking aim (§12), the RPM (§14) and the Windows installer (§15).
 
-**Goal (one sentence):** install the viewer on the laptop and check that what was added since the tracking check
-works with the real camera.
+**Goal (one sentence):** go through the whole program with the real camera before the first release
+(`v4.0.0-qewave.1`), and note anything that does not behave as described, or that you would like different.
 
 ## 0. Install on the laptop (≈ 5 min, the only steps that need your password)
 
