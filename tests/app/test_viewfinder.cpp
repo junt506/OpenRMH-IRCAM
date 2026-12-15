@@ -164,34 +164,40 @@ private slots:
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 3, 5000);
         app.session().setRunning(false);
-        QTest::qWait(150);  // the stopped frame reaches the screen
-        const QImage shot = app.window()->grabWindow();
         const ircam::LiveFrame* frame = app.session().lastFrame();
         QVERIFY(frame);
         QCOMPARE(image->imageRect(), QRectF(0, 0, image->width(), image->height()));
         const auto rgb = app.session().pipeline()->mapCpu();
-        const double sx = shot.width() / image->width(), sy = shot.height() / image->height();
-        int bad = 0;
         // Away from the overlays (status line on top, the temperature tape on the right, toasts at the bottom).
         auto* tape = find<QQuickItem>(app, "temperatureTape");
         QVERIFY(tape);
         const QRectF covered = tape->mapRectToScene(QRectF(0, 0, tape->width(), tape->height()));
         int sampled = 0;
-        for (auto [x, y] : {std::pair{20, 60}, {128, 96}, {150, 140}, {180, 40}, {60, 120}, {100, 30}}) {
-            const QPointF c = image->imageToItem(x + 0.5, y + 0.5);
-            if (covered.contains(c)) continue;
-            sampled++;
-            const QColor got = shot.pixelColor(int(c.x() * sx), int(c.y() * sy));
-            const std::size_t i = (std::size_t(y) * 256 + x) * 3;
-            const auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
-            if (std::abs(got.red() - to8(rgb[i])) > 1 || std::abs(got.green() - to8(rgb[i + 1])) > 1 ||
-                std::abs(got.blue() - to8(rgb[i + 2])) > 1) {
-                qInfo("(%d,%d) screen %d,%d,%d expected %d,%d,%d", x, y, got.red(), got.green(), got.blue(), to8(rgb[i]),
-                      to8(rgb[i + 1]), to8(rgb[i + 2]));
-                bad++;
+        // The stopped frame reaches the screen: grabbed again until it shows (a slow build, e.g. ASan in CI, needs
+        // longer than a fixed wait; seen 2026-12-15).
+        const auto mismatches = [&](bool report) {
+            const QImage shot = app.window()->grabWindow();
+            const double sx = shot.width() / image->width(), sy = shot.height() / image->height();
+            int bad = 0;
+            sampled = 0;
+            for (auto [x, y] : {std::pair{20, 60}, {128, 96}, {150, 140}, {180, 40}, {60, 120}, {100, 30}}) {
+                const QPointF c = image->imageToItem(x + 0.5, y + 0.5);
+                if (covered.contains(c)) continue;
+                sampled++;
+                const QColor got = shot.pixelColor(int(c.x() * sx), int(c.y() * sy));
+                const std::size_t i = (std::size_t(y) * 256 + x) * 3;
+                const auto to8 = [](std::uint16_t v) { return (int(v) * 255 + 32767) / 65535; };
+                if (std::abs(got.red() - to8(rgb[i])) > 1 || std::abs(got.green() - to8(rgb[i + 1])) > 1 ||
+                    std::abs(got.blue() - to8(rgb[i + 2])) > 1) {
+                    if (report)
+                        qInfo("(%d,%d) screen %d,%d,%d expected %d,%d,%d", x, y, got.red(), got.green(), got.blue(), to8(rgb[i]),
+                              to8(rgb[i + 1]), to8(rgb[i + 2]));
+                    bad++;
+                }
             }
-        }
-        QCOMPARE(bad, 0);
+            return bad;
+        };
+        if (!QTest::qWaitFor([&] { return mismatches(false) == 0; }, 5000)) QCOMPARE(mismatches(true), 0);
         QVERIFY(sampled >= 4);
         app.session().close();
     }
