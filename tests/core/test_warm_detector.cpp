@@ -446,8 +446,31 @@ TEST_CASE("detector: a faint halo beside a warm target is not a target of its ow
         for (std::uint32_t x = 150; x < 168; x++) s.t[std::size_t(y) * W + x] = 21.4f + s.noise(s.rng);  // the band beside it
     ircam::WarmDetector d;
     const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
-    REQUIRE(objects.size() == 1);
-    CHECK(std::abs(objects[0].cx - 200) < 3);
+    REQUIRE(objects.size() == 2);  // reported, so a track already following it keeps it (review), but flagged
+    for (const auto& o : objects) CHECK(o.halo == (std::abs(o.cx - 200) > 10));
+}
+
+TEST_CASE("detector: a halo is right beside: a faint thing well away from a close person's big box is not one") {
+    Scene s(19.5f);
+    for (std::uint32_t y = 0; y < H; y++)
+        for (std::uint32_t x = 0; x < 120; x++) s.t[std::size_t(y) * W + x] = 30.0f + s.noise(s.rng);  // a person, close
+    s.disc(180, 100, 6, 21.5f);  // something faint, 54 px from the person's box
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+    REQUIRE(objects.size() == 2);
+    for (const auto& o : objects) CHECK_FALSE(o.halo);
+}
+
+TEST_CASE("detector: Electronics has no halos (a cool chip beside a hot regulator is what is inspected)") {
+    Scene s(19.5f);
+    s.disc(120, 100, 8, 45.0f);  // a regulator
+    s.disc(145, 100, 6, 25.0f);  // a chip beside it
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Electronics"), 0.0, false);
+    REQUIRE(objects.size() == 2);
+    for (const auto& o : objects) CHECK_FALSE(o.halo);
+    const auto any = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+    CHECK(std::count_if(any.begin(), any.end(), [](const ircam::WarmObject& o) { return o.halo; }) == 1);
 }
 
 TEST_CASE("detector: a faint target on its own, and two alike side by side, are kept") {
@@ -457,5 +480,6 @@ TEST_CASE("detector: a faint target on its own, and two alike side by side, are 
     s.disc(215, 120, 14, 29.0f);
     ircam::WarmDetector d;
     const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
-    CHECK(objects.size() == 3);
+    REQUIRE(objects.size() == 3);
+    for (const auto& o : objects) CHECK_FALSE(o.halo);
 }

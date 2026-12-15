@@ -472,3 +472,35 @@ TEST_CASE("tracker: the aim jumps to a core clearly hotter than its own") {
     CHECK(tr.shown()[0].ax == doctest::Approx(120.0));  // at once, not through the gap
     CHECK(tr.shown()[0].kx == 115);
 }
+
+// Halos (ADR-042, review 2026-12-15): a halo starts no track, but a track already following an object keeps it while
+// it is a halo (a person walking past a hot stove is not lost, nor is a pin).
+TEST_CASE("tracker: a halo starts no track") {
+    ircam::WarmTracker tr;
+    ircam::WarmObject o = at(60, 60, 100);
+    o.halo = true;
+    for (int k = 0; k < 10; k++) tr.update({o}, false, false);
+    CHECK(tr.tracks().empty());
+}
+
+TEST_CASE("tracker: a followed object stays followed while it is a halo") {
+    for (bool pinned : {false, true}) {
+        CAPTURE(pinned);
+        ircam::WarmTracker tr;
+        ircam::WarmObject o = at(60, 60, 100);
+        for (int k = 0; k < 5; k++) tr.update({o}, false, false);
+        REQUIRE(tr.shown().size() == 1);
+        const int id = tr.shown()[0].id;
+        if (pinned) tr.pin(id, true);
+        o.halo = true;
+        for (int k = 0; k < 30; k++) {  // past the grace
+            o.cx = 60 + k;
+            o.x = int(o.cx) - 5;
+            tr.update({o}, false, false);
+        }
+        REQUIRE(tr.shown().size() == 1);
+        CHECK(tr.shown()[0].id == id);
+        CHECK_FALSE(tr.shown()[0].lost);
+        CHECK(tr.shown()[0].cx == doctest::Approx(89.0));
+    }
+}

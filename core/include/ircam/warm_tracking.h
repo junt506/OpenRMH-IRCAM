@@ -20,6 +20,7 @@ struct WarmPreset {
     int minArea, maxArea;      // pixels at 256 x 192 (scaled by the frame's pixel count)
     double minTemp, maxTemp;   // plausible surface temperature, deg C
     bool aboveAmbient;         // minTemp is "ambient + 3" instead (Electronics)
+    bool halos = true;         // faint objects right beside much warmer ones are halos (ADR-042); not for Electronics
 };
 
 // Any, Human, Animal, Electronics, Drone, Vehicle, Custom (index 6; its values come from the user).
@@ -49,6 +50,7 @@ struct WarmObject {
     double peak = 0;                  // hottest temperature, deg C
     double warmth = 0;                // how much its hottest point stands out from the room, deg C
     bool moving = false;              // against the still background (computed when movement is asked for)
+    bool halo = false;                // a faint object right beside a much warmer one (ADR-042): it starts no track
 };
 
 // Whole objects (design 2026-12-12 tracking lock): a region is everything connected that is at least half the
