@@ -3,6 +3,8 @@
 #include "ircam/surface_plot.h"
 
 #include <algorithm>
+#include <limits>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -247,9 +249,14 @@ std::string surfaceStl(const std::vector<float>& heightsMm, unsigned w, unsigned
     if (w < 2 || h < 2 || heightsMm.size() < std::size_t(w) * h) return {};
     using V = std::array<float, 3>;
     // Column c, row r: x = c, y = (h - 1 - r) (the first row at the back), top at base + height, bottom at 0.
-    const auto top = [&](unsigned c, unsigned r) {
-        return V{float(c) * pixelMm, float(h - 1 - r) * pixelMm, baseMm + heightsMm[std::size_t(r) * w + c]};
+    static_assert(std::endian::native == std::endian::little && std::numeric_limits<float>::is_iec559,
+                  "binary STL is little-endian IEEE floats, copied as they are");
+    // A height below 0 (a pixel under the firmware's minimum) or not a number sits on the base, never through it.
+    const auto height = [&](unsigned c, unsigned r) {
+        const float v = heightsMm[std::size_t(r) * w + c];
+        return std::isfinite(v) ? std::max(v, 0.0f) : 0.0f;
     };
+    const auto top = [&](unsigned c, unsigned r) { return V{float(c) * pixelMm, float(h - 1 - r) * pixelMm, baseMm + height(c, r)}; };
     const auto bottom = [&](unsigned c, unsigned r) { return V{float(c) * pixelMm, float(h - 1 - r) * pixelMm, 0.0f}; };
     std::string out(80, '\0');
     const std::string title = "OpenRMH-IRCAM thermal surface";
@@ -270,11 +277,11 @@ std::string surfaceStl(const std::vector<float>& heightsMm, unsigned w, unsigned
     for (unsigned r = 0; r + 1 < h; r++)
         for (unsigned c = 0; c + 1 < w; c++) {
             const V a = top(c, r), b = top(c + 1, r), cc = top(c + 1, r + 1), d = top(c, r + 1);
-            tri(d, cc, b);
-            tri(d, b, a);
+            tri(a, d, cc);  // split (c, r) to (c + 1, r + 1), as the drawn meshes
+            tri(a, cc, b);
             const V ab = bottom(c, r), bb = bottom(c + 1, r), cb = bottom(c + 1, r + 1), db = bottom(c, r + 1);
-            tri(db, bb, cb);
-            tri(db, ab, bb);
+            tri(ab, cb, db);
+            tri(ab, bb, cb);
         }
     // The walls, along the outline counter-clockwise seen from above: front, right, back, left.
     std::vector<std::array<unsigned, 2>> loop;

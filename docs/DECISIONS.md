@@ -702,6 +702,7 @@ heat relief), which the "export" option offered to the owner covers.
 **Decision.** "Save Surface As STL" in the 3D menu writes `Surface_<time>.stl` to the snapshot folder (the snapshot's
 status lines): a binary STL closed solid (`surfaceStl`: top surface two triangles a cell, walls, bottom; every edge
 shared by two triangles, faces outward) of the surface as shown (smooth or not, held, steady, the Z scale), 0.5 mm a
-pixel (128 x 96 mm for the P2) on a 2 mm base, the image's first row at the back.
+pixel between pixel centres (127.5 x 95.5 mm for the P2) on a 2 mm base, the image's first row at the back; each cell
+split as the drawn meshes split it; heights below 0 or not a number sit on the base.
 
 **Consequences.** About 10 MB for a 256 x 192 frame. No temperature reading changes.

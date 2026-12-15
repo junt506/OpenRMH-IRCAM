@@ -256,7 +256,8 @@ TEST_CASE("surface stl: a closed solid, the heights on top of the base") {
     const auto H = [&](unsigned c, unsigned r) { return double(heights[r * w + c]); };
     for (unsigned r = 0; r + 1 < h; r++)
         for (unsigned c = 0; c + 1 < w; c++)
-            want_volume += 0.125 * ((H(c, r + 1) + H(c + 1, r + 1) + H(c + 1, r)) / 3 + (H(c, r + 1) + H(c + 1, r) + H(c, r)) / 3);
+            // Split as the drawn meshes split a cell: (c, r) to (c + 1, r + 1) (review, 2026-12-15).
+            want_volume += 0.125 * ((H(c, r) + H(c, r + 1) + H(c + 1, r + 1)) / 3 + (H(c, r) + H(c + 1, r + 1) + H(c + 1, r)) / 3);
     CHECK(volume == doctest::Approx(want_volume));
     // Pixel (2, 2), height 5, is on the front row (y = 0) at x = 2 * 0.5.
     bool found = false;
@@ -268,4 +269,16 @@ TEST_CASE("surface stl: a closed solid, the heights on top of the base") {
     }
     CHECK(found);
     CHECK(surfaceStl({}, 0, 0, 0.5f, 2.0f).empty());
+    // A height below 0 (a pixel under the firmware's minimum) or not a number sits on the base, never through it.
+    const std::string low = surfaceStl({0, -3, 1, std::nanf(""), 1, 0}, 3, 2, 0.5f, 2.0f);
+    std::uint32_t n = 0;
+    std::memcpy(&n, low.data() + 80, 4);
+    for (std::uint32_t t = 0; t < n; t++) {
+        float v[12];
+        std::memcpy(v, low.data() + 84 + std::size_t(t) * 50, sizeof v);
+        for (int k = 0; k < 3; k++) {
+            CHECK(std::isfinite(v[5 + k * 3]));
+            CHECK((v[5 + k * 3] == 0.0f || v[5 + k * 3] >= 2.0f));
+        }
+    }
 }

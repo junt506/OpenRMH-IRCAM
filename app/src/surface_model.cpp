@@ -105,14 +105,11 @@ QByteArray SurfaceModel::stl() const {
     if (w < 2 || h < 2 || data_.raw.size() < std::size_t(w) * h) return {};
     const float panelMm = float(h) * kPixelMm;  // the mesh's panel height, in millimetres
     std::vector<float> heights(std::size_t(w) * h);
-    if (smooth_) {
-        const auto mesh = surfaceSmoothMesh(data_.rgb.data(), data_.raw.data(), w, h, data_.rawMax, data_.rawMin, panelMm, maxZHeight());
-        for (std::size_t i = 0; i < heights.size(); i++) heights[i] = -mesh[i * 9 + 2];
-    } else {
-        const float span = data_.rawMax - data_.rawMin;
-        const float scale = span > 0.0f ? 1.0f / (span * (1.0f / (panelMm * maxZHeight()))) : 0.0f;  // as surfaceMesh
-        for (std::size_t i = 0; i < heights.size(); i++) heights[i] = (float(data_.raw[i]) - data_.rawMin) * scale;
-    }
+    // Each pixel's drawn height (the classic quad's corner or the smoothed value), from the raw values alone.
+    for (unsigned y = 0; y < h; y++)
+        for (unsigned x = 0; x < w; x++)
+            heights[std::size_t(y) * w + x] =
+                -surfacePixelHeight(data_.raw.data(), w, h, x, y, data_.rawMax, data_.rawMin, panelMm, maxZHeight(), smooth_);
     const std::string out = surfaceStl(heights, w, h, kPixelMm, kBaseMm);
     return QByteArray(out.data(), qsizetype(out.size()));
 }

@@ -194,7 +194,7 @@ Item {
             MenuItem {
                 objectName: panel.menuName + "saveSurfaceStl"
                 text: "Save Surface As STL"
-                onTriggered: screen.captures.saveSurfaceStl(panel.surface.stl())
+                onTriggered: screen.captures.saveSurfaceStl(panel.surface ? panel.surface.stl() : new ArrayBuffer(0))
             }
             MenuSeparator {}
             Menu {
