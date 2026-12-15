@@ -585,6 +585,8 @@ Decision: ADR-036.
 - Max / min markers on the 3D surface (ADR-039), pinned to the edge with an arrow when off the view.
 - Fixes from earlier reviews (#63): a stale Ultra image after a stopped compare, the detector's marks at the int
   limit, a tracking-tile binding loop, the installer log kept by CI.
+- Steady Surface (ADR-040): heights averaged over recent frames, off by default.
+- Save Surface As STL (ADR-041): a closed solid of the shown surface in the snapshot folder.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)

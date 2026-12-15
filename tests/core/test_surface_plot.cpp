@@ -2,10 +2,15 @@
 // Copyright (c) 2026 qewave and contributors
 //
 // The 3D surface's mesh and matrices (surface design 2026-12-14), from src/RMH_OpenGL_SurfacePlot.h.
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <map>
+#include <string>
 #include <vector>
+
 
 #include "doctest.h"
 #include "ircam/surface_plot.h"
@@ -175,6 +180,107 @@ TEST_CASE("surface pick: a projected pixel centre picks that pixel back") {
     // A point beyond the mesh's edge (as if the surface went on).
     const auto c = apply(mvp, -width / 2 - 3 * qw, 0, 0);
     CHECK_FALSE(surfacePickPixel(mvp, c[0] / c[3], c[1] / c[3], c[2] / c[3] * 0.5f + 0.5f, w, h, panel).has_value());
+}
+
+// Review (2026-12-15): the range is averaged with the values, so averaged values stay inside it when the frame's own
+// range shrinks (a hot hand leaving); frames are identified: the same frame again does not advance the average, a frame
+// that does not follow the last starts it over.
+TEST_CASE("steady state: values stay in the averaged range; frames identified") {
+    SurfaceSteadyState st;
+    std::vector<std::uint16_t> v{2000, 1000, 1000, 1000};
+    float lo = 1000, hi = 2000;
+    double tlo = 20, thi = 34;
+    st.apply(v, lo, hi, tlo, thi, 1, 0.75f);
+    CHECK(v[0] == 2000);
+    v = {1000, 1000, 1000, 1005};  // the hand has gone: the frame's range is 1000..1010
+    lo = 1000;
+    hi = 1010;
+    tlo = 20;
+    thi = 20.2;
+    st.apply(v, lo, hi, tlo, thi, 2, 0.75f);
+    CHECK(v[0] == 1750);
+    CHECK(hi == doctest::Approx(0.75f * 2000 + 0.25f * 1010));
+    CHECK(float(v[0]) <= hi);
+    CHECK(thi == doctest::Approx(0.75 * 34 + 0.25 * 20.2));
+    // The same frame again: no step.
+    std::vector<std::uint16_t> again{1000, 1000, 1000, 1005};
+    float lo2 = 1000, hi2 = 1010;
+    double tlo2 = 20, thi2 = 20.2;
+    st.apply(again, lo2, hi2, tlo2, thi2, 2, 0.75f);
+    CHECK(again[0] == 1750);
+    // Not the next frame: starts over.
+    std::vector<std::uint16_t> later{1000, 1000, 1000, 1005};
+    float lo3 = 1000, hi3 = 1010;
+    double tlo3 = 20, thi3 = 20.2;
+    st.apply(later, lo3, hi3, tlo3, thi3, 9, 0.75f);
+    CHECK(later[0] == 1000);
+    CHECK(hi3 == doctest::Approx(1010.0f));
+}
+
+// Save Surface As STL (2026-12-15): a closed solid (top surface, walls, bottom) of a height grid, in millimetres,
+// binary STL. The image's first row at the back (+y), as seen from above.
+TEST_CASE("surface stl: a closed solid, the heights on top of the base") {
+    const unsigned w = 4, h = 3;
+    std::vector<float> heights{0, 1, 2, 3, 1, 2, 3, 4, 0, 0, 5, 0};
+    const std::string stl = surfaceStl(heights, w, h, 0.5f, 2.0f);
+    REQUIRE(stl.size() >= 84);
+    std::uint32_t count = 0;
+    std::memcpy(&count, stl.data() + 80, 4);
+    const std::uint32_t want = 4 * (w - 1) * (h - 1) + 4 * ((w - 1) + (h - 1));
+    CHECK(count == want);
+    REQUIRE(stl.size() == 84 + std::size_t(count) * 50);
+    // Every edge is shared by exactly two triangles (watertight); the top reaches base + the highest height.
+    std::map<std::array<float, 6>, int> edges;
+    float top = -1;
+    for (std::uint32_t t = 0; t < count; t++) {
+        float v[12];
+        std::memcpy(v, stl.data() + 84 + std::size_t(t) * 50, sizeof v);
+        for (int k = 0; k < 3; k++) top = std::max(top, v[3 + k * 3 + 2]);
+        for (int k = 0; k < 3; k++) {
+            std::array<float, 3> a{v[3 + k * 3], v[4 + k * 3], v[5 + k * 3]}, b{v[3 + (k + 1) % 3 * 3], v[4 + (k + 1) % 3 * 3], v[5 + (k + 1) % 3 * 3]};
+            if (b < a) std::swap(a, b);
+            edges[{a[0], a[1], a[2], b[0], b[1], b[2]}]++;
+        }
+    }
+    for (const auto& [e, n] : edges) CHECK(n == 2);
+    CHECK(top == doctest::Approx(2.0f + 5.0f));
+    // Every face outward: the signed volume is the solid's (the base, plus the heights over each triangle).
+    double volume = 0;
+    for (std::uint32_t t = 0; t < count; t++) {
+        float v[12];
+        std::memcpy(v, stl.data() + 84 + std::size_t(t) * 50, sizeof v);
+        const double ax = v[3], ay = v[4], az = v[5], bx = v[6], by = v[7], bz = v[8], cx = v[9], cy = v[10], cz = v[11];
+        volume += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6.0;
+    }
+    double want_volume = 2.0 * (w - 1) * 0.5 * (h - 1) * 0.5;
+    const auto H = [&](unsigned c, unsigned r) { return double(heights[r * w + c]); };
+    for (unsigned r = 0; r + 1 < h; r++)
+        for (unsigned c = 0; c + 1 < w; c++)
+            // Split as the drawn meshes split a cell: (c, r) to (c + 1, r + 1) (review, 2026-12-15).
+            want_volume += 0.125 * ((H(c, r) + H(c, r + 1) + H(c + 1, r + 1)) / 3 + (H(c, r) + H(c + 1, r + 1) + H(c + 1, r)) / 3);
+    CHECK(volume == doctest::Approx(want_volume));
+    // Pixel (2, 2), height 5, is on the front row (y = 0) at x = 2 * 0.5.
+    bool found = false;
+    for (std::uint32_t t = 0; t < count && !found; t++) {
+        float v[12];
+        std::memcpy(v, stl.data() + 84 + std::size_t(t) * 50, sizeof v);
+        for (int k = 0; k < 3; k++)
+            found = found || (v[3 + k * 3] == doctest::Approx(1.0f) && v[4 + k * 3] == doctest::Approx(0.0f) && v[5 + k * 3] == doctest::Approx(7.0f));
+    }
+    CHECK(found);
+    CHECK(surfaceStl({}, 0, 0, 0.5f, 2.0f).empty());
+    // A height below 0 (a pixel under the firmware's minimum) or not a number sits on the base, never through it.
+    const std::string low = surfaceStl({0, -3, 1, std::nanf(""), 1, 0}, 3, 2, 0.5f, 2.0f);
+    std::uint32_t n = 0;
+    std::memcpy(&n, low.data() + 80, 4);
+    for (std::uint32_t t = 0; t < n; t++) {
+        float v[12];
+        std::memcpy(v, low.data() + 84 + std::size_t(t) * 50, sizeof v);
+        for (int k = 0; k < 3; k++) {
+            CHECK(std::isfinite(v[5 + k * 3]));
+            CHECK((v[5 + k * 3] == 0.0f || v[5 + k * 3] >= 2.0f));
+        }
+    }
 }
 
 // Max / min markers (2026-12-15): a pixel at its drawn height, projected to the item; picking there gives it back.

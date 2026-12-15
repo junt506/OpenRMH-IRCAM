@@ -227,6 +227,16 @@ Item {
                 }
             }
             MenuItem {
+                objectName: panel.menuName + "steadySurface"
+                text: "Steady Surface"
+                checkable: true
+                checked: panel.surface ? panel.surface.steady : false
+                onTriggered: {
+                    panel.surface.steady = !panel.surface.steady;
+                    checked = Qt.binding(() => panel.surface ? panel.surface.steady : false);  // a click toggled it too
+                }
+            }
+            MenuItem {
                 objectName: panel.menuName + "showMarkers"
                 text: "Show Max / Min Markers"
                 checkable: true
@@ -270,6 +280,11 @@ Item {
                 text: "Save Snapshot"
                 // A grab that cannot start (the window not shown) still gives the original's error line.
                 onTriggered: if (!view.grabToImage((result) => screen.captures.saveSnapshotImage(result.image))) screen.captures.saveSnapshotImage(undefined)
+            }
+            MenuItem {
+                objectName: panel.menuName + "saveSurfaceStl"
+                text: "Save Surface As STL"
+                onTriggered: screen.captures.saveSurfaceStl(panel.surface ? panel.surface.stl() : new ArrayBuffer(0))
             }
             MenuSeparator {}
             Menu {
