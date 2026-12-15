@@ -4,10 +4,13 @@
 Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file after every commit.
 
 ## Current
-- **Phase:** 4 — Qt application, parity (Phases 2–3 complete except hardware-only items)
-- **Step:** 4.4 MainGUI layout + LiveViewStream elements (spots/lines/ROIs, colour bar widget, crosshairs), per PARITY. Owner is buying hub-free cables (test 5/5 on port 7-2 when they arrive)
-- **Waiting on owner:** nothing (owner OK'd fixtures; the shutter clicks at plug-in, at stream start and at random).
-- **Done:** HC-0 and HC-1 **passed** on the desktop (2026-12-09) — `docs/port/HC-0.md`, `docs/port/HC-1.md`.
+- **Phase:** release (owner's plan, 2026-12-15): the owner runs the deep test (HARDWARE_TEST_REQUEST §§0–14, which
+  covers HC-2 and HC-6) while the release work goes on: Windows installer for the new app, manual / README /
+  CHANGELOG / NOTICE (Phase 10 docs). Then fixes from the owner's feedback, then the tag `v4.0.0-qewave.1`.
+- **Decided by default (owner did not choose):** keep the original's emissivity maths; version name
+  `v4.0.0-qewave.1`. Optional items (Phase 5 physics, Phase 6 P2 controls, Phase 7 polish, AppImage, Phase 9) wait.
+- **Waiting on owner:** the deep test results.
+- **Done:** parity 370 of 370; HC-0 and HC-1 passed (2026-12-09).
 
 ## Phase status
 
@@ -15,13 +18,13 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 |---|---|---|
 | 0 Bootstrap | ✔ done (HC-0 passed) | see below |
 | 1 Core extraction | ✔ done (PR #8) | 1.1–1.7 (skeleton, image processing, formats, live logic, RAW recordings, reference pools 5/6 + fuzzing, status messages); exit check in 1.7 |
-| 2 Camera backends + replay | in progress | 2.1 interface, V4L2, synthetic, replay, doctor, capture, hot-plug (PR #9); 2.2 profiles; HC-1 |
+| 2 Camera backends + replay | ✔ done (HC-1 passed) | 2.1 interface, V4L2, synthetic, replay, doctor, capture, hot-plug (PR #9); 2.2 profiles; HC-1 |
 | 3 Renderer | ✔ done | palette path bit-exact on GPU, upscalers, colour bar / histogram / 2D plot models; zoom window and surface plot are rebuilt in Phase 4 |
-| 4 Qt parity | in progress | 4.1 live pipeline; HC-2 |
+| 4 Qt parity | ✔ done (370 of 370), HC-2 pending | owner's deep test |
 | 5 Physics | — | HC-3 |
 | 6 P2 vendor controls | — | HC-4 |
 | 7 Smoothness + zoom | — | HC-5 |
-| 8 Packaging | — | HC-6 |
+| 8 Packaging | in progress | RPM, camera access done; Windows installer; HC-6 pending |
 | 9 Extras | — | |
 | 10 Replace legacy, release | — | |
 
