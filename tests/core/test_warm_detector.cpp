@@ -434,3 +434,28 @@ TEST_CASE("detector: the visit marks start over at the limit") {
     }
     CHECK(old.smallestMarkForTest() > 0);
 }
+
+// Owner, 2026-12-15: tracking "wants to point to things that are irrelevant". A recording of the owner's arm showed a
+// second target beside it: the faintly warm band next to it (21.4 against the arm's 27 degC). A target much less warm
+// (under kHaloShare of the warmth) right beside a warmer one (within half its size) is that one's halo: warmed air, a
+// warmed cushion, a reflection. It is not reported; a weak target on its own, or two alike side by side, still are.
+TEST_CASE("detector: a faint halo beside a warm target is not a target of its own") {
+    Scene s(19.5f);
+    s.disc(200, 110, 22, 27.0f);  // an arm
+    for (std::uint32_t y = 90; y < 170; y++)
+        for (std::uint32_t x = 150; x < 168; x++) s.t[std::size_t(y) * W + x] = 21.4f + s.noise(s.rng);  // the band beside it
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    CHECK(std::abs(objects[0].cx - 200) < 3);
+}
+
+TEST_CASE("detector: a faint target on its own, and two alike side by side, are kept") {
+    Scene s(19.5f);
+    s.disc(40, 40, 8, 21.5f);    // faint, far from anything
+    s.disc(170, 120, 14, 30.0f); // two alike, side by side
+    s.disc(215, 120, 14, 29.0f);
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+    CHECK(objects.size() == 3);
+}

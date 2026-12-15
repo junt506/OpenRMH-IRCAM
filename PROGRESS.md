@@ -586,6 +586,10 @@ Decision: ADR-036.
 - Fixes from earlier reviews (#63): a stale Ultra image after a stopped compare, the detector's marks at the int
   limit, a tracking-tile binding loop, the installer log kept by CI.
 
+### Tracking halos (2026-12-15, branch `port/tracking-halo`)
+- The owner's recording showed a faint warm band beside the arm tracked as a second target; a much less warm object
+  right beside a warmer one is now its halo, not a target (ADR-042).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

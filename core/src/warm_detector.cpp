@@ -18,7 +18,9 @@ constexpr double kStretch = 1.5;          // a whole object (hotter parts at its
 constexpr double kHardShare = 0.90;       // ... but never fill more of the frame than this
 constexpr int kOutline = 8;               // pixels: a hotter part this close to a region's outer edge is part of it
 constexpr int kRingFrom = 2, kRingTo = 5; // the ring outside a region (pixels away), past the optics' blur
-constexpr double kTypical = 0.90;         // the share of an object's pixels at or under its "typical" temperature
+constexpr double kTypical = 0.90;
+constexpr double kHaloShare = 0.35;       // a halo: under this share of a neighbour's warmth ...
+constexpr double kHaloReach = 0.5;        // ... within this share of the neighbour's box diagonal of it         // the share of an object's pixels at or under its "typical" temperature
 
 // A new visit mark: one more, or, at the int limit, 1 again with the array cleared (it only ever counts up).
 int nextMark(int& mark, std::vector<int>& marks) {
@@ -391,6 +393,21 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
         core(t, room + kCoreShare * (peak - room), o);
         out.push_back(o);
     }
+    // Halos: an object much less warm than one right beside it (warmed air, a warmed cushion, a reflection) is that
+    // one's halo, not a target of its own.
+    std::vector<char> halo(out.size(), 0);
+    for (std::size_t a = 0; a < out.size(); a++)
+        for (std::size_t b = 0; b < out.size() && !halo[a]; b++) {
+            const WarmObject &weak = out[a], &strong = out[b];
+            if (a == b || weak.warmth >= kHaloShare * strong.warmth) continue;
+            const int dx = std::max({0, strong.x - (weak.x + weak.w), weak.x - (strong.x + strong.w)});
+            const int dy = std::max({0, strong.y - (weak.y + weak.h), weak.y - (strong.y + strong.h)});
+            halo[a] = std::hypot(double(dx), double(dy)) <= kHaloReach * std::hypot(double(strong.w), double(strong.h));
+        }
+    std::size_t kept = 0;
+    for (std::size_t a = 0; a < out.size(); a++)
+        if (!halo[a]) out[kept++] = out[a];
+    out.resize(kept);
     return out;
 }
 

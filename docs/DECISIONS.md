@@ -692,3 +692,17 @@ drawn over the surface (not hidden behind hills).
 
 **Consequences.** No temperature reading changes. The test hovers the MAX marker and checks the read-out picks the
 hottest pixel (±2), tying the markers, the pick and the read-out together.
+
+## ADR-042 — Halos are not targets (2026-12-15)
+
+**Context.** Owner: tracking "wants to point to things that are irrelevant". On the owner's own recording (hc1, an arm
+at the frame's edge) All mode showed two targets: the arm (27.0 °C) and the faintly warm band beside it (21.4 °C, about
+2 °C over the room), a halo: warmed air, a warmed cushion or a reflection next to a warm thing. Thermal scenes have them
+around every person.
+
+**Decision.** The detector drops an object whose warmth (its peak over the room) is under 35 % of a neighbour's when
+its box lies within half that neighbour's box diagonal of it. A faint object on its own, or two of similar warmth side
+by side (two people), are kept. It applies to every mode and preset.
+
+**Consequences.** On the recording, one target (the arm). A cool person right beside a much warmer one (under 35 % of
+its warmth) would be dropped too; the sensitivity slider does not change that. No temperature reading changes.
