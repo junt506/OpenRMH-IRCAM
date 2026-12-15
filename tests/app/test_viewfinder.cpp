@@ -2820,10 +2820,15 @@ private slots:
         const QPoint c = view->mapToScene(QPointF(view->width() / 2, view->height() / 2)).toPoint();
         QTest::mouseMove(app.window(), c - QPoint(5, 5));
         QTest::mouseMove(app.window(), c);
-        QTRY_VERIFY_WITH_TIMEOUT(!readout->property("text").toString().isEmpty(), 3000);
+        // The middle of the image (a pick from where the mouse was before may come first).
+        const auto inMiddle = [&] {
+            const QPoint p = view->property("pickedPixel").toPoint();
+            return p.x() > 64 && p.x() < 192 && p.y() > 48 && p.y() < 144;
+        };
+        QTRY_VERIFY2_WITH_TIMEOUT(inMiddle(), qPrintable(QStringLiteral("%1,%2").arg(view->property("pickedPixel").toPoint().x())
+                                                              .arg(view->property("pickedPixel").toPoint().y())), 3000);
         const QPoint picked = view->property("pickedPixel").toPoint();
-        QVERIFY2(picked.x() > 64 && picked.x() < 192 && picked.y() > 48 && picked.y() < 144,
-                 qPrintable(QStringLiteral("%1,%2").arg(picked.x()).arg(picked.y())));  // the middle of the image
+        QTRY_VERIFY(!readout->property("text").toString().isEmpty());
         QCOMPARE(readout->property("text").toString(), app.surface().readout(picked.x(), picked.y()));
         // The image's top rows are at the top (the original's view): higher on the screen, a lower row.
         QTest::mouseMove(app.window(), view->mapToScene(QPointF(view->width() / 2, view->height() * 0.3)).toPoint());
