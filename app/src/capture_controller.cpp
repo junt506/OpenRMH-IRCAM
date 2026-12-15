@@ -378,7 +378,7 @@ void CaptureController::onFrame() {
         });
         return;
     }
-    const QImage image = cleanPicture(session_->ultraResolution());  // PrecessedUltraResolutionImage while on
+    const QImage image = cleanPicture(recUltra_);  // PrecessedUltraResolutionImage while on (as at the start)
     if (!image.isNull()) writeVideoFrame(image);
 }
 
@@ -431,6 +431,7 @@ void CaptureController::startRecording() {
     recording_ = true;
     recFps_ = recordingFps_;
     recView_ = recordedView_;
+    recUltra_ = session_->ultraResolution();  // the video's size is fixed at the start
     recBar_ = includeColourBar_;
     rawOpen_ = raw_ != nullptr;
     frameCounter_ = 0;

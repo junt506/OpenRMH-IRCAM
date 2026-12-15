@@ -22,6 +22,7 @@ Item {
     property TrackingModel tracking
     property ViewOptions options
     signal screenChosen(string name)
+    signal popOutRequested(string name)  // "live" or "settings": into its own window, or that window brought forward
 
     function toggle() { if (docked) return; open = !open; if (open) hide.restart(); }
 
@@ -119,11 +120,7 @@ Item {
                         text: "POP OUT"
                         font.family: Theme.labelFont
                         font.pixelSize: 11
-                        onClicked: {
-                            if (!rail.options) return;
-                            if (entry.modelData.name === "live") rail.options.liveUndocked = true;
-                            else rail.options.settingsUndocked = true;
-                        }
+                        onClicked: rail.popOutRequested(entry.modelData.name)
                     }
                 }
             }

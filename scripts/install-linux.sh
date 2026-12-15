@@ -45,10 +45,18 @@ if (( ${#missing[@]} )); then
     exit 1
 fi
 
-echo "Building (release)... the first time takes a few minutes."
 cd "$ROOT"
-cmake --preset linux-gcc-release >/dev/null
-cmake --build --preset linux-gcc-release --target ircam-viewfinder
+# The compiler's output (it includes harmless warnings from the original's code) goes to a log; shown when it fails.
+LOG="$ROOT/build/install-linux.log"
+mkdir -p "$ROOT/build"
+echo "Building (release)... the first time takes a few minutes. Details: $LOG"
+if ! { cmake --preset linux-gcc-release && cmake --build --preset linux-gcc-release --target ircam-viewfinder; } >"$LOG" 2>&1; then
+    echo
+    echo "The build failed. The end of $LOG:"
+    echo
+    tail -n 40 "$LOG"
+    exit 1
+fi
 BUILT="$ROOT/build/linux-gcc-release/app/quick/ircam-viewfinder"
 [[ -x "$BUILT" ]] || { echo "The build did not produce $BUILT"; exit 1; }
 

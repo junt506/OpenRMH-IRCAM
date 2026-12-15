@@ -397,6 +397,90 @@ private slots:
         s.close();
     }
 
+    // Polish (2026-12-14).
+    void aDisconnectClearsTheBusyBorders() {
+        LiveSession s;
+        StatusLog log;
+        CalibrationController c(&s, &log);
+        open(s, kT2SPlus);
+        c.toggleRange();
+        QVERIFY(c.rangeSwitching());
+        s.close();
+        QVERIFY(!c.rangeSwitching() && !c.calibrating());  // at once, not 5 s later
+        const Opened o = open(s, kT2SPlus);
+        c.calibrate();  // the new camera is not kept waiting
+        QCOMPARE(*o.calibrations, 1);
+        s.close();
+    }
+
+    void aStaleTimerLeavesTheNewCameraBusy() {  // final review: the old connection's wait must not end the new one's
+        LiveSession s;
+        StatusLog log;
+        CalibrationController c(&s, &log);
+        open(s, kP3);
+        c.toggleRange();  // 5 s ready time
+        s.close();
+        Opened o = open(s, kP3);
+        QTest::qWait(1000);
+        c.toggleRange();  // the new camera's switch, started 1 s later
+        QVERIFY(c.rangeSwitching());
+        QTest::qWait(4300);  // past the old switch's 5 s, before the new one's
+        QVERIFY(c.rangeSwitching());
+        const auto sent = o.ranges->size();
+        c.toggleRange();  // still refused
+        QCOMPARE(o.ranges->size(), sent);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.rangeSwitching(), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.calibrating(), 3000);
+        // The same for a calibration (500 + 850 ms).
+        c.calibrate();
+        s.close();
+        o = open(s, kP3);
+        QTest::qWait(700);
+        c.calibrate();
+        QVERIFY(c.calibrating());
+        QTest::qWait(800);  // past the old one's 1350 ms, before the new one's
+        QVERIFY(c.calibrating());
+        QTRY_VERIFY_WITH_TIMEOUT(!c.calibrating(), 2000);
+        s.close();
+    }
+
+    void automaticCalibrationWarnsOnce() {  // a camera without the command: one warning, not one every 2 s
+        LiveSession s;
+        StatusLog log;
+        CalibrationController c(&s, &log);
+        open(s, kT2SPlus, ControlResult::NotSupported);
+        QTRY_VERIFY_WITH_TIMEOUT(s.framesProcessed() >= 1, 5000);
+        c.toggleDriftCalibration();
+        c.toggleAutoShutter();
+        s.setRunning(false);
+        QTest::qWait(100);
+        s.pipeline()->camera()->temp_fpa = s.calibrationDetectorTemperature() - 3.0;
+        const auto warnings = [&] { return texts(log).count(kNotSupported); };
+        for (int i = 0; i < 4; i++) { c.driftTick(); c.autoTick(); }
+        QCOMPARE(warnings(), 1);
+        c.calibrate();  // Q: always answered
+        QCOMPARE(warnings(), 2);
+        s.close();
+        open(s, kT2SPlus, ControlResult::NotSupported);  // another connection: told again once
+        c.toggleAutoShutter();
+        c.autoTick();
+        c.autoTick();
+        QCOMPARE(warnings(), 3);
+        s.close();
+    }
+
+    void aFileIsClosedWithoutTheCameraLine() {  // HandleSellectedDeviceOrModeChange: the line when ConnectedFlag only
+        LiveSession s;
+        StatusLog log;
+        ircam::app::SourceCatalog sources;
+        QVERIFY(sources.openFile(QStringLiteral(IRCAM_FIXTURE_DIR "/thermal-master-p2/2026-12-09-room-hc1/snapshot.png"), &s, &log));
+        QTRY_VERIFY(s.isOpen());
+        const auto before = log.lines().size();
+        sources.disconnectFrom(&s, &log);
+        QVERIFY(!s.isOpen());
+        QCOMPARE(log.lines().size(), before);
+    }
+
     void theSensorDriftIsAReading() {  // _2DPlotDataSource_ThermalSensorDrift / SensorTemperatureCalDrift
         LiveSession s;
         StatusLog log;

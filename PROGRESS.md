@@ -559,6 +559,17 @@ Decision: ADR-036.
 - **Parity map: 370 of 370 wirings ported.** Every button, menu, hotkey and handler of the original has its place.
 - **Next:** hardware checkpoints (HARDWARE_TEST_REQUEST §§6–12), the deferred minors, packaging (Phase 8).
 
+### Laptop install and polish (2026-12-14, PRs #56–#60)
+- **The owner installed and ran the viewer on the laptop** (`scripts/install-linux.sh`, docs/LINUX.md): the P2 at
+  25 FPS, no lost frames. Their report led to: tracking links that start on the target with numbered outlines and a
+  panel clear of the window's edge (#59); the installer's build output kept in `build/install-linux.log` (#60).
+- Polish (#60): POP OUT raises an open pop-out; Tab in the live pop-out; calibration borders cleared on disconnect
+  and a stale wait never ends a new camera's operation; one "not supported" per connection for the automatic
+  calibrations; no camera line when a file is closed; the drift set point's 3 decimals; one Ultra Resolution image
+  per frame for all views; recordings keep the size they started with.
+- **Next:** the owner's answer on the 3D view (what it is for: heights in °C, a fixed range, hover read-out, smooth
+  surface, export); HARDWARE_TEST_REQUEST on the laptop.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

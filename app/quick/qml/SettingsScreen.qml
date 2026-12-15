@@ -459,11 +459,12 @@ Rectangle {
                     }
                     DecimalSpin {
                         objectName: "settings.driftSetPoint"
-                        from: 5
-                        to: 100000
-                        stepSize: 50
+                        decimals: 3  // SensorDriftCalUpDown: DecimalPlaces 3, 0.05-1000, step 0.5
+                        from: 50
+                        to: 1000000
+                        stepSize: 500
                         width: 140
-                        value: calibrationColumn.cal ? Math.round(calibrationColumn.cal.driftSetPoint * 100) : 100
+                        value: calibrationColumn.cal ? Math.round(calibrationColumn.cal.driftSetPoint * 1000) : 1000
                         onCommitted: (v) => calibrationColumn.cal.driftSetPoint = v
                     }
                 }
@@ -617,27 +618,31 @@ Rectangle {
             component DecimalSpin: SpinBox {
                 id: decimal
                 property string suffix: ""
+                property int decimals: 2  // value = number x 10^decimals
+                readonly property real scale: Math.pow(10, decimals)
                 signal committed(real v)
                 readonly property bool typing: contentItem ? contentItem.activeFocus : false
                 function parse(t) {
                     const n = parseFloat(String(t).replace(",", ".").replace(/[^0-9.\-]/g, ""))
-                    return isNaN(n) ? NaN : Math.round(n * 100)
+                    return isNaN(n) ? NaN : Math.round(n * decimal.scale)
                 }
-                readonly property var formatted: (v, locale) => (v / 100).toFixed(2) + suffix
+                readonly property var formatted: (v, locale) => (v / decimal.scale).toFixed(decimal.decimals) + suffix
                 readonly property var keepTyped: (v, locale) => decimal.parse(contentItem.text) === v ? contentItem.text : formatted(v, locale)
                 editable: true
-                validator: RegularExpressionValidator { regularExpression: /^\s*-?\d*([.,]\d{0,2})?\s*s?\s*$/ }
+                validator: RegularExpressionValidator {
+                    regularExpression: new RegExp("^\\s*-?\\d*([.,]\\d{0," + decimal.decimals + "})?\\s*s?\\s*$")
+                }
                 textFromValue: typing ? keepTyped : formatted
                 valueFromText: (t, locale) => {
                     const n = decimal.parse(t)
                     return isNaN(n) ? value : n
                 }
-                onValueModified: if (!typing || contentItem.text === formatted(value, locale)) committed(value / 100)
+                onValueModified: if (!typing || contentItem.text === formatted(value, locale)) committed(value / scale)
                 Connections {
                     target: decimal.contentItem
                     function onEditingFinished() {
                         const n = decimal.parse(decimal.contentItem.text)
-                        if (!isNaN(n)) decimal.committed(Math.min(Math.max(n, decimal.from), decimal.to) / 100)
+                        if (!isNaN(n)) decimal.committed(Math.min(Math.max(n, decimal.from), decimal.to) / decimal.scale)
                     }
                 }
             }

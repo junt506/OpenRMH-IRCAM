@@ -1300,6 +1300,24 @@ private slots:
         app.session().close();
     }
 
+    void ultraImageMadeOncePerFrame() {  // shared by the live view, the zoom window and the tiles (polish 2026-12-14)
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        app.tracking().setEnabled(true);
+        app.tracking().setTestTracks(testTracks(4));
+        app.session().setSplitView(true);
+        QVERIFY(app.session().ultraResolution());
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 10, 5000);
+        app.tracking().setTestTracks(testTracks(4));
+        QTest::qWait(500);
+        const auto frames = app.session().framesProcessed();
+        const auto made = app.session().ultraImagesMade();
+        QVERIFY2(made > 0 && made <= frames + 1, qPrintable(QStringLiteral("%1 2x images for %2 frames").arg(made).arg(frames)));
+        app.session().close();
+    }
+
     void dragASpotAtNinetyDegrees() {
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");
@@ -2934,6 +2952,12 @@ private slots:
         auto* drift = find<QQuickItem>(app, "settings.driftSetPoint");
         QVERIFY(QMetaObject::invokeMethod(drift, "committed", Q_ARG(double, 2.5)));
         QCOMPARE(app.calibration().driftSetPoint(), 2.5);
+        // Three decimals, as the original's SensorDriftCalUpDown (DecimalPlaces = 3).
+        auto* driftText = drift->property("contentItem").value<QQuickItem*>();
+        QVERIFY(driftText);
+        driftText->setProperty("text", QStringLiteral("0.125"));
+        QVERIFY(QMetaObject::invokeMethod(driftText, "editingFinished"));
+        QCOMPARE(app.calibration().driftSetPoint(), 0.125);
         auto* read = find<QQuickItem>(app, "settings.readInternalTemps");
         QVERIFY(QMetaObject::invokeMethod(read, "clicked"));
         QTRY_COMPARE(find<QQuickItem>(app, "settings.detectorTemp")->property("text").toString(), QStringLiteral("Camera Detector: 1.000°C"));
@@ -3047,6 +3071,45 @@ private slots:
         QVERIFY(railOnTop());
         app.session().close();
         QSettings().remove(QStringLiteral("captures"));
+    }
+
+    // Polish (2026-12-14): POP OUT brings an already popped-out window forward; Tab moves focus in the live pop-out.
+    void popOutRaisesAnOpenWindow() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.viewOptions().setLiveUndocked(true);
+        auto* popOut = app.window()->findChild<QQuickWindow*>(QStringLiteral("liveWindow"));
+        QTRY_VERIFY(popOut && popOut->isVisible());
+        QVERIFY(QTest::qWaitForWindowExposed(popOut));
+        app.window()->requestActivate();
+        QTRY_VERIFY(app.window()->isActive());
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "screen.live.undock"), "clicked"));
+        QTRY_VERIFY(popOut->isActive());  // brought forward, not left behind the main window
+        app.viewOptions().setLiveUndocked(false);
+    }
+
+    void tabInTheLivePopOut() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);  // its panel has controls to move between
+        app.viewOptions().setLiveUndocked(true);
+        auto* popOut = app.window()->findChild<QQuickWindow*>(QStringLiteral("liveWindow"));
+        QTRY_VERIFY(popOut && popOut->isVisible());
+        QVERIFY(QTest::qWaitForWindowExposed(popOut));
+        popOut->requestActivate();
+        QTRY_VERIFY(popOut->isActive());
+        // A Repeater's delegate: found through the pop-out's own item tree.
+        QQuickItem* first = nullptr;
+        QTRY_VERIFY((first = findItem(popOut->contentItem(), QStringLiteral("trackingPanel.mode.hottest"))) != nullptr);
+        QTRY_VERIFY(first && first->isVisible());
+        first->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(first->hasActiveFocus());
+        QTest::keyClick(popOut, Qt::Key_Tab);
+        QTRY_VERIFY(!first->hasActiveFocus() && popOut->activeFocusItem() != nullptr);  // moved on, not swallowed
+        app.viewOptions().setLiveUndocked(false);
+        app.session().close();
     }
 
     void settingsPopOutAndDock() {  // ThermalCAMUndockButton_Click, ThermalCameraGUI_FormClosing
