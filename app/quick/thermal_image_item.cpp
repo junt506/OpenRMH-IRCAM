@@ -152,14 +152,17 @@ void ThermalImageItem::setSession(LiveSession* session) {
         connect(session_, &LiveSession::frameProcessed, this, [this] {
             update();
             emit imageRectChanged();
+            checkFrameSize();
         });
         connect(session_, &LiveSession::stateChanged, this, [this] {
             update();
             emit imageRectChanged();
+            checkFrameSize();
         });
     }
     emit sessionChanged();
     emit imageRectChanged();
+    checkFrameSize();
     update();
 }
 
@@ -247,6 +250,13 @@ QPointF ThermalImageItem::itemToImage(double x, double y) const {
     if (shown.isEmpty() || r.width() <= 0 || r.height() <= 0) return {x, y};
     const QPointF q = viewToFrame(QPointF((x - r.x()) / r.width(), (y - r.y()) / r.height()), rotation());
     return {shown.x() + q.x() * shown.width(), shown.y() + q.y() * shown.height()};
+}
+
+void ThermalImageItem::checkFrameSize() {
+    const QSize now = frameSize();
+    if (now == notifiedFrame_) return;
+    notifiedFrame_ = now;
+    emit frameSizeChanged();
 }
 
 QSize ThermalImageItem::frameSize() const {

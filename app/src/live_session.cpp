@@ -283,6 +283,7 @@ void LiveSession::setCompareOriginal(bool on) {
     // Stopped: process the frozen frame again, so the comparison shows at once (the same frame: the same readings).
     if (!running_ && pipeline_ && !lastCameraFrame_.empty()) {
         pipeline_->process(lastCameraFrame_, effectiveSettings());
+        reprocessed_++;  // the same frame, processed again: a new Ultra Resolution image
         emit frameProcessed();
     }
     emit stateChanged();
@@ -292,10 +293,11 @@ std::vector<std::uint16_t> LiveSession::ultraGray() {
     std::lock_guard lock(ultraMutex_);
     const LiveFrame* f = lastFrame();
     if (!f) return {};
-    if (ultraFor_ != std::uint64_t(processed_) || ultraGen_ != std::uint64_t(generation_)) {
+    if (ultraFor_ != std::uint64_t(processed_) || ultraGen_ != std::uint64_t(generation_) || ultraRe_ != reprocessed_) {
         ultraGray_ = ultraResolutionGray(f->agc, f->width, f->height);
         ultraFor_ = std::uint64_t(processed_);
         ultraGen_ = std::uint64_t(generation_);
+        ultraRe_ = reprocessed_;
         ultraMade_++;
     }
     return ultraGray_;
