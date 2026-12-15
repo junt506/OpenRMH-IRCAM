@@ -775,3 +775,22 @@ notice only says to replug the camera.
 
 **Consequences.** The test runs the generated script as the user against a temporary path (udevadm stubbed) and
 compares the written file with the shipped rule byte for byte; pkexec itself never runs in tests.
+## ADR-046 — The Windows installer of the Qt viewer (Phase 8) (2026-12-15)
+
+**Context.** Handover §13 Phase 8.2: "Windows: new app installer next to the legacy one". CI built the Qt viewer on
+Windows (windows-msvc) but nothing packaged it, and the exe was a console program.
+
+**Decision.** `packaging/windows/stage.ps1` copies `ircam-viewfinder.exe` into `dist-qt\` and runs `windeployqt
+--release --qmldir app/quick/qml --compiler-runtime --no-translations` (the Qt DLLs, the QML modules the viewer
+imports, the plugins, `vc_redist.x64.exe`), then the manual (when built), LICENSE, NOTICE and the licences (Qt's
+LGPL-3.0 and GPL-3.0 texts from `packaging/windows/licenses/`, directshow_camera, stb, nlohmann/json).
+`packaging/windows/openrmh-ircam.iss` (Inno Setup 6): its own AppId, `Program Files\OpenRMH-IRCAM 4`, Start-menu
+"IRCAM Thermal Viewer", runs the redistributable quietly; the original's `installer/setup.iss` is unchanged. On
+Windows the viewer is a windowed program (WIN32_EXECUTABLE) with the author's icon. CI (windows-msvc): stage, start
+the staged program for 10 s (offscreen; a missing DLL or QML module fails the job), build the installer, keep it as
+the artifact `OpenRMH-IRCAM-4-windows-installer`.
+
+**Consequences.** Nobody has run the viewer on a real Windows PC with a camera yet: HARDWARE_TEST_REQUEST §15 asks
+the owner to. GitHub's Windows runners have no OpenGL 3.3, so the CI start check proves the files are complete,
+not that the picture draws. Releases attach the installer once Phase 10 tags one.
+

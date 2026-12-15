@@ -24,7 +24,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | 5 Physics | — | HC-3 |
 | 6 P2 vendor controls | — | HC-4 |
 | 7 Smoothness + zoom | — | HC-5 |
-| 8 Packaging | in progress | RPM, camera access done; Windows installer; HC-6 pending |
+| 8 Packaging | in progress | RPM, camera access, Windows installer done; AppImage later; HC-6 pending |
 | 9 Extras | — | |
 | 10 Replace legacy, release | — | |
 
@@ -617,3 +617,9 @@ Decision: ADR-036.
 
 ## Blocked
 - Anything needing Qt/OpenCV/libusb/v4l2 locally (Phases 2–4 builds) until HC-0 packages are installed; CI can build meanwhile.
+
+### Phase 8 step 3: the Windows installer (2026-12-15, branch `port/8-windows-installer`)
+- `packaging/windows/`: stage.ps1 (windeployqt), openrmh-ircam.iss (Inno Setup, next to the original's installer),
+  the icon, Qt's licence texts. CI builds the installer and checks the staged program starts. ADR-046.
+- HARDWARE_TEST_REQUEST §15: the owner installs it on the Windows PC.
+

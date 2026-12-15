@@ -84,6 +84,32 @@ jobs:
         # The GUI tests need OpenGL 3.3, which these runners lack; they run on Fedora under Xvfb. The session and
         # tracker-motion tests need no GL and run here too.
         run: ctest --preset windows-msvc-release --output-on-failure -E "^app[.](live_view|viewfinder)$"
+      # The installer for the Qt viewer (ADR-046): stage it with windeployqt, check the staged program starts (no
+      # missing DLL or QML module), build the Inno Setup installer and keep it as an artifact.
+      - name: Stage the viewer
+        shell: pwsh
+        run: ./packaging/windows/stage.ps1 -BuildDir build/windows-msvc-release -OutDir dist-qt
+      - name: The staged viewer starts
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_OPENGL = "software"
+          $p = Start-Process -FilePath dist-qt/ircam-viewfinder.exe -PassThru -RedirectStandardError viewfinder-err.txt -RedirectStandardOutput viewfinder-out.txt
+          Start-Sleep -Seconds 10
+          $code = if ($p.HasExited) { $p.ExitCode } else { $null }
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          Get-Content viewfinder-err.txt, viewfinder-out.txt -ErrorAction SilentlyContinue
+          if ($code -eq -1073741515 -or $code -eq -1073741511) { throw "a DLL is missing or does not match (exit $code)" }
+          if (Select-String -Path viewfinder-err.txt -Pattern 'is not installed|Cannot load library|could not find the Qt platform plugin|module .* not found' -Quiet) { throw "a Qt module or plugin is missing" }
+          Write-Host "exit code: $code (null: still running after 10 s)"
+      - name: Build the installer
+        shell: pwsh
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\openrmh-ircam.iss "/DAppVersion=4.0.0-dev"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenRMH-IRCAM-4-windows-installer
+          path: installer-out/
+          if-no-files-found: error
       - name: Plot tests, verbose (when the tests fail)
         if: failure()
         shell: bash

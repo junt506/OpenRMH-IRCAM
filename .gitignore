@@ -71,3 +71,6 @@ cable/
 
 # Brainstorm mockups (local)
 .superpowers/
+# The Windows installer of the Qt viewer (packaging/windows)
+dist-qt/
+installer-out/
