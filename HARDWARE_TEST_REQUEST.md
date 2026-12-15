@@ -119,6 +119,12 @@ Rail → **3D SURFACE**: the live picture as a landscape, warm areas raised. Lef
 right drag turns it, the wheel zooms. Right click (without dragging): try Line Mode, Surface Z Height Scale → +60%,
 Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder).
 
+- **New:** the surface is smooth and shaded (right click → Smooth Surface off gives the old blocky look back).
+  Right click → Polygon Mode → **Point Mode**, then Point Mode Size → Size: 3: you should see the picture as a cloud
+  of dots. Tell me if it is empty.
+- **Tracking (new aim):** TRACK, then HOTTEST with you in view: the dot should sit on your face (the hottest part),
+  not your shoulder, and the side tile should be clearly zoomed in on it.
+
 ## 13. About, Ultra Resolution, calibration and pop-outs (≈ 8 min)
 
 - The splash shows for 3 s at start; rail → **ABOUT**: the picture and links; **USER GUIDE** opens the manual, or

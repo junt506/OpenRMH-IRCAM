@@ -570,6 +570,15 @@ Decision: ADR-036.
 - **Next:** the owner's answer on the 3D view (what it is for: heights in °C, a fixed range, hover read-out, smooth
   surface, export); HARDWARE_TEST_REQUEST on the laptop.
 
+### Tracking aim, Smooth Surface, Point Mode (2026-12-15, branch `port/tracking-aim`)
+- Owner (laptop screenshots): tracking pointed at irrelevant parts and the tile barely zoomed; "make it better".
+  Each target now has a hot core (the hottest connected part with the most heat, a face rather than a shoulder); the
+  dot, link and tile aim at it and the tile always zooms at least 3x. ADR-037.
+- 3D: **Smooth Surface** (on by default; off = the original's quads): blended colours, smoothed heights, lighting.
+  Point Mode draws real points sized for HiDPI (it drew nothing on the laptop) - to check on the laptop.
+- Later options told to the owner: a trained person/animal detector (licence and size questions), heights in °C with
+  a scale, a fixed height range, hover read-out.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
