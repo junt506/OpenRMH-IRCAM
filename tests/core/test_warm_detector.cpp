@@ -395,3 +395,20 @@ TEST_CASE("detector: the core with the most heat wins over a lone hottest pixel"
     CHECK(std::abs(objects[0].ax - 80) < 3);
     CHECK(std::abs(objects[0].ay - 100) < 3);
 }
+
+TEST_CASE("detector: an object's hot cores come hottest first, up to three") {
+    Scene s(22.0f);
+    for (std::uint32_t y = 80; y < 150; y++)
+        for (std::uint32_t x = 40; x < 220; x++) s.t[std::size_t(y) * W + x] = 27.0f + s.noise(s.rng);  // one body
+    s.disc(70, 100, 12, 34.0f);
+    s.disc(180, 100, 8, 34.0f);
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    const auto& o = objects[0];
+    REQUIRE(o.coreCount == 2);
+    CHECK(o.cores[0].heat > o.cores[1].heat);
+    CHECK(std::abs(o.cores[0].ax - 70) < 2);  // the bigger face first
+    CHECK(std::abs(o.cores[1].ax - 180) < 2);
+    CHECK(o.ax == o.cores[0].ax);
+}

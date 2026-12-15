@@ -158,13 +158,14 @@ bool WarmDetector::nearOutline(const std::vector<int>& region, const std::vector
 }
 
 void WarmDetector::core(std::span<const float> t, double level, WarmObject& o) {
-    // The connected parts (8-neighbours) of the object at or above `level`; the one holding the most heat above it wins.
+    // The connected parts (8-neighbours) of the object at or above `level`; the kMaxCores holding the most heat above
+    // it, the hottest first.
     const int W = int(w_), H = int(h_);
     insideMark_++;
     seenMark_++;
     for (int i : objectPx_)
         if (double(t[std::size_t(i)]) >= level) inside_[std::size_t(i)] = insideMark_;
-    double best = -1.0;
+    o.coreCount = 0;
     for (int start : objectPx_) {
         if (inside_[std::size_t(start)] != insideMark_ || seen_[std::size_t(start)] == seenMark_) continue;
         seen_[std::size_t(start)] = seenMark_;
@@ -191,14 +192,23 @@ void WarmDetector::core(std::span<const float> t, double level, WarmObject& o) {
                     queue_.push_back(int(j));
                 }
         }
-        if (heat <= best) continue;
-        best = heat;
-        o.ax = sx / double(queue_.size());
-        o.ay = sy / double(queue_.size());
-        o.kx = x0;
-        o.ky = y0;
-        o.kw = x1 - x0 + 1;
-        o.kh = y1 - y0 + 1;
+        const WarmCore c{sx / double(queue_.size()), sy / double(queue_.size()), x0, y0, x1 - x0 + 1, y1 - y0 + 1, heat};
+        // Kept in order, hottest first; the coolest falls off when full.
+        int at = o.coreCount;
+        while (at > 0 && o.cores[std::size_t(at - 1)].heat < heat) at--;
+        if (at >= WarmObject::kMaxCores) continue;
+        for (int k = std::min(o.coreCount, WarmObject::kMaxCores - 1); k > at; k--) o.cores[std::size_t(k)] = o.cores[std::size_t(k - 1)];
+        o.cores[std::size_t(at)] = c;
+        o.coreCount = std::min(o.coreCount + 1, WarmObject::kMaxCores);
+    }
+    if (o.coreCount > 0) {
+        const WarmCore& c = o.cores[0];
+        o.ax = c.ax;
+        o.ay = c.ay;
+        o.kx = c.kx;
+        o.ky = c.ky;
+        o.kw = c.kw;
+        o.kh = c.kh;
     }
 }
 

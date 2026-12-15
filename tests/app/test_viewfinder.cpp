@@ -3332,6 +3332,13 @@ private slots:
         QVERIFY2(source.width() <= f->width / 3.0 + 0.5, qPrintable(seen));
         QVERIFY2(source.contains(QRectF(84, 52, 12, 16)), qPrintable(seen));
         QVERIFY2(QLineF(source.center(), QPointF(90, 60)).length() < 2, qPrintable(seen));
+        // A face filling a large part of the frame: the tile shows all of it (review, 2026-12-15).
+        t[QStringLiteral("core")] = QRectF(40, 20, 100, 80);
+        app.tracking().setTestTracks({t});
+        QTest::qWait(600);
+        const QRectF big = view->property("sourceRect").toRectF();
+        QVERIFY2(big.width() >= 100 && big.height() >= 80,
+                 qPrintable(QStringLiteral("source %1,%2 %3x%4").arg(big.x()).arg(big.y()).arg(big.width()).arg(big.height())));
         app.session().close();
     }
 
@@ -3406,7 +3413,7 @@ private slots:
         app.session().setRunning(false);
         app.tracking().setEnabled(true);
         QVariantList tracks = testTracks(3);
-        for (int i = 0; i < 3; i++) {  // the centroid off the box's centre, as for a real body
+        for (int i = 0; i < 3; i++) {  // the aim off the box's centre, as for a real body
             QVariantMap t = tracks[i].toMap();
             t[QStringLiteral("centre")] = t.value(QStringLiteral("box")).toRectF().topLeft() + QPointF(3, 9);
             tracks[i] = t;

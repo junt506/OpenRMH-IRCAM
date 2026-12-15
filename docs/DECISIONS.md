@@ -654,5 +654,8 @@ centre in its colour, heights smoothed 1 2 1 / 4 each way, and lighting from a l
 the chosen size times the screen's pixel ratio.
 
 **Consequences.** No temperature reading changes. Point Mode on the owner's laptop is not verifiable here (the test
-renderer drew polygon-mode points too): a check for the laptop. The hot core can move between two equally hot parts
-(a face and a hand at the same temperature); the steady aim glides rather than jumps.
+renderer drew polygon-mode points too): a check for the laptop. Of an object's up to three hot cores the aim keeps the
+one nearest it unless another holds 1.3 times its heat, and then jumps (two equally hot faces never pull it into the gap).
+A core bigger than a third of the frame is shown whole (1.2 times it). Smooth Surface trades exactness for looks: a
+lone hot pixel stands a quarter as high, and the surface sits half a pixel inside the classic one at each side; heights
+read off it (a later °C scale) must come from the raw values, not the smoothed mesh.

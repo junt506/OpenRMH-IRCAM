@@ -18,6 +18,7 @@ constexpr double kContained = 0.5;     // share of the smaller box inside the ot
 constexpr double kMinShrink = 0.2;     // an object under this share of a track's size is not that track (a seat left
                                        // where a person stood)
 constexpr int kEdgeMargin = 2;         // pixels: an object this close to the frame's edge is at it
+constexpr double kCoreSwitch = 1.3;    // another hot core must hold this much more heat to take the aim
 
 double diagonal(const WarmTrack& t) { return std::hypot(double(t.w), double(t.h)); }
 
@@ -72,18 +73,34 @@ void roundCore(WarmTrack& t) {
     t.kh = std::max(1, int(std::lround(t.skh)));
 }
 
-// The aim and the core box: the object's hot core (or, without one, its centroid and box), steady like the box.
+// The aim and the core box: the object's hot core (or, without one, its centroid and box), steady like the box. Of
+// several cores the track keeps the one nearest its aim unless another holds kCoreSwitch times its heat; then it
+// jumps there (gliding would cross the gap between them).
 void takeAim(WarmTrack& t, const WarmObject& o, bool steady) {
-    const bool has = o.kw > 0 && o.kh > 0;
-    const double ax = has ? o.ax : o.cx, ay = has ? o.ay : o.cy;
-    const double kx = has ? o.kx : o.x, ky = has ? o.ky : o.y, kw = has ? o.kw : o.w, kh = has ? o.kh : o.h;
-    const double keep = steady ? kBoxKeep : 1.0;
-    t.ax += keep * (ax - t.ax);
-    t.ay += keep * (ay - t.ay);
-    t.skx += keep * (kx - t.skx);
-    t.sky += keep * (ky - t.sky);
-    t.skw += keep * (kw - t.skw);
-    t.skh += keep * (kh - t.skh);
+    WarmCore c{o.cx, o.cy, o.x, o.y, o.w, o.h, 0.0};
+    bool jump = false;
+    if (o.coreCount > 0) {
+        int pick = 0;
+        if (steady && o.coreCount > 1) {
+            int nearest = 0;
+            for (int k = 1; k < o.coreCount; k++)
+                if (std::hypot(o.cores[std::size_t(k)].ax - t.ax, o.cores[std::size_t(k)].ay - t.ay) <
+                    std::hypot(o.cores[std::size_t(nearest)].ax - t.ax, o.cores[std::size_t(nearest)].ay - t.ay))
+                    nearest = k;
+            pick = o.cores[0].heat >= kCoreSwitch * o.cores[std::size_t(nearest)].heat ? 0 : nearest;
+            jump = pick != nearest;
+        }
+        c = o.cores[std::size_t(pick)];
+    } else if (o.kw > 0 && o.kh > 0) {
+        c = {o.ax, o.ay, o.kx, o.ky, o.kw, o.kh, 0.0};
+    }
+    const double keep = steady && !jump ? kBoxKeep : 1.0;
+    t.ax += keep * (c.ax - t.ax);
+    t.ay += keep * (c.ay - t.ay);
+    t.skx += keep * (c.kx - t.skx);
+    t.sky += keep * (c.ky - t.sky);
+    t.skw += keep * (c.kw - t.skw);
+    t.skh += keep * (c.kh - t.skh);
     roundCore(t);
 }
 

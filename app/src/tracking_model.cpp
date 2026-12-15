@@ -116,6 +116,7 @@ bool TrackingModel::lockTrack(int id) {
             shown.insert(QStringLiteral("id"), id);
             shown.insert(QStringLiteral("box"), c.value(QStringLiteral("box")));
             shown.insert(QStringLiteral("centre"), c.value(QStringLiteral("box")).toRectF().center());
+            shown.insert(QStringLiteral("core"), c.value(QStringLiteral("box")));  // not the old target's core
             tracks_[0] = shown;
             emit tracksChanged();
             return true;

@@ -34,13 +34,15 @@ Item {
 
     // The framing in image pixels, at the frame's aspect and centred on the aim (the hot core): twice the target's size,
     // or 2.5 times its hot core's if more (at least 24 pixels wide), but never more than a third of the frame, so the
-    // tile always zooms at least 3x (owner, 2026-12-15: a close person's box is the whole frame). Kept on the frame.
+    // tile always zooms at least 3x (owner, 2026-12-15: a close person's box is the whole frame), unless the core
+    // itself is bigger: then the core and a little around it. Kept on the frame.
     readonly property size frame: view.frameSize
     readonly property real aspect: frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 4 / 3
     property real fx: cx
     property real fy: cy
-    property real fw: Math.min(frame.width > 0 ? frame.width / 3 : 1e9,
-                               Math.max(24, 2 * Math.max(bw, bh * aspect), 2.5 * Math.max(kw, kh * aspect)))
+    readonly property real coreWidth: Math.max(kw, kh * aspect)
+    property real fw: Math.min(frame.width > 0 ? Math.max(frame.width / 3, 1.2 * coreWidth) : 1e9,
+                               Math.max(24, 2 * Math.max(bw, bh * aspect), 2.5 * coreWidth))
     Behavior on fx { NumberAnimation { duration: 80 } }
     Behavior on fy { NumberAnimation { duration: 80 } }
     Behavior on fw { NumberAnimation { duration: 160 } }

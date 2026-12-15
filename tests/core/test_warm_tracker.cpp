@@ -432,3 +432,43 @@ TEST_CASE("tracker: an object without a core aims at its centroid") {
     CHECK(tr.shown()[0].ay == doctest::Approx(70.0));
     CHECK(tr.shown()[0].kw == tr.shown()[0].w);
 }
+
+// Review (2026-12-15): two equally hot cores in one object (two faces merged, a face and a hand) must not pull the
+// aim into the gap between them. The aim keeps the core nearest it unless another clearly holds more heat (1.3x), and
+// then jumps to it.
+namespace {
+
+ircam::WarmObject twoCores(double heatA, double heatB, bool bFirst) {
+    ircam::WarmObject o = at(100, 100, 2000);
+    ircam::WarmCore a{80, 100, 75, 95, 10, 10, heatA}, b{120, 100, 115, 95, 10, 10, heatB};
+    o.cores[0] = bFirst ? b : a;
+    o.cores[1] = bFirst ? a : b;
+    o.coreCount = 2;
+    o.ax = o.cores[0].ax;
+    o.ay = o.cores[0].ay;
+    o.kx = o.cores[0].kx;
+    o.ky = o.cores[0].ky;
+    o.kw = o.cores[0].kw;
+    o.kh = o.cores[0].kh;
+    return o;
+}
+
+}  // namespace
+
+TEST_CASE("tracker: the aim stays on one of two equally hot cores") {
+    ircam::WarmTracker tr;
+    tr.update({twoCores(100, 99, false)}, false, false);  // starts on the hotter: a, at 80
+    for (int k = 0; k < 20; k++) tr.update({twoCores(100, 101 + (k % 2), k % 2 == 0)}, false, false);  // b now and then first
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown()[0].ax == doctest::Approx(80.0));
+    CHECK(tr.shown()[0].kx == 75);
+}
+
+TEST_CASE("tracker: the aim jumps to a core clearly hotter than its own") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 4; k++) tr.update({twoCores(100, 99, false)}, false, false);
+    tr.update({twoCores(100, 140, true)}, false, false);
+    REQUIRE(tr.shown().size() == 1);
+    CHECK(tr.shown()[0].ax == doctest::Approx(120.0));  // at once, not through the gap
+    CHECK(tr.shown()[0].kx == 115);
+}
