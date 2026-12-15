@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "ircam/live_pipeline.h"
 #include "live_session.h"
@@ -12,6 +13,12 @@ namespace ircam::app {
 
 SurfaceModel::SurfaceModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
     connect(session_, &LiveSession::frameProcessed, this, &SurfaceModel::frame);
+    connect(session_, &LiveSession::stateChanged, this, [this] {
+        if (session_->unit() == lastUnit_) return;
+        lastUnit_ = session_->unit();
+        if (hold_) setHoldRange(false);  // the held numbers were in the old unit
+        emit rangeChanged();
+    });
 }
 
 void SurfaceModel::setActive(bool on) {
@@ -54,6 +61,42 @@ void SurfaceModel::setSmooth(bool on) {
     smooth_ = on;
     emit changed();
     emit updated();
+}
+
+void SurfaceModel::setHoldRange(bool on) {
+    if (on == hold_) return;
+    if (on) {
+        low_ = frameLow_;
+        high_ = std::max(frameHigh_, frameLow_ + 0.1);
+    }
+    hold_ = on;
+    emit changed();
+    emit rangeChanged();
+    frame();
+}
+
+void SurfaceModel::setHeightRange(double low, double high) {
+    low_ = std::min(low, high);
+    high_ = std::max({low, high, low_ + 0.1});
+    const bool was = hold_;
+    hold_ = true;
+    if (!was) emit changed();
+    emit rangeChanged();
+    frame();
+}
+
+QString SurfaceModel::unit() const { return session_->unit(); }
+
+double SurfaceModel::temperatureAt(int x, int y) const {
+    if (x < 0 || y < 0 || std::uint32_t(x) >= data_.width || std::uint32_t(y) >= data_.height || data_.temps.empty())
+        return std::numeric_limits<double>::quiet_NaN();
+    return data_.temps[std::size_t(y) * data_.width + std::size_t(x)];
+}
+
+QString SurfaceModel::readout(int x, int y) const {
+    const double t = temperatureAt(x, y);
+    if (std::isnan(t)) return {};
+    return QStringLiteral("%1 %2  at  %3, %4").arg(t, 0, 'f', 2).arg(unit()).arg(x).arg(y);
 }
 
 QStringList SurfaceModel::zScaleLabels() const {
@@ -137,12 +180,31 @@ void SurfaceModel::frame() {
     const QRectF box = session_->dualBox();
     data_.rgb = pipe->mapCpu(unsigned(std::lround(box.x())), unsigned(std::lround(box.y())), unsigned(std::lround(box.width())),
                              unsigned(std::lround(box.height())));
-    data_.raw.assign(f->thermal.begin(), f->thermal.begin() + std::ptrdiff_t(f->width) * f->height);
+    const std::size_t n = std::size_t(f->width) * f->height;
     data_.width = f->width;
     data_.height = f->height;
-    data_.rawMax = float(pipe->camera()->Tmax_Tmp_Raw);
-    data_.rawMin = float(pipe->camera()->Tmin_Tmp_Raw);
+    data_.temps.resize(n);
+    for (std::uint32_t y = 0; y < f->height; y++)
+        for (std::uint32_t x = 0; x < f->width; x++) data_.temps[std::size_t(y) * f->width + x] = float(pipe->temperatureAt(x, y));
+    frameLow_ = f->minimum;
+    frameHigh_ = f->maximum;
+    if (hold_) {
+        // Heights follow the temperature between the held low and high, clamped (the mesh's 0..65535).
+        data_.raw.resize(n);
+        const double span = high_ - low_;
+        for (std::size_t i = 0; i < n; i++) {
+            const double v = (double(data_.temps[i]) - low_) / span;
+            data_.raw[i] = std::uint16_t(std::lround(std::clamp(std::isnan(v) ? 0.0 : v, 0.0, 1.0) * 65535.0));
+        }
+        data_.rawMin = 0.0f;
+        data_.rawMax = 65535.0f;
+    } else {
+        data_.raw.assign(f->thermal.begin(), f->thermal.begin() + std::ptrdiff_t(n));
+        data_.rawMax = float(pipe->camera()->Tmax_Tmp_Raw);
+        data_.rawMin = float(pipe->camera()->Tmin_Tmp_Raw);
+    }
     data_.serial++;
+    emit rangeChanged();
     emit updated();
 }
 

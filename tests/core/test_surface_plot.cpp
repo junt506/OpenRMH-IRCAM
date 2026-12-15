@@ -150,3 +150,29 @@ TEST_CASE("smooth surface: a flat frame is flat; a frame too small gives nothing
     CHECK(surfaceSmoothMesh(rgb.data(), raw.data(), 1, 4, 500.0f, 500.0f, 100.0f, 0.5f).empty());
     CHECK(surfaceGridIndices(1, 4).empty());
 }
+
+// The pixel under the mouse (2026-12-15, the 3D read-out): a screen point and the depth there go back through the
+// matrices to the mesh, then to the image pixel.
+TEST_CASE("surface pick: a projected pixel centre picks that pixel back") {
+    const float W = 800, H = 600, panel = 600;
+    const unsigned w = 256, h = 192;
+    SurfaceViewState v{};
+    v.xAngle = 20;
+    v.yAngle = -35;
+    v.z = 40;
+    const auto mvp = surfaceMvp(W, H, v);
+    const float width = (float(w) / float(h)) * panel, qw = width / w, qh = panel / h;
+    for (const auto& [px, py, z] : {std::array<float, 3>{100, 50, -30}, {0, 0, 0}, {255, 191, -120}, {17, 140, -5}}) {
+        const float mx = -width / 2 + qw * (px + 0.5f), my = -panel / 2 + qh * (py + 0.5f);
+        const auto c = apply(mvp, mx, my, z);
+        const float nx = c[0] / c[3], ny = c[1] / c[3], depth = c[2] / c[3] * 0.5f + 0.5f;
+        const auto picked = surfacePickPixel(mvp, nx, ny, depth, w, h, panel);
+        REQUIRE(picked.has_value());
+        CHECK((*picked)[0] == int(px));
+        CHECK((*picked)[1] == int(py));
+    }
+    CHECK_FALSE(surfacePickPixel(mvp, 0.0f, 0.0f, 1.0f, w, h, panel).has_value());  // the background
+    // A point beyond the mesh's edge (as if the surface went on).
+    const auto c = apply(mvp, -width / 2 - 3 * qw, 0, 0);
+    CHECK_FALSE(surfacePickPixel(mvp, c[0] / c[3], c[1] / c[3], c[2] / c[3] * 0.5f + 0.5f, w, h, panel).has_value());
+}

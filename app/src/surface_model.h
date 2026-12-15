@@ -30,9 +30,19 @@ class SurfaceModel : public QObject {
     // Smooth Surface (an addition, owner 2026-12-15): blended colours, lightly smoothed heights and lighting; off, the
     // original's flat-coloured quads.
     Q_PROPERTY(bool smooth READ smooth WRITE setSmooth NOTIFY changed)
+    // Hold Height Range (an addition, 2026-12-15): the heights keep a range (the frame's when held, or one set) instead
+    // of the frame's own min..max each frame; held, they follow the temperature between low and high, clamped.
+    Q_PROPERTY(bool holdRange READ holdRange WRITE setHoldRange NOTIFY changed)
+    Q_PROPERTY(double heightLow READ heightLow NOTIFY rangeChanged)
+    Q_PROPERTY(double heightHigh READ heightHigh NOTIFY rangeChanged)
+    // The temperatures at the bottom and top of the heights now (held or the frame's), in the display unit.
+    Q_PROPERTY(double shownLow READ shownLow NOTIFY rangeChanged)
+    Q_PROPERTY(double shownHigh READ shownHigh NOTIFY rangeChanged)
+    Q_PROPERTY(QString unit READ unit NOTIFY rangeChanged)
 public:
     struct Data {
         std::vector<std::uint16_t> rgb, raw;
+        std::vector<float> temps;  // the display unit, width x height (the read-out)
         std::uint32_t width = 0, height = 0;
         float rawMax = 0, rawMin = 0;
         std::uint64_t serial = 0;
@@ -54,6 +64,18 @@ public:
     QStringList zScaleLabels() const;
     bool smooth() const { return smooth_; }
     void setSmooth(bool on);
+    bool holdRange() const { return hold_; }
+    void setHoldRange(bool on);  // on: the shown frame's min..max
+    double heightLow() const { return low_; }
+    double heightHigh() const { return high_; }
+    Q_INVOKABLE void setHeightRange(double low, double high);  // holds; high at least 0.1 above low
+    double shownLow() const { return hold_ ? low_ : frameLow_; }
+    double shownHigh() const { return hold_ ? high_ : frameHigh_; }
+    QString unit() const;
+    // The shown frame's temperature at an image pixel (NaN off the image or before a frame), and as a line of text
+    // ("" off the image).
+    Q_INVOKABLE double temperatureAt(int x, int y) const;
+    Q_INVOKABLE QString readout(int x, int y) const;
     const SurfaceViewState& view() const { return view_; }
     const Data& data() const { return data_; }
 
@@ -70,12 +92,15 @@ public:
 signals:
     void changed();
     void updated();  // a new frame or a new view: redraw
+    void rangeChanged();
 
 private:
     void frame();
 
     LiveSession* session_;
-    bool active_ = false, smooth_ = true;
+    bool active_ = false, smooth_ = true, hold_ = false;
+    double low_ = 0, high_ = 1, frameLow_ = 0, frameHigh_ = 0;
+    QString lastUnit_;
     int mode_ = 2, pointSize_ = 1, lineSize_ = 1, zIndex_ = 4;
     SurfaceViewState view_;
     int button_ = 0;  // the button held (0 none)

@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,12 @@ std::vector<std::uint32_t> surfaceGridIndices(unsigned w, unsigned h);
 
 // projection * lookAt * model, column-major, for a panel W x H.
 std::array<float, 16> surfaceMvp(float W, float H, const SurfaceViewState& view);
+
+// The image pixel under a point of the drawn surface (an addition: the 3D read-out). ndcX / ndcY in -1..1 (right, up),
+// depth 0..1 as the depth buffer holds it; back through the inverse of mvp to the mesh of a w x h image panelHeight
+// high. None for the background (depth 1), a singular matrix or a point off the image.
+std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& mvp, float ndcX, float ndcY, float depth, unsigned w,
+                                                   unsigned h, float panelHeight);
 
 // "Surface Z Height Scale": 21 entries, -90% .. +90% (SurfacePlotMaxZHeight); index 4 is the default 0.5.
 int surfaceZScaleCount();
