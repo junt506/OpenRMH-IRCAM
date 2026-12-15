@@ -19,6 +19,7 @@
 #include <QQuickItem>
 #include <QWheelEvent>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QSurfaceFormat>
 #include <QSignalSpy>
 #include <QTest>
@@ -1301,6 +1302,9 @@ private slots:
     }
 
     void ultraImageMadeOncePerFrame() {  // shared by the live view, the zoom window and the tiles (polish 2026-12-14)
+        // Deferred review minor (2026-12-15): a tile's framing sets its image's source, which must not re-notify the frame
+        // size the framing reads (a binding loop).
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("Binding loop")));
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         app.window()->resize(1200, 700);

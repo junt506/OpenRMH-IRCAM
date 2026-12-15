@@ -20,7 +20,7 @@ class ThermalImageItem : public QQuickFramebufferObject {
     QML_ELEMENT
     Q_PROPERTY(ircam::app::LiveSession* session READ session WRITE setSession NOTIFY sessionChanged)
     Q_PROPERTY(QRectF imageRect READ imageRect NOTIFY imageRectChanged)
-    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY imageRectChanged)
+    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY frameSizeChanged)  // its own signal: a source change is no frame change
     Q_PROPERTY(int rotation READ rotation NOTIFY imageRectChanged)
     // Show only this region of the frame, in image pixels (the zoom window); empty: the whole frame.
     Q_PROPERTY(QRectF sourceRect READ sourceRect WRITE setSourceRect NOTIFY imageRectChanged)
@@ -54,6 +54,7 @@ public:
 signals:
     void sessionChanged();
     void imageRectChanged();
+    void frameSizeChanged();
     void overlayRightChanged();
     void forceLinearChanged();
 
@@ -64,6 +65,8 @@ private:
     LiveSession* session_ = nullptr;
     qreal overlayRight_ = -1;
     QRectF sourceRect_;
+    QSize notifiedFrame_;
+    void checkFrameSize();
     bool forceLinear_ = false;
     QRectF shownRegion() const;  // the source rect, or the whole frame
 };
