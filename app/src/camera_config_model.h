@@ -46,7 +46,7 @@ public:
     double emissivity() const { return emissivity_; }
     void setEmissivity(double v);  // 0.005..1
     double distance() const { return distance_; }
-    void setDistance(double v);  // 1..100
+    void setDistance(double v);  // 1..100 m; from 0.1 m when the physical model reads this camera (ADR-045)
     double temperatureMin() const;
     double temperatureMax() const;
     QString unit() const;
@@ -68,7 +68,8 @@ private:
     void opened();  // a camera connected, or a RAW file opened
     bool isReplay() const;
     double toUnit(double celsius) const;
-    double toCelsius(double inUnit) const;  // the original's conversions (0.55556 for °F)
+    double toCelsius(double inUnit) const;
+    double distanceMin() const;  // the original's conversions (0.55556 for °F)
 
     LiveSession* session_;
     StatusLog* log_;

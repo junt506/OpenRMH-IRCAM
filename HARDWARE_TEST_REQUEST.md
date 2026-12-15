@@ -82,15 +82,24 @@ Press **V**: Spectacle should open in "record a region" mode.
    the plot follows.
 4. **POP OUT** opens the plot in its own window; it keeps moving while you look at the live screen.
 
-## 8. Camera configuration and emissivity (≈ 3 min)
+## 8. Camera configuration and emissivity: the physics check (≈ 8 min)
 
-1. Point the camera at something warm with a known temperature (a mug of hot water with a thermometer in it is
-   ideal). Note the reading.
-2. Settings → THERMAL CAMERA CONFIGURATION: the boxes are enabled while connected (0.0, 25.1, 25.1, 0.45, 0.98, 1).
-   Set Emissivity to 0.90 and press **SET**: "New Thermal Camera Configuration Has Been Set." Note the reading again.
-3. Rail → EMISSIVITY: search "water", double click it. The status shows the material, and the reading changes.
-4. **Tell me which way the reading moved** when the emissivity went down. The original's maths moves it DOWN; real
-   physics says an object warmer than the room should read HIGHER (see PROGRESS, open question 3).
+New since your question (ADR-045): the viewer now applies emissivity physically by default. A lower emissivity makes a
+warm object read **hotter** (it gives off less of its own heat, so the camera underestimates it). The original's
+formula did the opposite; it is still there as a switch for comparison.
+
+You need: a mug of hot water (60–80 °C) with a kitchen thermometer in it, a strip of **black electrical tape** on
+the mug's side (tape has emissivity ≈ 0.95), and ideally a bare shiny metal spot too (a spoon resting in the water).
+
+1. Wait until the water is steady (stir, read the thermometer). Camera about 0.3 m away, pointing at the tape.
+2. Settings → THERMAL CAMERA CONFIGURATION: the boxes are enabled while connected (0.0, 25.1, 25.1, 0.45, 0.98,
+   1.0). Set Emissivity to **0.95** and Distance to **0.3**, press **SET**. Put a spot (T) on the tape.
+   **Note the tape reading and the thermometer.** Physics says they should be within about 1.5 °C.
+3. Under the same title, turn the switch **"Physical temperature model …" off** (the original's formula) and note
+   the tape reading again; turn it back on.
+4. Rail → EMISSIVITY: search "water", double click it. The status shows the material, and the reading changes.
+5. Optional, the shiny metal spot: at 0.95 it reads far too cold. Lower Emissivity (try 0.3, then 0.2, **SET**)
+   until it matches the thermometer; note the value. With the switch off, lowering it makes the reading colder.
 
 ## 9. Statistics (≈ 1 min)
 
@@ -189,7 +198,7 @@ start (a missing DLL, a black window), no camera in the list, or no picture: tel
 - Playback: did the recording play, step and pause as expected?
 - Alarms, P and M/N: did they trigger and save as described?
 - Plots: do the lines move smoothly, and does it look like the original's plot window?
-- Emissivity: which way did the reading move, and how far from the thermometer was it at 0.98 and at the water value?
+- Emissivity (§8): the thermometer, the tape reading with the switch on and off, and the metal's emissivity if you tried it.
 - Statistics: did the window open and update, at about 25 FPS?
 - Colour bar menu: did Manual / the range dialog and the sharpening options work as described?
 - Histogram: did it show and follow the scene?

@@ -5,6 +5,7 @@
 // ToolController.
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <thread>
 
@@ -18,6 +19,7 @@
 #include "ircam/camera/replay_backend.h"
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/cameras.h"
+#include "ircam/temperature.h"
 #include "live_session.h"
 #include "source_catalog.h"
 #include "tool_controller.h"
@@ -502,6 +504,27 @@ private slots:
         const auto after = s.ultraGray();
         QCOMPARE(s.ultraImagesMade(), made + 1);
         QVERIFY(after != before);  // Clear view's cleaning is gone from it
+        s.close();
+    }
+
+    void radiometricModelIsTheDefaultAndRereadsAStoppedFrame() {  // ADR-045
+        ircam::setTemperatureModel(ircam::TemperatureModel::Original);
+        LiveSession s;
+        QVERIFY(!s.radiometricModel());  // a session leaves the process-wide model alone (the Widgets viewer)
+        s.setRadiometricModel(true);     // the viewfinder's default comes from its saved settings (SessionStore)
+        QVERIFY(openSynthetic(s));
+        QTRY_VERIFY_WITH_TIMEOUT(s.framesProcessed() >= 3, 5000);
+        s.setRunning(false);
+        QTest::qWait(100);
+        QSignalSpy frames(&s, &LiveSession::frameProcessed);
+        const double physical = s.lastFrame()->maximum;
+        s.setRadiometricModel(false);  // the original's formula, at once on the stopped frame
+        QVERIFY(!s.radiometricModel());
+        QCOMPARE(frames.count(), 1);
+        const double original = s.lastFrame()->maximum;
+        QVERIFY(std::abs(physical - original) > 0.1);
+        s.setRadiometricModel(true);
+        QCOMPARE(s.lastFrame()->maximum, physical);
         s.close();
     }
 };

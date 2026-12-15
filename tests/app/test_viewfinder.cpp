@@ -2514,7 +2514,20 @@ private slots:
         app.cameraConfig().setDistance(40);
         QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "settings.cameraConfig.read"), "clicked"));
         QCOMPARE(app.cameraConfig().distance(), 1.0);  // the P2 reports the defaults
-        QTRY_COMPARE(find<QQuickItem>(app, "settings.cameraConfig.distance")->property("value").toInt(), 1);
+        QTRY_COMPARE(find<QQuickItem>(app, "settings.cameraConfig.distance")->property("value").toInt(), 10);  // x 10
+        // Tenths of a metre (D2): the physical model takes 0.3 m as it is.
+        QVERIFY(QMetaObject::invokeMethod(find<QObject>(app, "settings.cameraConfig.distance"), "committed", Q_ARG(double, 0.3)));
+        QCOMPARE(app.cameraConfig().distance(), 0.3);
+        // The temperature model (ADR-045): physical by default; the switch selects the original's formula.
+        auto* model = find<QQuickItem>(app, "settings.radiometricModel");
+        QVERIFY(model);
+        QVERIFY(model->property("checked").toBool());
+        model->setProperty("checked", false);
+        QVERIFY(QMetaObject::invokeMethod(model, "toggled"));
+        QVERIFY(!app.session().radiometricModel());
+        model->setProperty("checked", true);
+        QVERIFY(QMetaObject::invokeMethod(model, "toggled"));
+        QVERIFY(app.session().radiometricModel());
         app.session().close();
     }
 

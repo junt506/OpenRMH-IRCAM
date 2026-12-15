@@ -113,7 +113,8 @@ TEST_CASE("PIN D1: on pool 4 emissivity only shifts a constant offset (not physi
     const double shiftCold = tempAt(0.5f, 30.0) - tempAt(1.0f, 30.0);
     const double shiftHot = tempAt(0.5f, 300.0) - tempAt(1.0f, 300.0);
     // Legacy: the shift is identical for a 30 C and a 300 C target (-(1-e)/e * T_refl = -25.1 C at e = 0.5).
-    // Physically (radiance domain) the hot target must move far more. Phase 5 replaces this; update this test then.
+    // Physically (radiance domain) the hot target must move far more: the Radiometric model (ADR-045, ircam/temperature.h,
+    // tests/core/test_radiometry.cpp) fixes it; these routines stay the Original model, so this pin stays.
     CHECK(shiftCold == doctest::Approx(shiftHot).epsilon(1e-9));
     CHECK(shiftCold == doctest::Approx(-25.1).epsilon(1e-6));
 }

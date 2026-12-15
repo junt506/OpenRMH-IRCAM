@@ -17,6 +17,7 @@
 #include "ircam/line_analysis.h"
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/live_pipeline.h"
+#include "ircam/temperature.h"
 #include "live_session.h"
 #include "measurement_model.h"
 #include "status_log.h"
@@ -226,8 +227,8 @@ private slots:
         const QVariantMap line = r.model.line(0);
         const QPointF p0 = line.value(QStringLiteral("p0")).toPointF(), p1 = line.value(QStringLiteral("p1")).toPointF();
         const auto spec = ircam::linePixelCoordinates(float(p0.x()), float(p0.y()), float(p1.x()), float(p1.y()));
-        const float hi = float(RMH_IRThermalCamera_ReadPixelTemperature(cam, cam->Tmax_Tmp_Raw, cam->ThermalCameraSupportPool));
-        const float lo = float(RMH_IRThermalCamera_ReadPixelTemperature(cam, cam->Tmin_Tmp_Raw, cam->ThermalCameraSupportPool));
+        const float hi = float(ircam::pixelTemperature(*cam, cam->Tmax_Tmp_Raw));  // under the model (ADR-045)
+        const float lo = float(ircam::pixelTemperature(*cam, cam->Tmin_Tmp_Raw));
         expected = ircam::histogramLine(cam, raw, spec, hi, lo, 1.0f, 0.0f, 256);
         QCOMPARE(r.histogram.counts(), expected.bins);
         r.session.close();

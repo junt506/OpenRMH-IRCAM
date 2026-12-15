@@ -6,6 +6,9 @@
 //   ircam-raw summary <SnapShotRAW_*.png> [--range-flag N]
 //       Decode as Snapshot Analysis mode does and print a JSON summary in exactly the shape of
 //       tests/tools/ircam_raw.py decode_snapshot(), so the two implementations can be diffed.
+//   ircam-raw radiometric <emissivity> <reflectedC> <ambientC> <humidity> <distanceM> <raw>...
+//       The physical temperature model (ADR-045) for P2 raw values (kelvin x 64): a JSON list of degC, for
+//       tests/port/test_radiometry_reference.py.
 //
 // Exit codes: 0 ok, 1 not a usable RAW snapshot, 2 usage error.
 
@@ -18,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "ircam/radiometry.h"
 #include "ircam/sha256.h"
 #include "ircam/snapshot.h"
 
@@ -96,15 +100,33 @@ int summary(const std::string& path, unsigned char rangeFlag) {
     return 0;
 }
 
+int radiometric(int argc, char** argv) {  // argv[2..6] the scene, then raw values
+    ircam::radiometry::Scene scene;
+    scene.emissivity = std::atof(argv[2]);
+    scene.reflectedC = std::atof(argv[3]);
+    scene.ambientC = std::atof(argv[4]);
+    scene.humidity = std::atof(argv[5]);
+    scene.distanceMetres = std::atof(argv[6]);
+    std::string out = "[";
+    for (int i = 7; i < argc; ++i) {
+        const double raw = std::atof(argv[i]);
+        out += (i > 7 ? ", " : "") + num(ircam::radiometry::objectKelvin(ircam::radiometry::defaultBand(), scene, raw / 64.0) - 273.15);
+    }
+    std::puts((out + "]").c_str());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc >= 7 && std::string(argv[1]) == "radiometric") return radiometric(argc, argv);
     if (argc >= 3 && std::string(argv[1]) == "summary") {
         unsigned char rangeFlag = 1;
         for (int i = 3; i + 1 < argc; ++i)
             if (std::string(argv[i]) == "--range-flag") rangeFlag = static_cast<unsigned char>(std::atoi(argv[i + 1]));
         return summary(argv[2], rangeFlag);
     }
-    std::fprintf(stderr, "usage: ircam-raw summary <SnapShotRAW_*.png> [--range-flag N]\n");
+    std::fprintf(stderr, "usage: ircam-raw summary <SnapShotRAW_*.png> [--range-flag N]\n"
+                         "       ircam-raw radiometric <emissivity> <reflectedC> <ambientC> <humidity> <distanceM> <raw>...\n");
     return 2;
 }

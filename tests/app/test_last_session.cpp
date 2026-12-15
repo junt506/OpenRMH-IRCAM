@@ -10,6 +10,7 @@
 #include <QTest>
 
 #include "ircam/session.h"
+#include "ircam/temperature.h"
 #include "live_session.h"
 #include "source_catalog.h"
 #include "measurement_model.h"
@@ -190,6 +191,7 @@ private slots:
     }
 
     void smoothingMethodAndCorruptValues() {
+        ircam::setTemperatureModel(ircam::TemperatureModel::Original);
         {
             LiveSession session;
             StatusLog log;
@@ -197,6 +199,8 @@ private slots:
             SessionStore store(&session, &model, &log);
             store.load();
             session.setSmoothUpscaleMode(2);
+            QVERIFY(session.radiometricModel());  // the viewfinder's default, set by load() without a saved value
+            session.setRadiometricModel(false);
             session.setUpscale(session.smoothUpscale());
             store.save();
         }
@@ -207,6 +211,7 @@ private slots:
         SessionStore store(&session, &model, &log);
         store.load();
         QCOMPARE(session.smoothUpscaleMode(), 2);
+        QVERIFY(!session.radiometricModel());  // ADR-045: the temperature model is remembered
         QCOMPARE(session.upscale(), session.smoothUpscale());
         QCOMPARE(session.dualPalette(), 10);  // a non-number is ignored (not palette 0)
     }

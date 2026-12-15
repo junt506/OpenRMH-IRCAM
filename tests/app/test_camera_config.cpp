@@ -16,6 +16,7 @@
 
 #include "ircam/camera/synthetic_backend.h"
 #include "ircam/live_pipeline.h"
+#include "ircam/radiometry.h"
 #include "ircam/raw_recording.h"
 #include "ircam/text_format.h"
 #include "source_catalog.h"
@@ -79,6 +80,7 @@ private slots:
     // Task 1: LiveSession::applyCameraConfig (RMH_ThermalViewer_SetCameraConfigParameters).
     void applyChangesTheTemperatures() {
         LiveSession session;
+        session.setRadiometricModel(false);  // the original's formula (ADR-045; the physical model: the next test)
         QVERIFY(!session.applyCameraConfig(CameraConfig{}));  // no camera
         QCOMPARE(session.cameraConfig().emissivity, 0.98f);   // the defaults without a camera
         QVERIFY(openSynthetic(session));
@@ -101,6 +103,49 @@ private slots:
         QVERIFY(cam->ObjectEnvirTempCorrectionOffset != offset098);
         const double expected = (max098 - offset098) / factor098 * cam->ObjectEnvirTempCorrectionFactor + cam->ObjectEnvirTempCorrectionOffset;
         QVERIFY2(std::abs(session.lastFrame()->maximum - expected) < 0.5,
+                 qPrintable(QStringLiteral("%1 vs %2").arg(session.lastFrame()->maximum).arg(expected)));
+        session.close();
+    }
+
+    // ADR-045, the viewer's default: a lower emissivity reads a warm target HOTTER (the original's formula read the
+    // same synthetic hot spot at 9.5 C, below the firmware's own value; physically it is 42.4 C).
+    // Review of ADR-045: tenths of a metre only reach the physical model; the original's formula keeps its 1 m floor.
+    void distanceBelowOneMetreOnlyForThePhysicalModel() {
+        LiveSession session;
+        StatusLog log;
+        CameraConfigModel m(&session, &log);
+        QVERIFY(openSynthetic(session));
+        session.setRadiometricModel(false);
+        m.setDistance(0.3);
+        QCOMPARE(m.distance(), 1.0);
+        session.setRadiometricModel(true);
+        m.setDistance(0.3);
+        QCOMPARE(m.distance(), 0.3);
+        session.close();
+    }
+
+    void applyChangesTheTemperaturesPhysically() {
+        LiveSession session;
+        session.setRadiometricModel(true);  // the viewfinder's default
+        QVERIFY(openSynthetic(session));
+        const auto* cam = session.pipeline()->camera();
+        const double max098 = session.lastFrame()->maximum;
+        CameraConfig c = session.cameraConfig();
+        c.emissivity = 0.5f;
+        QVERIFY(session.applyCameraConfig(c));
+        const auto n = session.framesProcessed();
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= n + 3, 3000);
+        const double firmware = cam->Tmax_Tmp_Raw / 64.0 - 273.15;
+        QVERIFY(firmware > 30.0);  // a warm spot, well above the 25.1 C reflected temperature
+        QVERIFY(session.lastFrame()->maximum > max098 + 5.0);
+        ircam::radiometry::Scene scene;
+        scene.emissivity = 0.5;
+        scene.reflectedC = cam->ReflectedTemperatureSetting;
+        scene.ambientC = cam->AmbientTemperatureSetting;
+        scene.humidity = cam->HumiditySetting;
+        scene.distanceMetres = cam->DistanceSetting;
+        const double expected = ircam::radiometry::objectKelvin(ircam::radiometry::defaultBand(), scene, cam->Tmax_Tmp_Raw / 64.0) - 273.15;
+        QVERIFY2(std::abs(session.lastFrame()->maximum - expected) < 1e-6,
                  qPrintable(QStringLiteral("%1 vs %2").arg(session.lastFrame()->maximum).arg(expected)));
         session.close();
     }
@@ -292,6 +337,7 @@ private slots:
 
     void emissivityFollowsTheOriginalFormula() {  // RMH_IRThermalCamera_GenerateThermoGrapicLookUpTable, pools 2/4/5
         LiveSession session;
+        session.setRadiometricModel(false);
         QVERIFY(openSynthetic(session));
         const auto* cam = session.pipeline()->camera();
         const auto expectedOffset = [&](double e) {  // −[(1−ε)τ·Trefl + (1−τ)·Tamb + (1 − Tshutter/Tcore)·Tshutter] / (ε·τ)

@@ -18,6 +18,7 @@
 #include "ircam/live_camera.h"
 #include "ircam/live_pipeline.h"
 #include "ircam/palettes.h"
+#include "ircam/temperature.h"
 
 using ircam::LivePipeline;
 using ircam::LiveViewSettings;
@@ -314,3 +315,24 @@ TEST_CASE("live pipeline: ultra resolution is the original's 2x bilinear graysca
         const_cast<unsigned short(*)[16384]>(fx.pipe->frame().dualPalette->rgb), false, false, 20, 20, 40, 40);
     CHECK(boxed == expected);
 }
+
+// Review of ADR-045: in the automatic range the image is coloured linearly in temperature between the bar's ends under
+// the physical model (raw values are not linear in temperature there), so the tape's labels match the image.
+TEST_CASE("live pipeline: the automatic range follows the temperatures under the physical model") {
+    const ircam::TemperatureModel saved = ircam::temperatureModel();
+    ircam::setTemperatureModel(ircam::TemperatureModel::Radiometric);
+    Fixture fx;
+    fx.cam->EmissivitySetting = 0.2f;
+    LiveViewSettings s;
+    s.sharpening = false;
+    const auto& f = fx.pipe->process(fx.frame, s);
+    CHECK(f.agc[at(100, 50)] == 16383);
+    CHECK(f.agc[at(10, 150)] == 0);
+    for (std::uint32_t x : {40u, 128u, 200u}) {
+        const double t = ircam::pixelTemperature(*fx.cam, rawAt(x, 20));
+        const double expected = 16383.0 * (t - f.minimum) / (f.maximum - f.minimum);
+        CHECK(std::abs(double(f.agc[at(x, 20)]) - expected) <= 1.0);
+    }
+    ircam::setTemperatureModel(saved);
+}
+

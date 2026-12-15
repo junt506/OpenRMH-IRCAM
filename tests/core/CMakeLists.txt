@@ -22,6 +22,7 @@ add_executable(ircam_core_tests
     test_live_logic.cpp
     test_raw_recording.cpp
     test_surface_plot.cpp
+    test_radiometry.cpp
 )
 target_link_libraries(ircam_core_tests PRIVATE ircam::core ircam_doctest)
 target_compile_definitions(ircam_core_tests PRIVATE IRCAM_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
@@ -54,6 +55,10 @@ if(Python3_Interpreter_FOUND)
                  COMMAND ${Python3_EXECUTABLE} -m unittest -v tests/port/test_core_vs_reference.py
                  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(port.core_vs_reference PROPERTIES ENVIRONMENT "IRCAM_RAW_TOOL=$<TARGET_FILE:ircam-raw>")
+        add_test(NAME port.radiometry_reference
+                 COMMAND ${Python3_EXECUTABLE} -m unittest -v tests/port/test_radiometry_reference.py
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(port.radiometry_reference PROPERTIES ENVIRONMENT "IRCAM_RAW_TOOL=$<TARGET_FILE:ircam-raw>")
     endif()
     if(TARGET ircam-raw AND TARGET ircam-doctor AND TARGET ircam-capture)
         add_test(NAME port.tools

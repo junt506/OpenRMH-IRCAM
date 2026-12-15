@@ -54,6 +54,11 @@ class LiveSession : public QObject {
     Q_PROPERTY(bool noiseReduction READ noiseReduction WRITE setNoiseReduction NOTIFY stateChanged)
     // While held (B): the original processing, Clear view skipped; the setting itself stays.
     Q_PROPERTY(bool compareOriginal READ compareOriginal WRITE setCompareOriginal NOTIFY stateChanged)
+    // ADR-045: emissivity and the rest applied in the radiance domain (on, the viewer's default) or with the original's
+    // formula (off). Process-wide (ircam::setTemperatureModel; the library starts with Original, the viewfinder's
+    // SessionStore::load selects the physical model unless a saved choice says otherwise); a stopped frame is read
+    // again at once.
+    Q_PROPERTY(bool radiometricModel READ radiometricModel WRITE setRadiometricModel NOTIFY stateChanged)
     // "Invert Color Palette": the live, dual and colour-bar background palettes.
     Q_PROPERTY(bool invertLive READ invertLive WRITE setInvertLive NOTIFY stateChanged)
     Q_PROPERTY(bool invertDual READ invertDual WRITE setInvertDual NOTIFY stateChanged)
@@ -141,6 +146,8 @@ public:
     bool noiseReduction() const { return clearView(); }
     bool compareOriginal() const { return compare_; }
     void setCompareOriginal(bool on);
+    bool radiometricModel() const;
+    void setRadiometricModel(bool on);
     LiveViewSettings effectiveSettings() const;  // what the pipeline runs with (the original's while comparing)
     void setNoiseReduction(bool on);
     bool invertLive() const { return settings_.invertLive; }
@@ -221,6 +228,7 @@ signals:
     void opened();  // at the end of open(), the backend in place
 
 private:
+    void reprocessStoppedFrame();  // stopped with a frame: process it again with the current settings
     void tick();
 
     std::unique_ptr<cam::ICameraBackend> backend_;
