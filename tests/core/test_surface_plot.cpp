@@ -324,3 +324,33 @@ TEST_CASE("surface point: a pixel at its drawn height projects to where picking 
     const auto ps = surfacePixelPoint(raw.data(), w, h, 20, 10, 2000.0f, 1000.0f, H, maxZ, true);
     for (int k = 0; k < 3; k++) CHECK(ps[std::size_t(k)] == doctest::Approx(smooth[(10 * w + 20) * 9 + std::size_t(k)]));
 }
+
+// A marker whose point is behind the eye (deferred minor, 2026-12-15): a point far outside the item, on the side the
+// point lies, so the marker pins to that edge with its arrow instead of vanishing.
+TEST_CASE("surface point: a pixel behind the eye lands far off the item, on its side") {
+    const unsigned w = 4, h = 4;
+    std::vector<std::uint16_t> raw(w * h, 1500);
+    const float W = 640, H = 480;
+    // w = -1 everywhere (behind); x clip +1 (to the right), y clip 0.
+    std::array<float, 16> right{};
+    right[12] = 1.0f;
+    right[15] = -1.0f;
+    const auto r = surfacePixelOnScreen(right, W, H, raw.data(), w, h, 1, 1, 2000.0f, 1000.0f, 0.5f, true);
+    REQUIRE(r.has_value());
+    CHECK((*r)[0] > 2 * W);
+    CHECK((*r)[1] == doctest::Approx(H / 2));
+    // y clip +1 (above the eye's axis): far above the item.
+    std::array<float, 16> up{};
+    up[13] = 1.0f;
+    up[15] = -1.0f;
+    const auto u = surfacePixelOnScreen(up, W, H, raw.data(), w, h, 1, 1, 2000.0f, 1000.0f, 0.5f, true);
+    REQUIRE(u.has_value());
+    CHECK((*u)[1] < -H);
+    CHECK((*u)[0] == doctest::Approx(W / 2));
+    // Straight behind: below the item (any edge is right; this one is stable).
+    std::array<float, 16> back{};
+    back[15] = -1.0f;
+    const auto b = surfacePixelOnScreen(back, W, H, raw.data(), w, h, 1, 1, 2000.0f, 1000.0f, 0.5f, true);
+    REQUIRE(b.has_value());
+    CHECK((*b)[1] > 2 * H);
+}
