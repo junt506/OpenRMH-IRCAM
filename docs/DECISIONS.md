@@ -659,3 +659,21 @@ one nearest it unless another holds 1.3 times its heat, and then jumps (two equa
 A core bigger than a third of the frame is shown whole (1.2 times it). Smooth Surface trades exactness for looks: a
 lone hot pixel stands a quarter as high, and the surface sits half a pixel inside the classic one at each side; heights
 read off it (a later °C scale) must come from the raw values, not the smoothed mesh.
+
+## ADR-038 — 3D read-out, height legend and Hold Height Range (2026-12-15)
+
+**Context.** The owner asked whether the 3D view could be "more useful and accurate" and then to keep developing. Its
+heights are the frame's raw values stretched between the frame's own min and max each frame, with no scale, so a
+height means nothing by itself and the surface rescales as the scene changes.
+
+**Decision.** (1) The temperature under the mouse: after each draw the view reads the depth buffer at the mouse and
+takes it back through the matrices to the image pixel (`surfacePickPixel`); the model keeps each shown frame's
+temperatures (display unit) so the read-out ("23.41 °C at 120, 88") matches the frame on screen, paused or not.
+(2) A legend at the top right: the temperatures at the top, middle and bottom of the heights. (3) Hold Height Range (in
+the 3D menu, not saved): held, the heights follow the temperature linearly between a low and a high (the frame's when
+held, then editable in the header), clamped; not held, the original's raw mapping is unchanged. A unit change
+releases the hold (its numbers were in the old unit). DecimalSpin moves to its own file and its `scale` becomes
+`factor` (it hid Item.scale).
+
+**Consequences.** No temperature reading changes. Point Mode picks only on its dots (the gaps are background). For the
+P2 the temperature is linear in the raw value, so held and not held give the same shape for the same range.
