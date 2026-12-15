@@ -19,6 +19,9 @@ constexpr double kHardShare = 0.90;       // ... but never fill more of the fram
 constexpr int kOutline = 8;               // pixels: a hotter part this close to a region's outer edge is part of it
 constexpr int kRingFrom = 2, kRingTo = 5; // the ring outside a region (pixels away), past the optics' blur
 constexpr double kTypical = 0.90;         // the share of an object's pixels at or under its "typical" temperature
+constexpr double kHaloShare = 0.35;       // a halo: under this share of a neighbour's warmth ...
+constexpr double kHaloReach = 0.5;        // ... within this share of the neighbour's box diagonal of it ...
+constexpr double kHaloGap = 16.0;         // ... and at most this many pixels from it (at 256 x 192)
 
 // A new visit mark: one more, or, at the int limit, 1 again with the array cleared (it only ever counts up).
 int nextMark(int& mark, std::vector<int>& marks) {
@@ -47,7 +50,7 @@ const std::array<WarmPreset, 7>& warmPresets() {
         {"Any", 1.5, 2, 29491, -1000.0, 1000.0, false},
         {"Human", 2.0, 40, 29491, 26.0, 38.0, false},
         {"Animal", 1.5, 12, 24576, 20.0, 40.0, false},
-        {"Electronics", 3.0, 2, 4000, -1000.0, 1000.0, true},
+        {"Electronics", 3.0, 2, 4000, -1000.0, 1000.0, true, false},
         {"Drone", 1.0, 2, 400, -1000.0, 1000.0, false},
         {"Vehicle", 3.0, 200, 29491, 30.0, 120.0, false},
         {"Custom", 1.5, 4, 24576, -1000.0, 1000.0, false},
@@ -390,6 +393,20 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
         o.moving = movement && double(moving) >= kObjectMoving * area;
         core(t, room + kCoreShare * (peak - room), o);
         out.push_back(o);
+    }
+    // Halos: an object much less warm than one right beside it (warmed air, a warmed cushion, a reflection) is that
+    // one's halo. Flagged, not dropped: a track already following it keeps it; it starts none (ADR-042).
+    if (p.halos) {
+        const double reachCap = kHaloGap * std::sqrt(scale);
+        for (std::size_t a = 0; a < out.size(); a++)
+            for (std::size_t b = 0; b < out.size() && !out[a].halo; b++) {
+                const WarmObject &weak = out[a], &strong = out[b];
+                if (a == b || weak.warmth >= kHaloShare * strong.warmth) continue;
+                const int dx = std::max({0, strong.x - (weak.x + weak.w), weak.x - (strong.x + strong.w)});
+                const int dy = std::max({0, strong.y - (weak.y + weak.h), weak.y - (strong.y + strong.h)});
+                const double reach = std::min(kHaloReach * std::hypot(double(strong.w), double(strong.h)), reachCap);
+                out[a].halo = std::hypot(double(dx), double(dy)) <= reach;
+            }
     }
     return out;
 }

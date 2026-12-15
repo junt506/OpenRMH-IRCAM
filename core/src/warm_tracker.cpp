@@ -264,6 +264,7 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         if (objectTaken[oi]) continue;
         const WarmObject& o = objects[oi];
         if (movementRequired && (!o.moving || movementPaused)) continue;
+        if (o.halo) continue;  // a halo starts no track (ADR-042); one already followed keeps it above
         // A piece of an object already followed (an arm come apart) starts no track of its own.
         bool piece = false;
         for (std::size_t ti = 0; ti < trackTaken.size() && !piece; ti++)

@@ -589,6 +589,10 @@ Decision: ADR-036.
 - Save Surface As STL (ADR-041): a closed solid of the shown surface in the snapshot folder.
 - A seek in a recording starts Steady Surface's average over (LiveSession::jumped).
 
+### Tracking halos (2026-12-15, branch `port/tracking-halo`)
+- The owner's recording showed a faint warm band beside the arm tracked as a second target; a much less warm object
+  right beside a warmer one is now its halo, not a target (ADR-042).
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.
