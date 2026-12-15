@@ -720,3 +720,20 @@ pixel between pixel centres (127.5 x 95.5 mm for the P2) on a 2 mm base, the ima
 split as the drawn meshes split it; heights below 0 or not a number sit on the base.
 
 **Consequences.** About 10 MB for a 256 x 192 frame. No temperature reading changes.
+
+## ADR-042 — Halos are not targets (2026-12-15)
+
+**Context.** Owner: tracking "wants to point to things that are irrelevant". On the owner's own recording (hc1, an arm
+at the frame's edge) All mode showed two targets: the arm (27.0 °C) and the faintly warm band beside it (21.4 °C, about
+2 °C over the room), a halo: warmed air, a warmed cushion or a reflection next to a warm thing. Thermal scenes have them
+around every person.
+
+**Decision.** The detector flags an object as a halo when its warmth (its peak over the room) is under 35 % of a
+neighbour's and its box lies within half that neighbour's box diagonal of it, but at most 16 pixels (at 256 x 192).
+A halo starts no track; a track already following an object keeps it while it is a halo (a person walking past a hot
+stove is not lost, nor is a pin), as the tracker's rule for pieces of a followed object. A faint object on its own, or
+two of similar warmth side by side (two people), are not halos. Not for the Electronics preset (a cool chip beside a
+hot regulator is what is inspected).
+
+**Consequences.** On the recording, one target (the arm). A cool person appearing right beside a much warmer one
+(under 35 % of its warmth) starts no track until they move apart. No temperature reading changes.
