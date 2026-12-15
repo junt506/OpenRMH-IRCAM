@@ -33,8 +33,8 @@ class SurfaceModel : public QObject {
     // Hold Height Range (an addition, 2026-12-15): the heights keep a range (the frame's when held, or one set) instead
     // of the frame's own min..max each frame; held, they follow the temperature between low and high, clamped.
     Q_PROPERTY(bool holdRange READ holdRange WRITE setHoldRange NOTIFY changed)
-    Q_PROPERTY(double heightLow READ heightLow NOTIFY rangeChanged)
-    Q_PROPERTY(double heightHigh READ heightHigh NOTIFY rangeChanged)
+    Q_PROPERTY(double heightLow READ heightLow NOTIFY heldRangeChanged)
+    Q_PROPERTY(double heightHigh READ heightHigh NOTIFY heldRangeChanged)
     // The temperatures at the bottom and top of the heights now (held or the frame's), in the display unit.
     Q_PROPERTY(double shownLow READ shownLow NOTIFY rangeChanged)
     Q_PROPERTY(double shownHigh READ shownHigh NOTIFY rangeChanged)
@@ -92,7 +92,8 @@ public:
 signals:
     void changed();
     void updated();  // a new frame or a new view: redraw
-    void rangeChanged();
+    void rangeChanged();  // each frame: shownLow / shownHigh / unit
+    void heldRangeChanged();  // heightLow / heightHigh changed (not every frame)
 
 private:
     void frame();

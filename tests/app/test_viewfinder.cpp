@@ -2827,7 +2827,16 @@ private slots:
         QCOMPARE(readout->property("text").toString(), app.surface().readout(picked.x(), picked.y()));
         // The image's top rows are at the top (the original's view): higher on the screen, a lower row.
         QTest::mouseMove(app.window(), view->mapToScene(QPointF(view->width() / 2, view->height() * 0.3)).toPoint());
-        QTRY_VERIFY(view->property("pickedPixel").toPoint().y() >= 0 && view->property("pickedPixel").toPoint().y() < 80);
+        QTRY_VERIFY2(view->property("pickedPixel").toPoint().y() >= 0 && view->property("pickedPixel").toPoint().y() < 80, qPrintable(QStringLiteral("%1,%2").arg(view->property("pickedPixel").toPoint().x()).arg(view->property("pickedPixel").toPoint().y())));
+        // Another screen and back, the mouse not moved: no old read-out.
+        QTRY_VERIFY(!readout->property("text").toString().isEmpty());
+        app.window()->setProperty("currentScreen", QStringLiteral("live"));
+        QTRY_VERIFY(!view->isVisible());
+        app.window()->setProperty("currentScreen", QStringLiteral("3d"));
+        QTRY_VERIFY(view->isVisible());
+        QTest::qWait(200);
+        QVERIFY(readout->property("text").toString().isEmpty());
+        QTest::mouseMove(app.window(), c);
         // Hold Height Range from the menu; the low and high fields set it.
         auto* hold = find<QObject>(app, "surfaceMenu.holdHeightRange");
         QVERIFY(hold);
@@ -2837,6 +2846,11 @@ private slots:
         auto* highField = find<QQuickItem>(app, "surface.heightHigh");
         QVERIFY(lowField && highField);
         QTRY_VERIFY(lowField->isVisible() && highField->isVisible());
+        // The fields take what they show, the unit included (review: the validator refused "20.50 °C").
+        auto* input = lowField->property("contentItem").value<QQuickItem*>();
+        QVERIFY(input);
+        input->setProperty("text", QStringLiteral("21.25 ") + app.surface().unit());
+        QVERIFY(input->property("acceptableInput").toBool());
         QVERIFY(QMetaObject::invokeMethod(highField, "committed", Q_ARG(double, 40.0)));
         QVERIFY(QMetaObject::invokeMethod(lowField, "committed", Q_ARG(double, 20.5)));
         QCOMPARE(app.surface().heightLow(), 20.5);

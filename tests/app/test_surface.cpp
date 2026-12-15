@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
 
@@ -175,6 +176,47 @@ private slots:
         QVERIFY(m.heightHigh() > m.heightLow());
         m.setHoldRange(false);
         QCOMPARE(m.data().rawMax, float(session.pipeline()->camera()->Tmax_Tmp_Raw));  // the original's again
+        session.close();
+    }
+
+    // Review (2026-12-15): a unit change while paused re-reads the frame, so no value shows under the other unit's symbol.
+    void aPausedUnitChangeConverts() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        m.setActive(true);
+        QVERIFY(openSynthetic(session));
+        session.setRunning(false);
+        QTRY_VERIFY(m.data().width == 256u);
+        const ircam::LiveFrame* f = session.lastFrame();
+        const double celsius = m.temperatureAt(f->maxX, f->maxY);
+        session.pipeline()->readTemperatures(1.8f, 32.0f);  // as the °F tool does, then the unit
+        session.setUnit(QStringLiteral("°F"), 1.8f, 32.0f);
+        QVERIFY(std::abs(m.temperatureAt(f->maxX, f->maxY) - (celsius * 1.8 + 32.0)) < 0.01);
+        QVERIFY(std::abs(m.shownHigh() - f->maximum) < 1e-9);
+        QVERIFY(m.readout(f->maxX, f->maxY).contains(QStringLiteral("°F")));
+        session.close();
+    }
+
+    // The held range only signals when it changes (the fields would be rewritten each frame while typed into); other
+    // state changes keep the hold; nonsense is refused.
+    void theHeldRangeIsQuietAndKept() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        m.setActive(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY(m.data().width == 256u);
+        m.setHoldRange(true);
+        QSignalSpy held(&m, &SurfaceModel::heldRangeChanged);
+        const auto n = session.framesProcessed();
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() > n + 3, 3000);
+        QCOMPARE(held.count(), 0);
+        session.setRunning(false);  // another state change
+        QVERIFY(m.holdRange());
+        m.setHeightRange(20.0, 30.0);
+        QCOMPARE(held.count(), 1);
+        m.setHeightRange(std::nan(""), 40.0);
+        QCOMPARE(m.heightLow(), 20.0);
+        QCOMPARE(m.heightHigh(), 30.0);
         session.close();
     }
 };

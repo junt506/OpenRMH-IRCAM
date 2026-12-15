@@ -57,8 +57,8 @@ public:
 
     void synchronize(QQuickFramebufferObject* item) override {
         auto* self = static_cast<SurfaceView*>(item);
-        item_ = self;
         hover_ = self->hoverPoint();
+        channel_ = self->pickChannel();
         counter_ = &self->pointsDrawn_;
         smoothFlag_ = &self->smoothDrawn_;
         SurfaceModel* m = self->model();
@@ -183,9 +183,11 @@ private:
         report(found);
     }
     void report(const QPoint& p) {
-        if (p == reported_ || !item_) return;
+        if (p == reported_ || !channel_) return;
+        std::lock_guard guard(channel_->lock);
+        SurfaceView* item = channel_->item;
+        if (!item) return;
         reported_ = p;
-        SurfaceView* item = item_;
         QMetaObject::invokeMethod(item, [item, p] { item->setPickedPixel(p); }, Qt::QueuedConnection);
     }
 
@@ -243,9 +245,9 @@ private:
     GLint mvpLocation_ = -1, pointSizeLocation_ = -1, litLocation_ = -1;
     std::atomic<int>* counter_ = nullptr;
     std::atomic<bool>* smoothFlag_ = nullptr;
-    SurfaceView* item_ = nullptr;  // set in synchronize; outlives its renderer
     QPointF hover_{-1, -1};
-    QPoint reported_{-1, -1};
+    QPoint reported_{-2, -2};  // the last pick posted (none yet: a new renderer always posts its first)
+    std::shared_ptr<SurfacePickChannel> channel_;
     unsigned dataW_ = 0, dataH_ = 0;
     bool smooth_ = true, indicesDirty_ = false;
     unsigned gridW_ = 0, gridH_ = 0;
@@ -264,7 +266,12 @@ private:
 
 }  // namespace
 
-SurfaceView::SurfaceView(QQuickItem* parent) : QQuickFramebufferObject(parent) {}
+SurfaceView::SurfaceView(QQuickItem* parent) : QQuickFramebufferObject(parent) { channel_->item = this; }
+
+SurfaceView::~SurfaceView() {
+    std::lock_guard guard(channel_->lock);
+    channel_->item = nullptr;
+}
 
 QQuickFramebufferObject::Renderer* SurfaceView::createRenderer() const { return new SurfaceRenderer(); }
 

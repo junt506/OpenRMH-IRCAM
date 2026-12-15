@@ -23,7 +23,9 @@ SpinBox {
     readonly property var keepTyped: (v, locale) => decimal.parse(contentItem.text) === v ? contentItem.text : formatted(v, locale)
     editable: true
     validator: RegularExpressionValidator {
-        regularExpression: new RegExp("^\\s*-?\\d*([.,]\\d{0," + decimal.decimals + "})?\\s*s?\\s*$")
+        // The number, then optionally the field's own suffix (" s", " °C"): what it shows must be acceptable as typed.
+        regularExpression: new RegExp("^\\s*-?\\d*([.,]\\d{0," + decimal.decimals + "})?\\s*("
+                                      + decimal.suffix.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")?\\s*$")
     }
     textFromValue: typing ? keepTyped : formatted
     valueFromText: (t, locale) => {

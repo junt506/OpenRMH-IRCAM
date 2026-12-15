@@ -13,11 +13,12 @@ namespace ircam::app {
 
 SurfaceModel::SurfaceModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
     connect(session_, &LiveSession::frameProcessed, this, &SurfaceModel::frame);
+    lastUnit_ = session_->unit();
     connect(session_, &LiveSession::stateChanged, this, [this] {
         if (session_->unit() == lastUnit_) return;
         lastUnit_ = session_->unit();
-        if (hold_) setHoldRange(false);  // the held numbers were in the old unit
-        emit rangeChanged();
+        if (hold_) setHoldRange(false);  // the held numbers were in the old unit (it reads the frame again)
+        else frame();                    // the shown frame's temperatures in the new unit, paused too
     });
 }
 
@@ -71,16 +72,19 @@ void SurfaceModel::setHoldRange(bool on) {
     }
     hold_ = on;
     emit changed();
+    emit heldRangeChanged();
     emit rangeChanged();
     frame();
 }
 
 void SurfaceModel::setHeightRange(double low, double high) {
+    if (!std::isfinite(low) || !std::isfinite(high)) return;
     low_ = std::min(low, high);
     high_ = std::max({low, high, low_ + 0.1});
     const bool was = hold_;
     hold_ = true;
     if (!was) emit changed();
+    emit heldRangeChanged();
     emit rangeChanged();
     frame();
 }

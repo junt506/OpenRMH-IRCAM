@@ -9,6 +9,8 @@
 #pragma once
 
 #include <atomic>
+#include <memory>
+#include <mutex>
 
 #include <QPointer>
 #include <QQuickFramebufferObject>
@@ -17,6 +19,15 @@
 #include "surface_model.h"
 
 namespace ircam::app {
+
+class SurfaceView;
+
+// How the renderer (render thread) posts a pick to its view: the view clears `item` when it goes, under the lock, so a
+// post never reaches a view being destroyed.
+struct SurfacePickChannel {
+    std::mutex lock;
+    SurfaceView* item = nullptr;
+};
 
 class SurfaceView : public QQuickFramebufferObject {
     Q_OBJECT
@@ -30,6 +41,8 @@ class SurfaceView : public QQuickFramebufferObject {
     Q_PROPERTY(QPoint pickedPixel READ pickedPixel NOTIFY pickedPixelChanged)
 public:
     explicit SurfaceView(QQuickItem* parent = nullptr);
+    ~SurfaceView() override;
+    std::shared_ptr<SurfacePickChannel> pickChannel() const { return channel_; }
     Renderer* createRenderer() const override;
     SurfaceModel* model() const { return model_; }
     void setModel(SurfaceModel* model);
@@ -51,6 +64,7 @@ private:
     QPointer<SurfaceModel> model_;
     QPointF hover_{-1, -1};
     QPoint picked_{-1, -1};
+    std::shared_ptr<SurfacePickChannel> channel_ = std::make_shared<SurfacePickChannel>();
     QMetaObject::Connection updated_;
 };
 
