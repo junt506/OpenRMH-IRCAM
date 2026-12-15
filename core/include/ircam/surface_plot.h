@@ -26,6 +26,14 @@ struct SurfaceViewState {
 std::vector<float> surfaceMesh(const std::uint16_t* rgb16, const std::uint16_t* raw, unsigned w, unsigned h, float rawMax,
                                float rawMin, float panelHeight, float maxZHeight);
 
+// Smooth Surface (an addition, not the original's): one vertex per pixel at its centre, nine floats each
+// (x y z r g b nx ny nz): the pixel's colour, its height (as surfaceMesh) smoothed 1 2 1 / 4 each way with the edges
+// repeated, and the unit normal of the smoothed surface. Empty below 2 x 2.
+std::vector<float> surfaceSmoothMesh(const std::uint16_t* rgb16, const std::uint16_t* raw, unsigned w, unsigned h, float rawMax,
+                                     float rawMin, float panelHeight, float maxZHeight);
+// The triangles joining a w x h grid of vertices, two per cell: (i, i+1, i+w+1), (i, i+w+1, i+w).
+std::vector<std::uint32_t> surfaceGridIndices(unsigned w, unsigned h);
+
 // projection * lookAt * model, column-major, for a panel W x H.
 std::array<float, 16> surfaceMvp(float W, float H, const SurfaceViewState& view);
 

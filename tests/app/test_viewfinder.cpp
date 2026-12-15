@@ -2827,6 +2827,17 @@ private slots:
         QCOMPARE(app.surface().polygonMode(), 2);
         trigger("surfaceMenu.toolStripMenuItem9");  // +60% (D38)
         QCOMPARE(app.surface().maxZHeight(), 1.6f);
+        // Smooth Surface (owner, 2026-12-15): on by default; off gives the original's flat-coloured quads. Both draw.
+        QVERIFY(app.surface().smooth());
+        QVERIFY(view->property("smoothDrawn").toBool());
+       
+        trigger("surfaceMenu.smoothSurface");
+        QVERIFY(!app.surface().smooth());
+        QTRY_VERIFY(!view->property("smoothDrawn").toBool());
+        QVERIFY2(drawnPixels() > 50, "the original's quads draw");
+        trigger("surfaceMenu.smoothSurface");
+        QVERIFY(app.surface().smooth());
+        QTRY_VERIFY(view->property("smoothDrawn").toBool());
         trigger("surfaceMenu.toolStripMenuItem5");  // -50% - Default
         QCOMPARE(app.surface().maxZHeight(), 0.5f);
         // The mouse: a left drag rotates; Reset To Default View.

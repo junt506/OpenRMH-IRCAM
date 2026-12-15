@@ -49,6 +49,13 @@ void SurfaceModel::setZScaleIndex(int index) {
     emit updated();
 }
 
+void SurfaceModel::setSmooth(bool on) {
+    if (on == smooth_) return;
+    smooth_ = on;
+    emit changed();
+    emit updated();
+}
+
 QStringList SurfaceModel::zScaleLabels() const {
     QStringList out;
     for (int i = 0; i < surfaceZScaleCount(); i++) out << QString::fromStdString(surfaceZScaleLabel(i));

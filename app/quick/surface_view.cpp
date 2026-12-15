@@ -17,10 +17,18 @@ namespace {
 const char* kVertex = R"(#version 330 core
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 colour;
+layout(location = 2) in vec3 normal;
 uniform mat4 mvp;
 uniform float pointSize;
+uniform float lit;  // Smooth Surface: lit by a light fixed to the surface (both faces), else as the original
 out vec3 c;
-void main() { c = colour; gl_Position = mvp * vec4(position, 1.0); gl_PointSize = pointSize; })";
+void main() {
+    float shade = 1.0;
+    if (lit > 0.5) shade = 0.5 + 0.5 * abs(dot(normalize(normal), normalize(vec3(0.35, -0.45, 0.82))));
+    c = colour * shade;
+    gl_Position = mvp * vec4(position, 1.0);
+    gl_PointSize = pointSize;
+})";
 
 const char* kFragment = R"(#version 330 core
 in vec3 c;
@@ -33,6 +41,9 @@ public:
         if (gl_ && vao_) {
             gl_->glDeleteVertexArrays(1, &vao_);
             gl_->glDeleteBuffers(1, &vbo_);
+            gl_->glDeleteVertexArrays(1, &smoothVao_);
+            gl_->glDeleteBuffers(1, &smoothVbo_);
+            gl_->glDeleteBuffers(1, &ebo_);
             gl_->glDeleteProgram(program_);
         }
     }
@@ -47,6 +58,7 @@ public:
     void synchronize(QQuickFramebufferObject* item) override {
         auto* self = static_cast<SurfaceView*>(item);
         counter_ = &self->pointsDrawn_;
+        smoothFlag_ = &self->smoothDrawn_;
         SurfaceModel* m = self->model();
         itemSize_ = QSizeF(item->width(), item->height());
         if (!m) return;
@@ -56,12 +68,24 @@ public:
         lineSize_ = m->lineSize();
         const float z = m->maxZHeight();
         const SurfaceModel::Data& d = m->data();
-        if (d.serial != serial_ || z != maxZ_ || itemSize_.height() != meshHeight_) {
+        if (d.serial != serial_ || z != maxZ_ || itemSize_.height() != meshHeight_ || m->smooth() != smooth_) {
             serial_ = d.serial;
             maxZ_ = z;
             meshHeight_ = itemSize_.height();
-            mesh_ = d.width ? surfaceMesh(d.rgb.data(), d.raw.data(), d.width, d.height, d.rawMax, d.rawMin, float(meshHeight_), maxZ_)
-                            : std::vector<float>();
+            smooth_ = m->smooth();
+            mesh_.clear();
+            smoothMesh_.clear();
+            if (d.width && smooth_) {
+                smoothMesh_ = surfaceSmoothMesh(d.rgb.data(), d.raw.data(), d.width, d.height, d.rawMax, d.rawMin, float(meshHeight_), maxZ_);
+                if (d.width != gridW_ || d.height != gridH_) {
+                    indices_ = surfaceGridIndices(d.width, d.height);
+                    gridW_ = d.width;
+                    gridH_ = d.height;
+                    indicesDirty_ = true;
+                }
+            } else if (d.width) {
+                mesh_ = surfaceMesh(d.rgb.data(), d.raw.data(), d.width, d.height, d.rawMax, d.rawMin, float(meshHeight_), maxZ_);
+            }
             meshDirty_ = true;
         }
     }
@@ -76,22 +100,36 @@ public:
         gl_->glClearColor(0.13725f, 0.13725f, 0.13725f, 1.0f);  // RMH_OpenGL_Init
         gl_->glClearDepth(1.0);
         gl_->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        if (!mesh_.empty() && program_ && itemSize_.width() > 0 && itemSize_.height() > 0) {
+        const bool smoothReady = smooth_ && !smoothMesh_.empty() && !indices_.empty();
+        if ((smoothReady || (!smooth_ && !mesh_.empty())) && program_ && itemSize_.width() > 0 && itemSize_.height() > 0) {
             if (meshDirty_) {
-                gl_->glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-                gl_->glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(mesh_.size() * sizeof(float)), mesh_.data(), GL_DYNAMIC_DRAW);
+                if (smoothReady) {
+                    gl_->glBindBuffer(GL_ARRAY_BUFFER, smoothVbo_);
+                    gl_->glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(smoothMesh_.size() * sizeof(float)), smoothMesh_.data(), GL_DYNAMIC_DRAW);
+                } else {
+                    gl_->glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+                    gl_->glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(mesh_.size() * sizeof(float)), mesh_.data(), GL_DYNAMIC_DRAW);
+                }
                 meshDirty_ = false;
+            }
+            if (smoothReady && indicesDirty_) {
+                gl_->glBindVertexArray(smoothVao_);
+                gl_->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo_);
+                gl_->glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(indices_.size() * sizeof(std::uint32_t)), indices_.data(), GL_STATIC_DRAW);
+                gl_->glBindVertexArray(0);
+                indicesDirty_ = false;
             }
             const auto mvp = surfaceMvp(float(itemSize_.width()), float(itemSize_.height()), view_);
             gl_->glEnable(GL_DEPTH_TEST);
             gl_->glDepthFunc(GL_LESS);
             gl_->glUseProgram(program_);
             gl_->glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, mvp.data());
-            gl_->glBindVertexArray(vao_);
+            gl_->glUniform1f(litLocation_, smoothReady ? 1.0f : 0.0f);
+            gl_->glBindVertexArray(smoothReady ? smoothVao_ : vao_);
             // RMH_OpenGL_SetSurfacePlotPolygonMode: points or lines at their sizes (within the driver's range), or fill.
-            // Points: every triangle's vertices drawn as points in the same order, as polygon-mode points would draw
-            // them, at the size in device pixels (a HiDPI screen's 1-pixel points all but vanish).
-            const GLsizei count = GLsizei(mesh_.size() / 6);
+            // Points: the vertices drawn as points (as polygon-mode points would draw them; some drivers ignore those),
+            // at the size in device pixels (a HiDPI screen's 1-pixel points all but vanish).
+            const GLsizei count = smoothReady ? GLsizei(smoothMesh_.size() / 9) : GLsizei(mesh_.size() / 6);
             if (mode_ == 0) {
                 const float dpr = itemSize_.width() > 0 ? float(fbSize_.width() / itemSize_.width()) : 1.0f;
                 gl_->glEnable(GL_PROGRAM_POINT_SIZE);
@@ -106,9 +144,11 @@ public:
                     gl_->glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, range);
                     gl_->glLineWidth(std::clamp(float(lineSize_), range[0], range[1]));
                 }
-                gl_->glDrawArrays(GL_TRIANGLES, 0, count);
+                if (smoothReady) gl_->glDrawElements(GL_TRIANGLES, GLsizei(indices_.size()), GL_UNSIGNED_INT, nullptr);
+                else gl_->glDrawArrays(GL_TRIANGLES, 0, count);
                 if (counter_) counter_->store(0);
             }
+            if (smoothFlag_) smoothFlag_->store(smoothReady);
             gl_->glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
             gl_->glLineWidth(1.0f);
             gl_->glBindVertexArray(0);
@@ -142,6 +182,7 @@ private:
         }
         mvpLocation_ = gl_->glGetUniformLocation(program_, "mvp");
         pointSizeLocation_ = gl_->glGetUniformLocation(program_, "pointSize");
+        litLocation_ = gl_->glGetUniformLocation(program_, "lit");
         gl_->glGenVertexArrays(1, &vao_);
         gl_->glGenBuffers(1, &vbo_);
         gl_->glBindVertexArray(vao_);
@@ -150,13 +191,32 @@ private:
         gl_->glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
         gl_->glEnableVertexAttribArray(1);
         gl_->glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), reinterpret_cast<void*>(3 * sizeof(float)));
+        // Smooth Surface: x y z r g b nx ny nz per pixel, joined by an index buffer.
+        gl_->glGenVertexArrays(1, &smoothVao_);
+        gl_->glGenBuffers(1, &smoothVbo_);
+        gl_->glGenBuffers(1, &ebo_);
+        gl_->glBindVertexArray(smoothVao_);
+        gl_->glBindBuffer(GL_ARRAY_BUFFER, smoothVbo_);
+        gl_->glEnableVertexAttribArray(0);
+        gl_->glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), nullptr);
+        gl_->glEnableVertexAttribArray(1);
+        gl_->glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), reinterpret_cast<void*>(3 * sizeof(float)));
+        gl_->glEnableVertexAttribArray(2);
+        gl_->glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), reinterpret_cast<void*>(6 * sizeof(float)));
+        gl_->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo_);
         gl_->glBindVertexArray(0);
     }
 
     QOpenGLFunctions_3_3_Core* gl_ = nullptr;
     GLuint program_ = 0, vao_ = 0, vbo_ = 0;
-    GLint mvpLocation_ = -1, pointSizeLocation_ = -1;
+    GLuint smoothVao_ = 0, smoothVbo_ = 0, ebo_ = 0;
+    GLint mvpLocation_ = -1, pointSizeLocation_ = -1, litLocation_ = -1;
     std::atomic<int>* counter_ = nullptr;
+    std::atomic<bool>* smoothFlag_ = nullptr;
+    bool smooth_ = true, indicesDirty_ = false;
+    unsigned gridW_ = 0, gridH_ = 0;
+    std::vector<float> smoothMesh_;
+    std::vector<std::uint32_t> indices_;
     QSize fbSize_;
     QSizeF itemSize_;
     SurfaceViewState view_;

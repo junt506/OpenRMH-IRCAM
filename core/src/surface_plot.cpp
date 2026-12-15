@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 #include "ircam/surface_plot.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ircam {
@@ -107,6 +108,57 @@ std::vector<float> surfaceMesh(const std::uint16_t* rgb16, const std::uint16_t* 
                                    {x0 + qw * float(x + 1), y0 + qh * float(y + 1), z(x1, y1)},
                                    {x0 + qw * float(x), y0 + qh * float(y + 1), z(x, y1)}};
             for (int k : {0, 1, 2, 0, 2, 3}) out.insert(out.end(), {c[k][0], c[k][1], c[k][2], r, g, b});
+        }
+    return out;
+}
+
+std::vector<float> surfaceSmoothMesh(const std::uint16_t* rgb16, const std::uint16_t* raw, unsigned w, unsigned h, float rawMax,
+                                     float rawMin, float panelHeight, float maxZHeight) {
+    std::vector<float> out;
+    if (w < 2 || h < 2 || !rgb16 || !raw) return out;
+    const float span = rawMax - rawMin;
+    const float scale = span > 0.0f ? 1.0f / (span * (1.0f / (panelHeight * maxZHeight))) : 0.0f;  // as surfaceMesh
+    const float width = (float(w) / float(h)) * panelHeight;
+    const float qw = width / float(w), qh = panelHeight / float(h);
+    const float x0 = -width * 0.5f, y0 = -panelHeight * 0.5f;
+    const float conversion = 0.00001525902190f;  // 1 / 2^16
+    // Heights smoothed 1 2 1 / 4 across, then down (edges repeated), drawn at -z.
+    const auto at = [](unsigned i, int d, unsigned n) { return unsigned(std::clamp(int(i) + d, 0, int(n) - 1)); };
+    std::vector<float> across(std::size_t(w) * h), z(std::size_t(w) * h);
+    for (unsigned y = 0; y < h; y++)
+        for (unsigned x = 0; x < w; x++) {
+            const auto r = [&](unsigned xx) { return float(raw[std::size_t(y) * w + xx]) - rawMin; };
+            across[std::size_t(y) * w + x] = (r(at(x, -1, w)) + 2.0f * r(x) + r(at(x, 1, w))) * 0.25f;
+        }
+    for (unsigned y = 0; y < h; y++)
+        for (unsigned x = 0; x < w; x++) {
+            const auto a = [&](unsigned yy) { return across[std::size_t(yy) * w + x]; };
+            z[std::size_t(y) * w + x] = -((a(at(y, -1, h)) + 2.0f * a(y) + a(at(y, 1, h))) * 0.25f) * scale;
+        }
+    out.reserve(std::size_t(w) * h * 9);
+    for (unsigned y = 0; y < h; y++)
+        for (unsigned x = 0; x < w; x++) {
+            const std::size_t i = std::size_t(y) * w + x, p = i * 3;
+            // The slope from the neighbours either side (one side at the edges); normal = (-dz/dx, -dz/dy, 1), unit.
+            const unsigned xl = at(x, -1, w), xr = at(x, 1, w), yu = at(y, -1, h), yd = at(y, 1, h);
+            const float dzdx = (z[std::size_t(y) * w + xr] - z[std::size_t(y) * w + xl]) / (float(xr - xl) * qw);
+            const float dzdy = (z[std::size_t(yd) * w + x] - z[std::size_t(yu) * w + x]) / (float(yd - yu) * qh);
+            const float length = std::sqrt(dzdx * dzdx + dzdy * dzdy + 1.0f);
+            out.insert(out.end(), {x0 + qw * (float(x) + 0.5f), y0 + qh * (float(y) + 0.5f), z[i], float(rgb16[p]) * conversion,
+                                   float(rgb16[p + 1]) * conversion, float(rgb16[p + 2]) * conversion, -dzdx / length,
+                                   -dzdy / length, 1.0f / length});
+        }
+    return out;
+}
+
+std::vector<std::uint32_t> surfaceGridIndices(unsigned w, unsigned h) {
+    std::vector<std::uint32_t> out;
+    if (w < 2 || h < 2) return out;
+    out.reserve(std::size_t(w - 1) * (h - 1) * 6);
+    for (unsigned y = 0; y + 1 < h; y++)
+        for (unsigned x = 0; x + 1 < w; x++) {
+            const std::uint32_t i = y * w + x;
+            out.insert(out.end(), {i, i + 1, i + w + 1, i, i + w + 1, i + w});
         }
     return out;
 }
