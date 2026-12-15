@@ -57,9 +57,9 @@ rule (so step 3 above is not needed). Every pull request's CI builds it: open th
 then **Artifacts → rpm**, and unzip it. Or build it yourself:
 
 ```bash
-sudo dnf install -y rpm-build rpmlint dnf-plugins-core
+sudo dnf install -y rpm-build rpmlint dnf5-plugins
 sudo dnf builddep -y packaging/linux/openrmh-ircam.spec
-packaging/linux/build-rpm.sh          # no root; the packages land in build/rpm/
+packaging/linux/build-rpm.sh          # no root; from the last commit; the packages land in build/rpm/
 ```
 
 Then install it (and unplug and replug the camera once):

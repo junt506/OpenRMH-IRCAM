@@ -3,7 +3,7 @@
 <!-- Copyright (c) 2026 qewave and contributors -->
 <component type="desktop-application">
   <id>io.github.junt506.openrmh_ircam</id>
-  <metadata_license>CC0-1.0</metadata_license>
+  <metadata_license>MIT</metadata_license>
   <project_license>MIT</project_license>
   <name>IRCAM Thermal Viewer</name>
   <summary>Live view, measurements and recording for USB thermal cameras</summary>
@@ -33,6 +33,9 @@
   <provides>
     <binary>openrmh-ircam</binary>
     <modalias>usb:v3474p4281d*</modalias>
+    <modalias>usb:v3474p45A2d*</modalias>
+    <modalias>usb:v3474p45C2d*</modalias>
+    <modalias>usb:v3474p42B2d*</modalias>
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>

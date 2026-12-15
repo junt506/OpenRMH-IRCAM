@@ -8,7 +8,15 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SPEC="$ROOT/packaging/linux/openrmh-ircam.spec"
-VERSION=$(rpmspec -q --qf '%{version}\n' "$SPEC" 2>/dev/null | head -n1)
+for tool in git rpmbuild rpmspec; do
+    command -v "$tool" >/dev/null || { echo "Missing $tool: sudo dnf install -y rpm-build git"; exit 1; }
+done
+# The package is made from the committed tree (git archive): refuse a changed one, whose changes would be left out.
+if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]]; then
+    echo "Uncommitted changes: commit (or stash) them first, the RPM is built from the last commit."
+    exit 1
+fi
+VERSION=$(rpmspec -q --qf '%{version}\n' "$SPEC" | head -n1)
 TOP="$ROOT/build/rpm"
 rm -rf "$TOP"
 mkdir -p "$TOP"/{SOURCES,SPECS,BUILD,RPMS,SRPMS}

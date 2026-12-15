@@ -30,6 +30,8 @@ BuildRequires:  systemd-rpm-macros
 Requires:       qt6-qtdeclarative%{?_isa}
 Requires:       qt6-qtsvg%{?_isa}
 Requires:       hicolor-icon-theme
+# Owns %%{_udevrulesdir}, and its file trigger reloads the rules.
+Requires:       systemd-udev
 
 # Bundled header-only / single-file libraries (third_party/): stb_image + stb_image_write, nlohmann/json.
 Provides:       bundled(stb_image)
@@ -51,6 +53,7 @@ cp -p third_party/nlohmann/LICENSE.MIT LICENSE.nlohmann-json
 
 %build
 %cmake -G Ninja \
+    -DCMAKE_REQUIRE_FIND_PACKAGE_Qt6=ON \
     -DIRCAM_BUILD_TESTS=OFF \
     -DIRCAM_BUILD_TOOLS=OFF \
     -DIRCAM_WERROR=OFF
