@@ -147,6 +147,16 @@ Item {
                 }
             }
             MenuItem {
+                objectName: panel.menuName + "steadySurface"
+                text: "Steady Surface"
+                checkable: true
+                checked: panel.surface ? panel.surface.steady : false
+                onTriggered: {
+                    panel.surface.steady = !panel.surface.steady;
+                    checked = Qt.binding(() => panel.surface ? panel.surface.steady : false);  // a click toggled it too
+                }
+            }
+            MenuItem {
                 objectName: panel.menuName + "holdHeightRange"
                 text: "Hold Height Range"
                 checkable: true

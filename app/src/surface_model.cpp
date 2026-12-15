@@ -11,8 +11,13 @@
 
 namespace ircam::app {
 
+namespace {
+constexpr float kSteadyKeep = 0.75f;  // Steady Surface: each frame moves the heights a quarter of the way (about 0.15 s at 25 fps)
+}
+
 SurfaceModel::SurfaceModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
     connect(session_, &LiveSession::frameProcessed, this, &SurfaceModel::frame);
+    connect(session_, &LiveSession::pipelineChanged, this, [this] { steadyState_.clear(); });  // another camera
     lastUnit_ = session_->unit();
     connect(session_, &LiveSession::stateChanged, this, [this] {
         if (session_->unit() == lastUnit_) return;
@@ -71,6 +76,7 @@ void SurfaceModel::setHoldRange(bool on) {
         high_ = std::max(frameHigh_, frameLow_ + 0.1);
     }
     hold_ = on;
+    steadyState_.clear();  // other height values: the average starts over
     emit changed();
     emit heldRangeChanged();
     emit rangeChanged();
@@ -83,6 +89,7 @@ void SurfaceModel::setHeightRange(double low, double high) {
     high_ = std::max({low, high, low_ + 0.1});
     const bool was = hold_;
     hold_ = true;
+    steadyState_.clear();
     if (!was) emit changed();
     emit heldRangeChanged();
     emit rangeChanged();
@@ -90,6 +97,14 @@ void SurfaceModel::setHeightRange(double low, double high) {
 }
 
 QString SurfaceModel::unit() const { return session_->unit(); }
+
+void SurfaceModel::setSteady(bool on) {
+    if (on == steady_) return;
+    steady_ = on;
+    steadyState_.clear();
+    emit changed();
+    frame();
+}
 
 double SurfaceModel::temperatureAt(int x, int y) const {
     if (x < 0 || y < 0 || std::uint32_t(x) >= data_.width || std::uint32_t(y) >= data_.height || data_.temps.empty())
@@ -206,6 +221,11 @@ void SurfaceModel::frame() {
         data_.raw.assign(f->thermal.begin(), f->thermal.begin() + std::ptrdiff_t(n));
         data_.rawMax = float(pipe->camera()->Tmax_Tmp_Raw);
         data_.rawMin = float(pipe->camera()->Tmin_Tmp_Raw);
+    }
+    if (steady_) {
+        std::vector<std::uint16_t> steadyRaw;
+        surfaceSteady(steadyState_, data_.raw.data(), data_.raw.size(), kSteadyKeep, steadyRaw);
+        data_.raw.swap(steadyRaw);
     }
     data_.serial++;
     emit rangeChanged();

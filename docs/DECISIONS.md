@@ -677,3 +677,16 @@ releases the hold (its numbers were in the old unit). DecimalSpin moves to its o
 
 **Consequences.** No temperature reading changes. Point Mode picks only on its dots (the gaps are background). For the
 P2 the temperature is linear in the raw value, so held and not held give the same shape for the same range.
+
+## ADR-040 — Steady Surface (2026-12-15)
+
+**Context.** The owner's 3D screenshots shimmer: the P2's frame-to-frame sensor noise moves every height a little,
+which the eye reads as an "orange peel" surface even where the scene is still.
+
+**Decision.** Steady Surface (3D menu, off by default, not saved): each pixel's height value is averaged over recent
+frames (state += 0.25 x (value - state), about 0.15 s at 25 fps; `surfaceSteady`). The average starts over when it
+is switched on, when the height values change meaning (hold on or off, a new held range) and for another camera.
+Only the heights are averaged: the read-out, the legend and the markers stay the frame's own temperatures.
+
+**Consequences.** No temperature reading changes. Moving things lag a little and leave a short trail on the surface
+while it is on, which is why it is off by default.

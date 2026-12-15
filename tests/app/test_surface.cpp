@@ -219,6 +219,36 @@ private slots:
         QCOMPARE(m.heightHigh(), 30.0);
         session.close();
     }
+
+    // Steady Surface (2026-12-15): heights averaged over recent frames; off by default; the read-out stays this frame's.
+    void steadyAveragesTheHeights() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        QVERIFY(!m.steady());
+        m.setActive(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY(m.data().width == 256u);
+        m.setSteady(true);
+        // A moving hand: after a while some pixel's height lags the frame's own value.
+        QTRY_VERIFY_WITH_TIMEOUT(([&] {
+                                     const ircam::LiveFrame* f = session.lastFrame();
+                                     const auto& d = m.data();
+                                     for (std::size_t i = 0; i < d.raw.size(); i++)
+                                         if (std::abs(int(d.raw[i]) - int(f->thermal[i])) > 64) return true;
+                                     return false;
+                                 }()),
+                                 3000);
+        const ircam::LiveFrame* f = session.lastFrame();
+        QVERIFY(std::abs(m.temperatureAt(f->maxX, f->maxY) - f->maximum) < 0.01);  // the read-out: this frame
+        // Paused: a held range starts the average over, so the heights are the frame's at once.
+        session.setRunning(false);
+        QTest::qWait(100);
+        m.setHeightRange(f->minimum, f->maximum);
+        const auto& d = m.data();
+        const std::size_t hot = std::size_t(f->maxY) * 256 + f->maxX;
+        QCOMPARE(d.raw[hot], std::uint16_t(65535));
+        session.close();
+    }
 };
 
 QTEST_MAIN(TestSurface)

@@ -44,6 +44,10 @@ std::array<float, 16> surfaceMvp(float W, float H, const SurfaceViewState& view)
 std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& mvp, float ndcX, float ndcY, float depth, unsigned w,
                                                    unsigned h, float panelHeight);
 
+// Steady Surface (an addition): out = the values averaged over frames, state = state * keep + value * (1 - keep),
+// rounded; an empty state or one of another size starts at the values.
+void surfaceSteady(std::vector<float>& state, const std::uint16_t* values, std::size_t n, float keep, std::vector<std::uint16_t>& out);
+
 // "Surface Z Height Scale": 21 entries, -90% .. +90% (SurfacePlotMaxZHeight); index 4 is the default 0.5.
 int surfaceZScaleCount();
 float surfaceZScale(int index);

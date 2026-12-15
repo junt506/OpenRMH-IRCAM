@@ -39,6 +39,9 @@ class SurfaceModel : public QObject {
     Q_PROPERTY(double shownLow READ shownLow NOTIFY rangeChanged)
     Q_PROPERTY(double shownHigh READ shownHigh NOTIFY rangeChanged)
     Q_PROPERTY(QString unit READ unit NOTIFY rangeChanged)
+    // Steady Surface (an addition, 2026-12-15): heights averaged over recent frames (sensor noise stops shimmering;
+    // moving things lag a little). Off by default, not saved.
+    Q_PROPERTY(bool steady READ steady WRITE setSteady NOTIFY changed)
 public:
     struct Data {
         std::vector<std::uint16_t> rgb, raw;
@@ -72,6 +75,8 @@ public:
     double shownLow() const { return hold_ ? low_ : frameLow_; }
     double shownHigh() const { return hold_ ? high_ : frameHigh_; }
     QString unit() const;
+    bool steady() const { return steady_; }
+    void setSteady(bool on);
     // The shown frame's temperature at an image pixel (NaN off the image or before a frame), and as a line of text
     // ("" off the image).
     Q_INVOKABLE double temperatureAt(int x, int y) const;
@@ -99,6 +104,8 @@ private:
     void frame();
 
     LiveSession* session_;
+    bool steady_ = false;
+    std::vector<float> steadyState_;  // the averaged heights (empty: start over)
     bool active_ = false, smooth_ = true, hold_ = false;
     double low_ = 0, high_ = 1, frameLow_ = 0, frameHigh_ = 0;
     QString lastUnit_;

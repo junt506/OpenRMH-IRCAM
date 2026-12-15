@@ -176,3 +176,24 @@ TEST_CASE("surface pick: a projected pixel centre picks that pixel back") {
     const auto c = apply(mvp, -width / 2 - 3 * qw, 0, 0);
     CHECK_FALSE(surfacePickPixel(mvp, c[0] / c[3], c[1] / c[3], c[2] / c[3] * 0.5f + 0.5f, w, h, panel).has_value());
 }
+
+// Steady Surface (2026-12-15): each pixel's height value averaged over recent frames (exponentially), so sensor noise
+// does not shimmer; the first frame, or a frame of another size, starts it over.
+TEST_CASE("steady surface: averages over frames, starts over on a new size") {
+    std::vector<float> state;
+    std::vector<std::uint16_t> out;
+    const std::vector<std::uint16_t> a(6, 1000), b(6, 2000);
+    surfaceSteady(state, a.data(), a.size(), 0.75f, out);
+    REQUIRE(out.size() == 6);
+    CHECK(out[0] == 1000);  // the first frame as it is
+    surfaceSteady(state, b.data(), b.size(), 0.75f, out);
+    CHECK(out[0] == 1250);  // a quarter of the way to the new value
+    for (int k = 0; k < 60; k++) surfaceSteady(state, b.data(), b.size(), 0.75f, out);
+    CHECK(out[5] == 2000);  // and there in time
+    const std::vector<std::uint16_t> c(4, 500);
+    surfaceSteady(state, c.data(), c.size(), 0.75f, out);
+    REQUIRE(out.size() == 4);
+    CHECK(out[0] == 500);  // another size: as it is
+    surfaceSteady(state, c.data(), c.size(), 0.0f, out);
+    CHECK(out[3] == 500);  // keep 0: no averaging
+}

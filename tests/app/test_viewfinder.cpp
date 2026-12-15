@@ -2931,6 +2931,13 @@ private slots:
         trigger("surfaceMenu.smoothSurface");
         QVERIFY(app.surface().smooth());
         QTRY_VERIFY(view->property("smoothDrawn").toBool());
+        // Steady Surface (2026-12-15): off by default, from the menu.
+        QVERIFY(!app.surface().steady());
+        trigger("surfaceMenu.steadySurface");
+        QVERIFY(app.surface().steady());
+        QVERIFY2(drawnPixels() > 50, "the steady surface draws");
+        trigger("surfaceMenu.steadySurface");
+        QVERIFY(!app.surface().steady());
         trigger("surfaceMenu.toolStripMenuItem5");  // -50% - Default
         QCOMPARE(app.surface().maxZHeight(), 0.5f);
         // The mouse: a left drag rotates; Reset To Default View.

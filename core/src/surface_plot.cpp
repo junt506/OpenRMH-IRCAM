@@ -214,6 +214,18 @@ std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& 
     return std::array<int, 2>{int(px), int(py)};
 }
 
+void surfaceSteady(std::vector<float>& state, const std::uint16_t* values, std::size_t n, float keep, std::vector<std::uint16_t>& out) {
+    out.resize(n);
+    if (!values) return;
+    if (state.size() != n) {
+        state.assign(values, values + n);
+    } else {
+        const float take = 1.0f - std::clamp(keep, 0.0f, 1.0f);
+        for (std::size_t i = 0; i < n; i++) state[i] += take * (float(values[i]) - state[i]);
+    }
+    for (std::size_t i = 0; i < n; i++) out[i] = std::uint16_t(std::lround(std::clamp(state[i], 0.0f, 65535.0f)));
+}
+
 int surfaceZScaleCount() { return 21; }
 float surfaceZScale(int index) { return index >= 0 && index < 21 ? kZScales[index].value : 0.5f; }
 std::string surfaceZScaleLabel(int index) { return index >= 0 && index < 21 ? kZScales[index].label : ""; }

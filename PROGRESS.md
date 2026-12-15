@@ -582,6 +582,7 @@ Decision: ADR-036.
 ### 3D read-out and height range (2026-12-15, branch `port/surface-readout`)
 - The 3D view shows the temperature under the mouse (depth-buffer pick, ADR-038), a HEIGHT legend (top, middle,
   bottom temperatures) and **Hold Height Range** with editable low / high; DecimalSpin is its own file now.
+- Steady Surface (ADR-040): heights averaged over recent frames, off by default.
 
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
