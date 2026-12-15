@@ -601,6 +601,8 @@ Decision: ADR-036.
 - A connect refused for lack of permission shows a notice with FIX CAMERA ACCESS (pkexec installs the built-in udev
   rule; ADR-044).
 
+- **HARDWARE CHECKPOINT HC-6 ready** (HARDWARE_TEST_REQUEST §14): the owner installs the RPM on the laptop.
+
 ## Open questions for the owner
 1. Tell Cyclotronic about the kcwongjoe/directshow_camera attribution? (HC-0 §5)
 2. Release tag naming (default `v4.0.0-qewave.N`). Needed by Phase 8.

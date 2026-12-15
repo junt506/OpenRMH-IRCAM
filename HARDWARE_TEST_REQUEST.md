@@ -148,6 +148,23 @@ Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder
 - **POP OUT** on the rail's LIVE row: the live view in its own window; hotkeys (H, 1, 2, …) work there; a snapshot
   is of it; **DOCK** or closing the window brings it back, and the rail is still usable. Same for SETTINGS.
 
+## 14. HC-6: the RPM on the laptop (≈ 10 min, needs your password)
+
+The installable package (Phase 8). If you installed with the script before, remove that copy first so only one
+appears in the menu: `scripts/install-linux.sh --uninstall`.
+
+1. Get the RPM: on GitHub open **Actions → port**, the latest run on `main`, **Artifacts → rpm**, and unzip it (or
+   build it: `docs/LINUX.md`, "The RPM package").
+2. Install it: `sudo dnf install ./openrmh-ircam-4.0.0-1.fc42.x86_64.rpm` (it brings everything it needs, and the
+   camera rule). Unplug and replug the camera.
+3. Start **IRCAM Thermal Viewer** from the menu (or `openrmh-ircam` in a terminal), choose the camera, **CONNECT**.
+4. Only if it says **Camera Access** instead of connecting: press **FIX CAMERA ACCESS**, type your password,
+   replug the camera and connect again.
+5. Run §§1–3 of this list once more on the installed program.
+
+**Pass:** it installs, starts from the menu and connects to the camera without anything else. **Fail:** any error
+from `dnf install`, or the camera does not connect; paste the message.
+
 ## What to tell me
 
 - Did every file save, and open?
@@ -163,6 +180,7 @@ Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder
 - 3D Surface: does it move smoothly, and do the mouse and menu work?
 - Laptop: did the install work as described, and does the camera connect there?
 - About / Ultra Resolution / calibration / pop-outs: anything that did not behave as described in §13?
+- HC-6 (§14): did the RPM install, start and connect? Did the Camera Access notice appear?
 
 **Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
 what you see.
