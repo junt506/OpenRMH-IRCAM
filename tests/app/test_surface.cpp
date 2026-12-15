@@ -2,7 +2,9 @@
 // Copyright (c) 2026 qewave and contributors
 //
 // The 3D surface screen's model (surface design 2026-12-14): the original's mouse, menu options and data.
+#include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <memory>
 
 #include <QSignalSpy>
@@ -217,6 +219,109 @@ private slots:
         m.setHeightRange(std::nan(""), 40.0);
         QCOMPARE(m.heightLow(), 20.0);
         QCOMPARE(m.heightHigh(), 30.0);
+        session.close();
+    }
+
+    // Steady Surface (2026-12-15): heights averaged over recent frames; off by default; the read-out stays this frame's.
+    void steadyAveragesTheHeights() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        QVERIFY(!m.steady());
+        m.setActive(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY(m.data().width == 256u);
+        m.setSteady(true);
+        // A moving hand: after a while some pixel's height lags the frame's own value.
+        QTRY_VERIFY_WITH_TIMEOUT(([&] {
+                                     const ircam::LiveFrame* f = session.lastFrame();
+                                     const auto& d = m.data();
+                                     for (std::size_t i = 0; i < d.raw.size(); i++)
+                                         if (std::abs(int(d.raw[i]) - int(f->thermal[i])) > 64) return true;
+                                     return false;
+                                 }()),
+                                 3000);
+        const ircam::LiveFrame* f = session.lastFrame();
+        QVERIFY(std::abs(m.temperatureAt(f->maxX, f->maxY) - f->maximum) < 0.01);  // the read-out: this frame
+        // Paused: a held range starts the average over, so the heights are the frame's at once.
+        session.setRunning(false);
+        QTest::qWait(100);
+        m.setHeightRange(f->minimum, f->maximum);
+        const auto& d = m.data();
+        const std::size_t hot = std::size_t(f->maxY) * 256 + f->maxX;
+        QCOMPARE(d.raw[hot], std::uint16_t(65535));
+        session.close();
+    }
+
+    // Review (2026-12-15): averaged heights stay inside the (averaged) height range, every frame.
+    void steadyHeightsStayInTheirRange() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        m.setActive(true);
+        m.setSteady(true);
+        int frames = 0, outside = 0;
+        QObject::connect(&session, &LiveSession::frameProcessed, &m, [&] {
+            const auto& d = m.data();
+            frames++;
+            for (std::uint16_t v : d.raw)
+                if (float(v) > d.rawMax + 1.0f || float(v) < d.rawMin - 1.0f) {
+                    outside++;
+                    break;
+                }
+        });
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(frames >= 40, 5000);
+        QCOMPARE(outside, 0);
+        QVERIFY(m.shownHigh() > m.shownLow());
+        session.close();
+    }
+
+    // Review: the average belongs to consecutive frames; reopening the view, or the same frame again, shows the frame.
+    void steadyStartsOverForAFrameShownAgain() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        m.setActive(true);
+        m.setSteady(true);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 20, 5000);
+        session.setRunning(false);
+        QTest::qWait(100);
+        m.setActive(false);
+        m.setActive(true);  // the 3D view again, the camera stopped
+        const ircam::LiveFrame* f = session.lastFrame();
+        const auto& d = m.data();
+        for (std::size_t i = 0; i < d.raw.size(); i++)
+            if (d.raw[i] != f->thermal[i]) QFAIL(qPrintable(QStringLiteral("pixel %1: %2, frame %3").arg(i).arg(d.raw[i]).arg(f->thermal[i])));
+        const auto before = d.raw;
+        session.pipeline()->readTemperatures(1.8f, 32.0f);
+        session.setUnit(QStringLiteral("°F"), 1.8f, 32.0f);  // the same frame read again
+        QVERIFY(m.data().raw == before);
+        session.close();
+    }
+
+    // Save Surface As STL (2026-12-15): the surface as shown, 0.5 mm a pixel on a 2 mm base, the heights at the menu's
+    // Z scale of the image's height.
+    void stlIsTheShownSurface() {
+        LiveSession session;
+        SurfaceModel m(&session);
+        QVERIFY(m.stl().isEmpty());  // nothing shown yet
+        m.setActive(true);
+        QVERIFY(openSynthetic(session));
+        session.setRunning(false);
+        QTRY_VERIFY(m.data().width == 256u);
+        m.setSmooth(false);
+        const QByteArray stl = m.stl();
+        QVERIFY(stl.size() > 84);
+        std::uint32_t count = 0;
+        std::memcpy(&count, stl.constData() + 80, 4);
+        QCOMPARE(count, std::uint32_t(4 * 255 * 191 + 4 * (255 + 191)));
+        QCOMPARE(qsizetype(stl.size()), qsizetype(84 + qsizetype(count) * 50));
+        float top = 0;
+        for (std::uint32_t t = 0; t < count; t++) {
+            float v[12];
+            std::memcpy(v, stl.constData() + 84 + qsizetype(t) * 50, sizeof v);
+            top = std::max({top, v[5], v[8], v[11]});
+        }
+        QVERIFY2(std::abs(top - (2.0f + 192 * 0.5f * m.maxZHeight())) < 0.01f, qPrintable(QString::number(top)));
         session.close();
     }
 };

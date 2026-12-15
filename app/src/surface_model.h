@@ -41,6 +41,9 @@ class SurfaceModel : public QObject {
     Q_PROPERTY(double shownLow READ shownLow NOTIFY rangeChanged)
     Q_PROPERTY(double shownHigh READ shownHigh NOTIFY rangeChanged)
     Q_PROPERTY(QString unit READ unit NOTIFY rangeChanged)
+    // Steady Surface (an addition, 2026-12-15): heights averaged over recent frames (sensor noise stops shimmering;
+    // moving things lag a little). Off by default, not saved.
+    Q_PROPERTY(bool steady READ steady WRITE setSteady NOTIFY changed)
     // Max / min markers (an addition, 2026-12-15): the shown frame's hottest and coldest pixels and temperatures.
     Q_PROPERTY(bool showMarkers READ showMarkers WRITE setShowMarkers NOTIFY changed)
     Q_PROPERTY(QPoint maxPixel READ maxPixel NOTIFY rangeChanged)
@@ -78,9 +81,11 @@ public:
     double heightLow() const { return low_; }
     double heightHigh() const { return high_; }
     Q_INVOKABLE void setHeightRange(double low, double high);  // holds; high at least 0.1 above low
-    double shownLow() const { return hold_ ? low_ : frameLow_; }
-    double shownHigh() const { return hold_ ? high_ : frameHigh_; }
+    double shownLow() const { return hold_ ? low_ : steady_ ? steadyLow_ : frameLow_; }
+    double shownHigh() const { return hold_ ? high_ : steady_ ? steadyHigh_ : frameHigh_; }
     QString unit() const;
+    bool steady() const { return steady_; }
+    void setSteady(bool on);
     bool showMarkers() const { return markers_; }
     void setShowMarkers(bool on);
     QPoint maxPixel() const { return QPoint(data_.maxX, data_.maxY); }
@@ -93,6 +98,9 @@ public:
     // ("" off the image).
     Q_INVOKABLE double temperatureAt(int x, int y) const;
     Q_INVOKABLE QString readout(int x, int y) const;
+    // Save Surface As STL (an addition): the surface as shown (smooth or not, held or steady), a binary STL solid,
+    // 0.5 mm a pixel on a 2 mm base, the heights the Z scale of the image's height. Empty before a frame.
+    Q_INVOKABLE QByteArray stl() const;
     const SurfaceViewState& view() const { return view_; }
     const Data& data() const { return data_; }
 
@@ -116,6 +124,9 @@ private:
     void frame();
 
     LiveSession* session_;
+    bool steady_ = false;
+    SurfaceSteadyState steadyState_;  // the averaged heights and their range
+    double steadyLow_ = 0, steadyHigh_ = 0;  // the averaged range in temperature (the legend, not held)
     bool active_ = false, smooth_ = true, hold_ = false, markers_ = true;
     double low_ = 0, high_ = 1, frameLow_ = 0, frameHigh_ = 0;
     QString lastUnit_;

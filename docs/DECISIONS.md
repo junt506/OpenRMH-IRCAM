@@ -692,6 +692,34 @@ drawn over the surface (not hidden behind hills).
 
 **Consequences.** No temperature reading changes. The test hovers the MAX marker and checks the read-out picks the
 hottest pixel (±2), tying the markers, the pick and the read-out together.
+## ADR-040 — Steady Surface (2026-12-15)
+
+**Context.** The owner's 3D screenshots shimmer: the P2's frame-to-frame sensor noise moves every height a little,
+which the eye reads as an "orange peel" surface even where the scene is still.
+
+**Decision.** Steady Surface (3D menu, off by default, not saved): each pixel's height value is averaged over recent
+frames (state += 0.25 x (value - state), about 0.15 s at 25 fps; `SurfaceSteadyState`), and so is their range (the
+raw min / max that scale them, and its temperatures for the legend), so the averaged heights always lie inside the
+averaged range and the surface stops rescaling with each frame's noisy extremes. Frames are identified (the camera's
+session and frame count): the same frame shown again does not advance the average, a frame that does not follow the
+last, reopening the 3D view, switching it on, the hold changing and another camera start it over. The read-out and the
+markers stay the frame's own temperatures.
+
+**Consequences.** No temperature reading changes. Moving things lag a little and leave a short trail on the surface
+while it is on, which is why it is off by default.
+
+## ADR-041 — Save Surface As STL (2026-12-15)
+
+**Context.** The 3D view is only on screen; a model of it can be opened in Blender, a CAD tool or a slicer (a printed
+heat relief), which the "export" option offered to the owner covers.
+
+**Decision.** "Save Surface As STL" in the 3D menu writes `Surface_<time>.stl` to the snapshot folder (the snapshot's
+status lines): a binary STL closed solid (`surfaceStl`: top surface two triangles a cell, walls, bottom; every edge
+shared by two triangles, faces outward) of the surface as shown (smooth or not, held, steady, the Z scale), 0.5 mm a
+pixel between pixel centres (127.5 x 95.5 mm for the P2) on a 2 mm base, the image's first row at the back; each cell
+split as the drawn meshes split it; heights below 0 or not a number sit on the base.
+
+**Consequences.** About 10 MB for a 256 x 192 frame. No temperature reading changes.
 
 ## ADR-042 — Halos are not targets (2026-12-15)
 

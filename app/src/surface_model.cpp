@@ -11,8 +11,13 @@
 
 namespace ircam::app {
 
+namespace {
+constexpr float kSteadyKeep = 0.75f;  // Steady Surface: each frame moves the heights a quarter of the way (about 0.15 s at 25 fps)
+}
+
 SurfaceModel::SurfaceModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
     connect(session_, &LiveSession::frameProcessed, this, &SurfaceModel::frame);
+    connect(session_, &LiveSession::pipelineChanged, this, [this] { steadyState_.reset(); });  // another camera
     lastUnit_ = session_->unit();
     connect(session_, &LiveSession::stateChanged, this, [this] {
         if (session_->unit() == lastUnit_) return;
@@ -25,6 +30,7 @@ SurfaceModel::SurfaceModel(LiveSession* session, QObject* parent) : QObject(pare
 void SurfaceModel::setActive(bool on) {
     if (on == active_) return;
     active_ = on;
+    steadyState_.reset();  // what it averaged before is old
     emit changed();
     if (on) frame();
 }
@@ -71,6 +77,7 @@ void SurfaceModel::setHoldRange(bool on) {
         high_ = std::max(frameHigh_, frameLow_ + 0.1);
     }
     hold_ = on;
+    steadyState_.reset();  // other height values: the average starts over
     emit changed();
     emit heldRangeChanged();
     emit rangeChanged();
@@ -83,6 +90,7 @@ void SurfaceModel::setHeightRange(double low, double high) {
     high_ = std::max({low, high, low_ + 0.1});
     const bool was = hold_;
     hold_ = true;
+    steadyState_.reset();
     if (!was) emit changed();
     emit heldRangeChanged();
     emit rangeChanged();
@@ -90,6 +98,29 @@ void SurfaceModel::setHeightRange(double low, double high) {
 }
 
 QString SurfaceModel::unit() const { return session_->unit(); }
+
+QByteArray SurfaceModel::stl() const {
+    constexpr float kPixelMm = 0.5f, kBaseMm = 2.0f;
+    const unsigned w = data_.width, h = data_.height;
+    if (w < 2 || h < 2 || data_.raw.size() < std::size_t(w) * h) return {};
+    const float panelMm = float(h) * kPixelMm;  // the mesh's panel height, in millimetres
+    std::vector<float> heights(std::size_t(w) * h);
+    // Each pixel's drawn height (the classic quad's corner or the smoothed value), from the raw values alone.
+    for (unsigned y = 0; y < h; y++)
+        for (unsigned x = 0; x < w; x++)
+            heights[std::size_t(y) * w + x] =
+                -surfacePixelHeight(data_.raw.data(), w, h, x, y, data_.rawMax, data_.rawMin, panelMm, maxZHeight(), smooth_);
+    const std::string out = surfaceStl(heights, w, h, kPixelMm, kBaseMm);
+    return QByteArray(out.data(), qsizetype(out.size()));
+}
+
+void SurfaceModel::setSteady(bool on) {
+    if (on == steady_) return;
+    steady_ = on;
+    steadyState_.reset();
+    emit changed();
+    frame();
+}
 
 void SurfaceModel::setShowMarkers(bool on) {
     if (on == markers_) return;
@@ -225,6 +256,13 @@ void SurfaceModel::frame() {
         data_.raw.assign(f->thermal.begin(), f->thermal.begin() + std::ptrdiff_t(n));
         data_.rawMax = float(pipe->camera()->Tmax_Tmp_Raw);
         data_.rawMin = float(pipe->camera()->Tmin_Tmp_Raw);
+    }
+    if (steady_) {
+        // The heights and their range averaged over consecutive frames (this frame's identity: the camera and its count).
+        steadyLow_ = frameLow_;
+        steadyHigh_ = frameHigh_;
+        const std::uint64_t id = (session_->generation() << 40) + std::uint64_t(session_->framesProcessed());
+        steadyState_.apply(data_.raw, data_.rawMin, data_.rawMax, steadyLow_, steadyHigh_, id, kSteadyKeep);
     }
     data_.serial++;
     emit rangeChanged();

@@ -3,7 +3,11 @@
 #include "ircam/surface_plot.h"
 
 #include <algorithm>
+#include <limits>
+#include <bit>
 #include <cmath>
+#include <cstring>
+#include <string>
 
 namespace ircam {
 namespace {
@@ -214,8 +218,90 @@ std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& 
     return std::array<int, 2>{int(px), int(py)};
 }
 
-static float surfacePixelHeight(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
-                                float panelHeight, float maxZHeight, bool smooth) {
+void SurfaceSteadyState::apply(std::vector<std::uint16_t>& values, float& rawMin, float& rawMax, double& low, double& high, std::uint64_t id,
+                               float keep) {
+    const bool same = have_ && id == id_ && values_.size() == values.size();
+    const bool follows = have_ && id == id_ + 1 && values_.size() == values.size();
+    if (!same && !follows) {  // the first frame, a gap or another size: start over at this frame
+        values_.assign(values.begin(), values.end());
+        min_ = rawMin;
+        max_ = rawMax;
+        low_ = low;
+        high_ = high;
+    } else if (follows) {
+        const float take = 1.0f - std::clamp(keep, 0.0f, 1.0f);
+        for (std::size_t i = 0; i < values.size(); i++) values_[i] += take * (float(values[i]) - values_[i]);
+        min_ += take * (rawMin - min_);
+        max_ += take * (rawMax - max_);
+        low_ += double(take) * (low - low_);
+        high_ += double(take) * (high - high_);
+    }
+    have_ = true;
+    id_ = id;
+    for (std::size_t i = 0; i < values.size(); i++) values[i] = std::uint16_t(std::lround(std::clamp(values_[i], 0.0f, 65535.0f)));
+    rawMin = min_;
+    rawMax = max_;
+    low = low_;
+    high = high_;
+}
+
+std::string surfaceStl(const std::vector<float>& heightsMm, unsigned w, unsigned h, float pixelMm, float baseMm) {
+    if (w < 2 || h < 2 || heightsMm.size() < std::size_t(w) * h) return {};
+    using V = std::array<float, 3>;
+    // Column c, row r: x = c, y = (h - 1 - r) (the first row at the back), top at base + height, bottom at 0.
+    static_assert(std::endian::native == std::endian::little && std::numeric_limits<float>::is_iec559,
+                  "binary STL is little-endian IEEE floats, copied as they are");
+    // A height below 0 (a pixel under the firmware's minimum) or not a number sits on the base, never through it.
+    const auto height = [&](unsigned c, unsigned r) {
+        const float v = heightsMm[std::size_t(r) * w + c];
+        return std::isfinite(v) ? std::max(v, 0.0f) : 0.0f;
+    };
+    const auto top = [&](unsigned c, unsigned r) { return V{float(c) * pixelMm, float(h - 1 - r) * pixelMm, baseMm + height(c, r)}; };
+    const auto bottom = [&](unsigned c, unsigned r) { return V{float(c) * pixelMm, float(h - 1 - r) * pixelMm, 0.0f}; };
+    std::string out(80, '\0');
+    const std::string title = "OpenRMH-IRCAM thermal surface";
+    out.replace(0, title.size(), title);
+    out.append(4, '\0');
+    std::uint32_t count = 0;
+    const auto tri = [&](const V& a, const V& b, const V& c) {
+        const V u{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v{c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+        V n{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        const float len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        if (len > 0) n = {n[0] / len, n[1] / len, n[2] / len};
+        float rec[12] = {n[0], n[1], n[2], a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]};
+        out.append(reinterpret_cast<const char*>(rec), sizeof rec);
+        out.append(2, '\0');  // attribute byte count
+        count++;
+    };
+    // The top and the bottom: two triangles a cell, counter-clockwise from outside.
+    for (unsigned r = 0; r + 1 < h; r++)
+        for (unsigned c = 0; c + 1 < w; c++) {
+            const V a = top(c, r), b = top(c + 1, r), cc = top(c + 1, r + 1), d = top(c, r + 1);
+            tri(a, d, cc);  // split (c, r) to (c + 1, r + 1), as the drawn meshes
+            tri(a, cc, b);
+            const V ab = bottom(c, r), bb = bottom(c + 1, r), cb = bottom(c + 1, r + 1), db = bottom(c, r + 1);
+            tri(ab, cb, db);
+            tri(ab, bb, cb);
+        }
+    // The walls, along the outline counter-clockwise seen from above: front, right, back, left.
+    std::vector<std::array<unsigned, 2>> loop;
+    for (unsigned c = 0; c + 1 < w; c++) loop.push_back({c, h - 1});
+    for (unsigned r = h - 1; r > 0; r--) loop.push_back({w - 1, r});
+    for (unsigned c = w - 1; c > 0; c--) loop.push_back({c, 0});
+    for (unsigned r = 0; r + 1 < h; r++) loop.push_back({0, r});
+    for (std::size_t k = 0; k < loop.size(); k++) {
+        const auto& p = loop[k];
+        const auto& q = loop[(k + 1) % loop.size()];
+        const V pb = bottom(p[0], p[1]), qb = bottom(q[0], q[1]), pt = top(p[0], p[1]), qt = top(q[0], q[1]);
+        tri(pb, qb, qt);
+        tri(pb, qt, pt);
+    }
+    std::memcpy(out.data() + 80, &count, 4);
+    return out;
+}
+
+float surfacePixelHeight(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                         float panelHeight, float maxZHeight, bool smooth) {
     if (!raw || x >= w || y >= h) return 0.0f;
     const float span = rawMax - rawMin;
     const float scale = span > 0.0f ? 1.0f / (span * (1.0f / (panelHeight * maxZHeight))) : 0.0f;
