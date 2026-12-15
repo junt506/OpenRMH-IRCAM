@@ -94,11 +94,14 @@ Additional third-party components used by the port (all linked dynamically, neve
 
 | Library | Licence | Used for |
 |---|---|---|
-| Qt 6 | LGPL-3.0 (dynamic linking; licence text shipped) | cross-platform UI |
+| Qt 6 | LGPL-3.0 (dynamic linking; the Windows installer ships Qt's own DLLs and `licenses/Qt-LGPL-3.0.txt`, `Qt-GPL-3.0.txt` from `packaging/windows/licenses/`; Linux uses the system's Qt) | cross-platform UI |
 | libusb | LGPL-2.1 | vendor USB commands on Linux |
 | doctest (vendored header, `third_party/doctest/`) | MIT | unit tests only, not shipped |
 | stb_image / stb_image_write (vendored, `third_party/stb/`) | Public domain or MIT (`third_party/stb/LICENSE`) | RAW snapshot PNG reading and writing |
 | nlohmann/json v3.12.0 (vendored header, `third_party/nlohmann/`) | MIT (`third_party/nlohmann/LICENSE.MIT`) | camera profiles (`core/cameras/*.json`) |
+
+Qt in the Windows installer is the unmodified Qt 6.8 release (source: https://download.qt.io/official_releases/qt/);
+its DLLs sit beside the program and can be replaced with another build of the same Qt version.
 
 ## Third-party libraries (fetched by `scripts/fetch-deps.ps1`, not stored in this repository)
 

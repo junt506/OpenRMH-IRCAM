@@ -168,6 +168,19 @@ appears in the menu: `scripts/install-linux.sh --uninstall`.
 **Pass:** it installs, starts from the menu and connects to the camera without anything else. **Fail:** any error
 from `dnf install`, or the camera does not connect; paste the message.
 
+## 15. Windows: the new viewer on your Windows PC (≈ 10 min, optional)
+
+The P2 works on your Windows PC; this checks the new viewer there (nobody has run it on Windows yet).
+
+1. On GitHub open **Actions → port**, the latest run on `main`, **Artifacts → OpenRMH-IRCAM-4-windows-installer**;
+   unzip it and run `OpenRMH-IRCAM-…-qt-setup.exe` (Windows may warn that the publisher is unknown: **More info →
+   Run anyway**; the installer is not signed).
+2. Start **IRCAM Thermal Viewer** from the Start menu. It installs next to the original; the original still works.
+3. SETTINGS: choose the camera, **CONNECT**. Then §§1–3 of this list (Fit, snapshot, recording) briefly.
+
+**Pass:** it installs, starts, shows the live picture at about 25 FPS, and the files save. **Fail:** an error on
+start (a missing DLL, a black window), no camera in the list, or no picture: tell me the message.
+
 ## What to tell me
 
 - Did every file save, and open?
@@ -184,6 +197,7 @@ from `dnf install`, or the camera does not connect; paste the message.
 - Laptop: did the install work as described, and does the camera connect there?
 - About / Ultra Resolution / calibration / pop-outs: anything that did not behave as described in §13?
 - HC-6 (§14): did the RPM install, start and connect? Did the Camera Access notice appear?
+- Windows (§15): did the installer run, and did the viewer start and show the camera?
 
 **Pass:** all files save and open, As seen matches the screen, and Fit matches. **Fail:** anything else; tell me
 what you see.

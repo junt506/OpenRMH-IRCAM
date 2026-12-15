@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 qewave and contributors
+// The program icon on Windows: the author's MainIcon.ico (src/res), as the original's executable.
+IDI_ICON1 ICON "../../src/res/MainIcon.ico"

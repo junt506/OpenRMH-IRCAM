@@ -72,6 +72,23 @@ Invoke-WebRequest https://aka.ms/vc14/vc_redist.x64.exe -OutFile installer\paylo
 Output: `installer-out\OpenRMH-IRCAM-<version>-setup.exe`. The script is adapted from the original author's own
 Inno Setup script (not included in this repository) to use paths relative to this repo instead of his desktop folders.
 
+## The installer of the cross-platform viewer (Qt) on Windows
+
+The new viewer (`ircam-viewfinder.exe`, Qt 6) has its own installer, next to the original's (ADR-046). CI builds it
+on every run (GitHub → Actions → **port** → **windows-msvc** → artifact `OpenRMH-IRCAM-4-windows-installer`). To build
+it locally, from a "x64 Native Tools" prompt with Qt 6.8 (MSVC 2022, 64-bit) on the `PATH`:
+
+```powershell
+cmake --preset windows-msvc-release
+cmake --build --preset windows-msvc-release
+.\packaging\windows\stage.ps1 -BuildDir build\windows-msvc-release -OutDir dist-qt
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\openrmh-ircam.iss /DAppVersion=4.0.0-dev
+```
+
+Output: `installer-out\OpenRMH-IRCAM-<version>-qt-setup.exe`. It installs into `Program Files\OpenRMH-IRCAM 4` with
+its own Start-menu entry ("IRCAM Thermal Viewer"); the original's installer and program are left alone. Qt is
+shipped as its own DLLs (LGPL-3.0, dynamic), with the licence texts in `licenses\`.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |

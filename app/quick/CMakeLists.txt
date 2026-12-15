@@ -80,6 +80,11 @@ qt_add_qml_module(ircam_quick
 )
 
 add_executable(ircam-viewfinder main.cpp)
+if(WIN32)
+    # A windowed program (no console) with the author's icon, for the installer (ADR-046).
+    set_target_properties(ircam-viewfinder PROPERTIES WIN32_EXECUTABLE ON)
+    target_sources(ircam-viewfinder PRIVATE ${PROJECT_SOURCE_DIR}/packaging/windows/ircam-viewfinder.rc)
+endif()
 # The QML module lives in a static library: executables link its plugin and import it (Q_IMPORT_QML_PLUGIN).
 target_link_libraries(ircam-viewfinder PRIVATE ircam_quickplugin ircam_quick)
 ircam_set_warnings(ircam-viewfinder)
