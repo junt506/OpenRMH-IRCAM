@@ -700,9 +700,12 @@ at the frame's edge) All mode showed two targets: the arm (27.0 °C) and the fai
 2 °C over the room), a halo: warmed air, a warmed cushion or a reflection next to a warm thing. Thermal scenes have them
 around every person.
 
-**Decision.** The detector drops an object whose warmth (its peak over the room) is under 35 % of a neighbour's when
-its box lies within half that neighbour's box diagonal of it. A faint object on its own, or two of similar warmth side
-by side (two people), are kept. It applies to every mode and preset.
+**Decision.** The detector flags an object as a halo when its warmth (its peak over the room) is under 35 % of a
+neighbour's and its box lies within half that neighbour's box diagonal of it, but at most 16 pixels (at 256 x 192).
+A halo starts no track; a track already following an object keeps it while it is a halo (a person walking past a hot
+stove is not lost, nor is a pin), as the tracker's rule for pieces of a followed object. A faint object on its own, or
+two of similar warmth side by side (two people), are not halos. Not for the Electronics preset (a cool chip beside a
+hot regulator is what is inspected).
 
-**Consequences.** On the recording, one target (the arm). A cool person right beside a much warmer one (under 35 % of
-its warmth) would be dropped too; the sensitivity slider does not change that. No temperature reading changes.
+**Consequences.** On the recording, one target (the arm). A cool person appearing right beside a much warmer one
+(under 35 % of its warmth) starts no track until they move apart. No temperature reading changes.
