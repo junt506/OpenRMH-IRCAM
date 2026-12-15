@@ -587,6 +587,7 @@ Decision: ADR-036.
   limit, a tracking-tile binding loop, the installer log kept by CI.
 - Steady Surface (ADR-040): heights averaged over recent frames, off by default.
 - Save Surface As STL (ADR-041): a closed solid of the shown surface in the snapshot folder.
+- A seek in a recording starts Steady Surface's average over (LiveSession::jumped).
 
 ### Tracking halos (2026-12-15, branch `port/tracking-halo`)
 - The owner's recording showed a faint warm band beside the arm tracked as a second target; a much less warm object
