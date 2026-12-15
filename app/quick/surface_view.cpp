@@ -18,8 +18,9 @@ const char* kVertex = R"(#version 330 core
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 colour;
 uniform mat4 mvp;
+uniform float pointSize;
 out vec3 c;
-void main() { c = colour; gl_Position = mvp * vec4(position, 1.0); })";
+void main() { c = colour; gl_Position = mvp * vec4(position, 1.0); gl_PointSize = pointSize; })";
 
 const char* kFragment = R"(#version 330 core
 in vec3 c;
@@ -45,6 +46,7 @@ public:
 
     void synchronize(QQuickFramebufferObject* item) override {
         auto* self = static_cast<SurfaceView*>(item);
+        counter_ = &self->pointsDrawn_;
         SurfaceModel* m = self->model();
         itemSize_ = QSizeF(item->width(), item->height());
         if (!m) return;
@@ -87,19 +89,28 @@ public:
             gl_->glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, mvp.data());
             gl_->glBindVertexArray(vao_);
             // RMH_OpenGL_SetSurfacePlotPolygonMode: points or lines at their sizes (within the driver's range), or fill.
+            // Points: every triangle's vertices drawn as points in the same order, as polygon-mode points would draw
+            // them, at the size in device pixels (a HiDPI screen's 1-pixel points all but vanish).
+            const GLsizei count = GLsizei(mesh_.size() / 6);
             if (mode_ == 0) {
-                gl_->glPolygonMode(GL_FRONT_AND_BACK, GL_POINT);
-                gl_->glPointSize(float(pointSize_));
-            } else if (mode_ == 1) {
-                gl_->glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-                GLfloat range[2] = {1.0f, 1.0f};
-                gl_->glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, range);
-                gl_->glLineWidth(std::clamp(float(lineSize_), range[0], range[1]));
+                const float dpr = itemSize_.width() > 0 ? float(fbSize_.width() / itemSize_.width()) : 1.0f;
+                gl_->glEnable(GL_PROGRAM_POINT_SIZE);
+                gl_->glUniform1f(pointSizeLocation_, std::max(1.0f, float(pointSize_) * dpr));
+                gl_->glDrawArrays(GL_POINTS, 0, count);
+                gl_->glDisable(GL_PROGRAM_POINT_SIZE);
+                if (counter_) counter_->store(int(count));
+            } else {
+                if (mode_ == 1) {
+                    gl_->glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+                    GLfloat range[2] = {1.0f, 1.0f};
+                    gl_->glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, range);
+                    gl_->glLineWidth(std::clamp(float(lineSize_), range[0], range[1]));
+                }
+                gl_->glDrawArrays(GL_TRIANGLES, 0, count);
+                if (counter_) counter_->store(0);
             }
-            gl_->glDrawArrays(GL_TRIANGLES, 0, GLsizei(mesh_.size() / 6));
             gl_->glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
             gl_->glLineWidth(1.0f);
-            gl_->glPointSize(1.0f);
             gl_->glBindVertexArray(0);
             gl_->glUseProgram(0);
             gl_->glDisable(GL_DEPTH_TEST);
@@ -130,6 +141,7 @@ private:
             return;
         }
         mvpLocation_ = gl_->glGetUniformLocation(program_, "mvp");
+        pointSizeLocation_ = gl_->glGetUniformLocation(program_, "pointSize");
         gl_->glGenVertexArrays(1, &vao_);
         gl_->glGenBuffers(1, &vbo_);
         gl_->glBindVertexArray(vao_);
@@ -143,7 +155,8 @@ private:
 
     QOpenGLFunctions_3_3_Core* gl_ = nullptr;
     GLuint program_ = 0, vao_ = 0, vbo_ = 0;
-    GLint mvpLocation_ = -1;
+    GLint mvpLocation_ = -1, pointSizeLocation_ = -1;
+    std::atomic<int>* counter_ = nullptr;
     QSize fbSize_;
     QSizeF itemSize_;
     SurfaceViewState view_;

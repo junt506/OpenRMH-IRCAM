@@ -2814,6 +2814,11 @@ private slots:
         QCOMPARE(app.surface().polygonMode(), 0);
         trigger("surfaceMenu.size4ToolStripMenuItem");  // Point Mode Size: 4
         QCOMPARE(app.surface().pointSize(), 4);
+        // Owner, 2026-12-15: Point Mode drew nothing on the laptop (its driver ignores polygon-mode points); the
+        // vertices are now drawn as points themselves.
+        QTest::qWait(300);
+        QVERIFY2(drawnPixels() > 50, "Point Mode draws the surface's points");
+        QVERIFY(view->property("pointsDrawn").toInt() > 0);
         trigger("surfaceMenu.lineModeToolStripMenuItem");
         QCOMPARE(app.surface().polygonMode(), 1);
         trigger("surfaceMenu.size2ToolStripMenuItem");  // Line Mode Size: 2
