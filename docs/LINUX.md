@@ -49,3 +49,35 @@ scripts/install-linux.sh
 ```bash
 scripts/install-linux.sh --uninstall
 ```
+
+## The RPM package (instead of the script)
+
+The RPM installs the program system-wide as `openrmh-ircam`, with its menu entry, icon, AppStream data and the camera
+rule (so step 3 above is not needed). Every pull request's CI builds it: open the **port** workflow run on GitHub,
+then **Artifacts → rpm**, and unzip it. Or build it yourself:
+
+```bash
+sudo dnf install -y rpm-build rpmlint dnf5-plugins
+sudo dnf builddep -y packaging/linux/openrmh-ircam.spec
+packaging/linux/build-rpm.sh          # no root; from the last commit; the packages land in build/rpm/
+```
+
+Then install it (and unplug and replug the camera once):
+
+```bash
+sudo dnf install ./build/rpm/RPMS/x86_64/openrmh-ircam-4.0.0-1.fc42.x86_64.rpm
+```
+
+Remove it with `sudo dnf remove openrmh-ircam`. If you used the script before, remove that copy first
+(`scripts/install-linux.sh --uninstall`) so only one appears in the menu.
+
+### COPR (so `dnf` keeps it up to date) - for the repository owner
+
+COPR builds the RPM from the source RPM on Fedora's servers. It needs a Fedora account, so it is a one-off for you:
+
+1. Sign in at <https://copr.fedorainfracloud.org> with a Fedora account and create a project `openrmh-ircam` with
+   the chroots `fedora-42-x86_64` (and `fedora-rawhide-x86_64` if you like).
+2. Upload `build/rpm/SRPMS/openrmh-ircam-4.0.0-1.fc42.src.rpm` there (Builds → New build → Upload).
+3. On any Fedora machine: `sudo dnf copr enable <your-fas-name>/openrmh-ircam && sudo dnf install openrmh-ircam`.
+
+The spec's source is GitHub's archive of the tag `v4.0.0`; tag the release before letting COPR fetch it itself.
