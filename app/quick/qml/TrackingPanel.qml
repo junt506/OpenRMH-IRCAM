@@ -61,7 +61,8 @@ Item {
         for (const t of tracks) {
             seen[t.id] = true;
             const fields = {trackId: t.id, slot: t.slot, colour: String(t.colour), bx: t.box.x, by: t.box.y, bw: t.box.width,
-                            bh: t.box.height, cx: t.centre.x, cy: t.centre.y, label: t.label, pinned: t.pinned, lost: t.lost,
+                            bh: t.box.height, kx: t.core ? t.core.x : t.box.x, ky: t.core ? t.core.y : t.box.y,
+                            kw: t.core ? t.core.width : t.box.width, kh: t.core ? t.core.height : t.box.height, cx: t.centre.x, cy: t.centre.y, label: t.label, pinned: t.pinned, lost: t.lost,
                             locked: t.locked === true, ending: false, endedAt: 0};
             let found = -1;
             for (let i = 0; i < rowModel.count; i++)

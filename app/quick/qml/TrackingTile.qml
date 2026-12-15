@@ -16,6 +16,8 @@ Item {
     required property real by
     required property real bw
     required property real bh
+    required property real kw  // the hot core's box (its face): the tile zooms on it
+    required property real kh
     required property real cx
     required property real cy
     required property string label
@@ -30,12 +32,15 @@ Item {
     opacity: ending ? 0 : 1
     Behavior on opacity { NumberAnimation { duration: tile.ending ? 1000 : 200 } }
 
-    // The framing in image pixels: the frame's aspect, twice the target's size (at least 16 x 12), kept on the frame.
+    // The framing in image pixels, at the frame's aspect and centred on the aim (the hot core): twice the target's size,
+    // or 2.5 times its hot core's if more (at least 24 pixels wide), but never more than a third of the frame, so the
+    // tile always zooms at least 3x (owner, 2026-12-15: a close person's box is the whole frame). Kept on the frame.
     readonly property size frame: view.frameSize
     readonly property real aspect: frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 4 / 3
     property real fx: cx
     property real fy: cy
-    property real fw: Math.max(16, 2 * Math.max(bw, bh * aspect))
+    property real fw: Math.min(frame.width > 0 ? frame.width / 3 : 1e9,
+                               Math.max(24, 2 * Math.max(bw, bh * aspect), 2.5 * Math.max(kw, kh * aspect)))
     Behavior on fx { NumberAnimation { duration: 80 } }
     Behavior on fy { NumberAnimation { duration: 80 } }
     Behavior on fw { NumberAnimation { duration: 160 } }

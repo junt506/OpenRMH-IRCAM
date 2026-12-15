@@ -167,7 +167,8 @@ void TrackingModel::publish() {
                            {QStringLiteral("slot"), t.slot},
                            {QStringLiteral("colour"), MeasurementModel::distinctColour(t.slot)},
                            {QStringLiteral("box"), QRectF(t.x, t.y, t.w, t.h)},
-                           {QStringLiteral("centre"), QPointF(t.cx, t.cy)},
+                           {QStringLiteral("centre"), QPointF(t.ax, t.ay)},  // the aim: the hot core's middle
+                           {QStringLiteral("core"), QRectF(t.kx, t.ky, t.kw, t.kh)},
                            {QStringLiteral("peak"), peak},
                            {QStringLiteral("label"), LiveView::temperatureLabel("Max", peak, session_->unit())},
                            {QStringLiteral("pinned"), t.pinned},
