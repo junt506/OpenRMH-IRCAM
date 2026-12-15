@@ -176,3 +176,39 @@ TEST_CASE("surface pick: a projected pixel centre picks that pixel back") {
     const auto c = apply(mvp, -width / 2 - 3 * qw, 0, 0);
     CHECK_FALSE(surfacePickPixel(mvp, c[0] / c[3], c[1] / c[3], c[2] / c[3] * 0.5f + 0.5f, w, h, panel).has_value());
 }
+
+// Max / min markers (2026-12-15): a pixel at its drawn height, projected to the item; picking there gives it back.
+TEST_CASE("surface point: a pixel at its drawn height projects to where picking finds it") {
+    const unsigned w = 32, h = 24;
+    std::vector<std::uint16_t> raw(w * h);
+    for (unsigned i = 0; i < w * h; i++) raw[i] = std::uint16_t(1000 + (i * 37) % 400);
+    raw[10 * w + 20] = 2000;
+    const float W = 640, H = 480, maxZ = 0.5f;
+    SurfaceViewState v{};
+    v.xAngle = 15;
+    v.yAngle = -25;
+    const auto mvp = surfaceMvp(W, H, v);
+    for (bool smooth : {false, true}) {
+        CAPTURE(smooth);
+        for (const auto& [px, py] : {std::array<unsigned, 2>{20, 10}, {3, 4}, {31, 23}}) {
+            const auto at = surfacePixelOnScreen(mvp, W, H, raw.data(), w, h, px, py, 2000.0f, 1000.0f, maxZ, smooth);
+            REQUIRE(at.has_value());
+            // The depth there, from the same point through mvp (what the depth buffer would hold).
+            const float width = (float(w) / float(h)) * H, qw = width / w, qh = H / h;
+            const float z = surfacePixelHeight(raw.data(), w, h, px, py, 2000.0f, 1000.0f, H, maxZ, smooth);
+            const auto c = apply(mvp, -width / 2 + qw * (px + 0.5f), -H / 2 + qh * (py + 0.5f), z);
+            const float nx = (*at)[0] / W * 2 - 1, ny = 1 - (*at)[1] / H * 2;
+            CHECK(nx == doctest::Approx(c[0] / c[3]).epsilon(1e-4));
+            CHECK(ny == doctest::Approx(c[1] / c[3]).epsilon(1e-4));
+            const auto picked = surfacePickPixel(mvp, nx, ny, c[2] / c[3] * 0.5f + 0.5f, w, h, H);
+            REQUIRE(picked.has_value());
+            CHECK((*picked)[0] == int(px));
+            CHECK((*picked)[1] == int(py));
+        }
+    }
+    // Heights as the meshes draw them: the classic quad's corner, the smooth surface's smoothed value.
+    const float scale = 1.0f / ((2000.0f - 1000.0f) * (1.0f / (H * maxZ)));
+    CHECK(surfacePixelHeight(raw.data(), w, h, 20, 10, 2000.0f, 1000.0f, H, maxZ, false) == doctest::Approx(-(2000.0f - 1000.0f) * scale));
+    const auto smooth = surfaceSmoothMesh(std::vector<std::uint16_t>(w * h * 3, 0).data(), raw.data(), w, h, 2000.0f, 1000.0f, H, maxZ);
+    CHECK(surfacePixelHeight(raw.data(), w, h, 20, 10, 2000.0f, 1000.0f, H, maxZ, true) == doctest::Approx(smooth[(10 * w + 20) * 9 + 2]));
+}

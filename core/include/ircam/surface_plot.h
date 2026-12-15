@@ -44,6 +44,14 @@ std::array<float, 16> surfaceMvp(float W, float H, const SurfaceViewState& view)
 std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& mvp, float ndcX, float ndcY, float depth, unsigned w,
                                                    unsigned h, float panelHeight);
 
+// A pixel's drawn height (as surfaceMesh's corner or surfaceSmoothMesh's smoothed value), and the item point (x right,
+// y down, W x H) of that pixel's centre at that height; none behind the eye. For the max / min markers.
+float surfacePixelHeight(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                         float panelHeight, float maxZHeight, bool smooth);
+std::optional<std::array<float, 2>> surfacePixelOnScreen(const std::array<float, 16>& mvp, float W, float H, const std::uint16_t* raw,
+                                                         unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                                                         float maxZHeight, bool smooth);
+
 // "Surface Z Height Scale": 21 entries, -90% .. +90% (SurfacePlotMaxZHeight); index 4 is the default 0.5.
 int surfaceZScaleCount();
 float surfaceZScale(int index);

@@ -214,6 +214,33 @@ std::optional<std::array<int, 2>> surfacePickPixel(const std::array<float, 16>& 
     return std::array<int, 2>{int(px), int(py)};
 }
 
+float surfacePixelHeight(const std::uint16_t* raw, unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                         float panelHeight, float maxZHeight, bool smooth) {
+    if (!raw || x >= w || y >= h) return 0.0f;
+    const float span = rawMax - rawMin;
+    const float scale = span > 0.0f ? 1.0f / (span * (1.0f / (panelHeight * maxZHeight))) : 0.0f;
+    const auto r = [&](unsigned xx, unsigned yy) { return float(raw[std::size_t(yy) * w + xx]) - rawMin; };
+    if (!smooth) return -r(x, y) * scale;
+    // As surfaceSmoothMesh: 1 2 1 / 4 across, then down, the edges repeated.
+    const auto at = [](unsigned i, int d, unsigned n) { return unsigned(std::clamp(int(i) + d, 0, int(n) - 1)); };
+    const auto across = [&](unsigned yy) { return (r(at(x, -1, w), yy) + 2.0f * r(x, yy) + r(at(x, 1, w), yy)) * 0.25f; };
+    return -((across(at(y, -1, h)) + 2.0f * across(y) + across(at(y, 1, h))) * 0.25f) * scale;
+}
+
+std::optional<std::array<float, 2>> surfacePixelOnScreen(const std::array<float, 16>& mvp, float W, float H, const std::uint16_t* raw,
+                                                         unsigned w, unsigned h, unsigned x, unsigned y, float rawMax, float rawMin,
+                                                         float maxZHeight, bool smooth) {
+    if (!raw || w == 0 || h == 0 || x >= w || y >= h || W <= 0 || H <= 0) return std::nullopt;
+    const float width = (float(w) / float(h)) * H, qw = width / float(w), qh = H / float(h);
+    const float px = -width * 0.5f + qw * (float(x) + 0.5f), py = -H * 0.5f + qh * (float(y) + 0.5f);
+    const float pz = surfacePixelHeight(raw, w, h, x, y, rawMax, rawMin, H, maxZHeight, smooth);
+    float c[4];
+    for (int r = 0; r < 4; r++)
+        c[r] = mvp[std::size_t(r)] * px + mvp[std::size_t(4 + r)] * py + mvp[std::size_t(8 + r)] * pz + mvp[std::size_t(12 + r)];
+    if (c[3] <= 0.0f) return std::nullopt;
+    return std::array<float, 2>{(c[0] / c[3] + 1.0f) * 0.5f * W, (1.0f - c[1] / c[3]) * 0.5f * H};
+}
+
 int surfaceZScaleCount() { return 21; }
 float surfaceZScale(int index) { return index >= 0 && index < 21 ? kZScales[index].value : 0.5f; }
 std::string surfaceZScaleLabel(int index) { return index >= 0 && index < 21 ? kZScales[index].label : ""; }
