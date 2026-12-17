@@ -2072,6 +2072,32 @@ private slots:
         app.session().close();
     }
 
+    // Owner, 2026-12-15: tracking "wants to point to things that are irrelevant": a target no longer seen kept its box and
+    // line on the image for up to two seconds.
+    void anUnseenTargetPointsAtNothing() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        QVariantMap t = testTracks(1).first().toMap();
+        app.tracking().setTestTracks({t});
+        QTRY_VERIFY(find<QQuickItem>(app, "tracking.outline.1") && find<QQuickItem>(app, "tracking.outline.1")->isVisible());
+        t.insert(QStringLiteral("seen"), false);
+        app.tracking().setTestTracks({t});
+        for (const char* name : {"tracking.outline.1", "tracking.dot.1", "tracking.link.1", "tracking.badge.1"})
+            QVERIFY2(!find<QQuickItem>(app, name)->isVisible(), name);  // at once
+        QVERIFY(find<QQuickItem>(app, "tracking.tile.1")->isVisible());  // the tile waits for it
+        t.insert(QStringLiteral("seen"), true);
+        app.tracking().setTestTracks({t});
+        QVERIFY(find<QQuickItem>(app, "tracking.outline.1")->isVisible());
+        app.tracking().setTestTracks({});  // ended: nothing on the image at once, the tile soon
+        if (auto* outline = find<QQuickItem>(app, "tracking.outline.1")) QVERIFY(!outline->isVisible());
+        QTRY_VERIFY_WITH_TIMEOUT(!find<QQuickItem>(app, "tracking.tile.1"), 1500);
+        app.session().close();
+    }
+
     void movingHintNamesTheMode() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");

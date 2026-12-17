@@ -11,6 +11,9 @@
 #include "measurement_model.h"
 
 namespace ircam::app {
+namespace {
+constexpr int kUnseenAfter = 2;  // frames without its object before a target counts as unseen (a detector's blink does not)
+}
 
 TrackingModel::TrackingModel(LiveSession* session, QObject* parent) : QObject(parent), session_(session) {
     custom_ = warmPresets()[kCustomPreset];
@@ -177,6 +180,7 @@ void TrackingModel::publish() {
                            {QStringLiteral("label"), LiveView::temperatureLabel("Max", peak, session_->unit())},
                            {QStringLiteral("pinned"), t.pinned},
                            {QStringLiteral("lost"), t.lost},
+                           {QStringLiteral("seen"), t.misses <= kUnseenAfter},
                            {QStringLiteral("locked"), tracker_.single() && t.id == tracker_.lockedId()}};
     }
     tracks_ = out;
