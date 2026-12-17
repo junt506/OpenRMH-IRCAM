@@ -2968,9 +2968,18 @@ private slots:
                 }
             return true;
         };
-        QVERIFY(QTest::qWaitFor(inside, 10000));
-        app.session().setRunning(false);
-        QTest::qWait(200);
+        // ... and inside the view (the raised disc near the frame's edge reaches past it). Checked on the stopped frame.
+        auto* hottest = find<QQuickItem>(app, "surface.marker.max");
+        QVERIFY(hottest);
+        bool good = false;
+        for (int attempt = 0; attempt < 60 && !good; attempt++) {
+            app.session().setRunning(true);
+            QTest::qWait(150);
+            app.session().setRunning(false);
+            QTest::qWait(200);
+            good = inside() && hottest->isVisible() && !hottest->property("offView").toBool();
+        }
+        QVERIFY(good);
         const ircam::LiveFrame* f = app.session().lastFrame();
         QVERIFY(app.surface().showMarkers());
         auto* maxMark = find<QQuickItem>(app, "surface.marker.max");
