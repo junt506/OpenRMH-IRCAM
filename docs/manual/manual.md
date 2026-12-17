@@ -1009,6 +1009,11 @@ original's calculations in both settings.
 To check your camera: put a strip of black electrical tape (emissivity about 0.95) on a mug of hot water with a
 thermometer in it, set the emissivity to 0.95 and the distance, and compare the tape's reading with the thermometer.
 
+If they differ, let the app learn the difference: with the tape in the middle of the picture, type the thermometer's
+temperature under **SETTINGS → CHECK AGAINST A THERMOMETER** and press **ADD**. Every reading is then corrected by the
+camera's own error, whatever its emissivity. A second point at least 15 °C hotter or colder also corrects the slope.
+**CLEAR** removes the correction; switch it off before opening recordings made with another camera.
+
 ## 14.4 – New Features
 
 - **Smart tracking (TRACK, hotkey G).** Finds warm objects (people, animals, electronics: choose a preset and the
