@@ -2955,6 +2955,20 @@ private slots:
         auto* view = find<QQuickItem>(app, "surface.view");
         QTRY_VERIFY(view && view->isVisible());
         QTRY_VERIFY_WITH_TIMEOUT(app.surface().data().width == 256, 3000);
+        // A frame whose hottest pixel is well inside the warm disc: on its rim the surface before it hides it in perspective,
+        // and the mouse there reads the pixel in front (a few pixels off; seen once on CI).
+        const auto inside = [&] {
+            const ircam::LiveFrame* now = app.session().lastFrame();
+            if (!now) return false;
+            for (int y = int(now->maxY) - 6; y <= int(now->maxY) + 6; y++)
+                for (int x = int(now->maxX) - 6; x <= int(now->maxX) + 6; x++) {
+                    if (x < 0 || y < 0 || x >= int(now->width) || y >= int(now->height)) return false;
+                    const int below = int(now->thermal[std::size_t(now->maxY) * now->width + now->maxX]) - int(now->thermal[std::size_t(y) * now->width + std::size_t(x)]);
+                    if (below > 64) return false;  // more than 1 degC
+                }
+            return true;
+        };
+        QVERIFY(QTest::qWaitFor(inside, 10000));
         app.session().setRunning(false);
         QTest::qWait(200);
         const ircam::LiveFrame* f = app.session().lastFrame();
