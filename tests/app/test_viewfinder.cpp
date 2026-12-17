@@ -2240,7 +2240,9 @@ private slots:
         }
         // KDE's platform plugin sets its own style as the application starts; the app's must win.
         QCOMPARE(QQuickStyle::name(), QStringLiteral("Fusion"));
-        for (QObject* w : app.window()->findChildren<QQuickWindow*>() << app.window()) {  // every window hands them on
+        QList<QQuickWindow*> windows = app.window()->findChildren<QQuickWindow*>();
+        windows << app.window();
+        for (QQuickWindow* w : std::as_const(windows)) {  // every window hands them on
             auto* palette = w->property("palette").value<QObject*>();
             QVERIFY(palette);
             QCOMPARE(palette->property("window").value<QColor>(), QColor(0x14, 0x15, 0x13));

@@ -27,6 +27,10 @@ Tags of the cross-platform edition look like `v4.0.0-qewave.<n>`, in the fork
 - **Fixed** (in the new program; see `docs/DEFECTS.md`): among others the emissivity maths of pools 2/4/5 (D1), the
   distance truncated to whole metres (D2), rounded atmosphere constants (D10), ambient and reflected temperatures
   swapped on READ (D35).
+- **After the owner's first test round (2026-12-16):** tracking follows a handheld camera and finds whole people, also cut
+  off by the picture's edges (ADR-049); recording no longer makes the tool rail flicker (ADR-047); alarms are heard
+  (ADR-048); the controls are readable on light desktops, the colour bar stands beside the picture, and the 3D surface is
+  the right way up (ADR-050).
 - User manual: chapter 14, the cross-platform edition.
 
 ## v3.0.0-community.5 - 2026-09-30
