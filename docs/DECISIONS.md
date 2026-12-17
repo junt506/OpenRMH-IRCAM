@@ -879,7 +879,7 @@ found almost the same targets as All; and a body cut off by the frame's edges wa
   outline and the dot is gone. **No ghosts:** after 3 frames unseen nothing is drawn on the image; the tile waits, dimmed.
 
 **Consequences.** On that recording (Any, Hottest): box fit (IoU) 0.80 -> 0.94, aim 5.8 -> 3.6 pixels from the hot core,
-ghosts 23 % -> 2 %, targets started 19 -> 13; Moving's share of tiles 0.78 -> 0.24 a frame. About 5.5 ms a frame. One
+ghosts 23 % -> 2 %, targets started 19 -> 13; Moving's share of tiles 0.78 -> 0.24 a frame. About 4 ms a frame, 10 at worst. One
 recording is a small sample: the presets still need the owner's scenes. No temperature reading changes.
 
 ## ADR-050 — One dark look; the picture beside the colour bar; the 3D surface upright (2026-12-16)

@@ -162,10 +162,12 @@ void WarmRegions::sharpInside(int node, int from, double limit, std::vector<int>
     }
 }
 
-bool WarmRegions::nearOutline(const std::vector<int>& region, const std::vector<int>& parts, std::span<const float>) {
-    // Layers kEdgeDepth deep into the region from its outer edge (where it meets cooler pixels, not the frame's edge).
-    const int inside = ++mark_, layerMark = ++mark_;
-    for (int i : region) seen_[std::size_t(i)] = inside;
+// Marks the pixels of `region` up to kEdgeDepth deep from its outer edge (where it meets cooler pixels, not the frame's).
+void WarmRegions::markEdge(const std::vector<int>& region) {
+    const int inside = ++edgeMark_;
+    edge_.resize(seen_.size(), 0);
+    edgeMark_++;  // edgeMark_ - 1: in the region; edgeMark_: in its edge
+    for (int i : region) edge_[std::size_t(i)] = inside;
     const auto around = [&](int i, auto&& f) {
         const int x = i % w_, y = i / w_;
         if (x > 0) f(i - 1);
@@ -175,22 +177,21 @@ bool WarmRegions::nearOutline(const std::vector<int>& region, const std::vector<
     };
     std::vector<int> layer, next;
     for (int i : region) {
-        bool edge = false;
-        around(i, [&](int j) { edge = edge || seen_[std::size_t(j)] < inside; });
-        if (edge) layer.push_back(i);
+        bool outer = false;
+        around(i, [&](int j) { outer = outer || edge_[std::size_t(j)] < inside; });
+        if (outer) layer.push_back(i);
     }
-    for (int i : layer) seen_[std::size_t(i)] = layerMark;
+    for (int i : layer) edge_[std::size_t(i)] = edgeMark_;
     for (int d = 1; d < kEdgeDepth && !layer.empty(); d++) {
         next.clear();
         for (int i : layer)
             around(i, [&](int j) {
-                if (seen_[std::size_t(j)] != inside) return;
-                seen_[std::size_t(j)] = layerMark;
+                if (edge_[std::size_t(j)] != inside) return;
+                edge_[std::size_t(j)] = edgeMark_;
                 next.push_back(j);
             });
         layer.swap(next);
     }
-    return std::any_of(parts.begin(), parts.end(), [&](int i) { return seen_[std::size_t(i)] == layerMark; });
 }
 
 std::vector<WarmRegion> WarmRegions::find(std::span<const float> t, int width, int height, double warmth, double minArea, double maxArea,
@@ -202,9 +203,10 @@ std::vector<WarmRegion> WarmRegions::find(std::span<const float> t, int width, i
     if (!std::isfinite(*low) || !std::isfinite(*high) || double(*high) - *low < warmth) return found;
     for (std::size_t i = 0; i < n; i++)
         if (!std::isfinite(t[i])) return found;
-    if (w_ != width || h_ != height || mark_ > 1'000'000'000) {
+    if (w_ != width || h_ != height || mark_ > 1'000'000'000 || edgeMark_ > 1'000'000'000) {
         seen_.assign(n, 0);
-        mark_ = 0;
+        edge_.assign(n, 0);
+        mark_ = edgeMark_ = 0;
     }
     w_ = width;
     h_ = height;
@@ -240,7 +242,7 @@ std::vector<WarmRegion> WarmRegions::find(std::span<const float> t, int width, i
         for (int i : region) peak = std::max(peak, double(t[std::size_t(i)]));
         if (peak - background < warmth) continue;  // nothing in it is warm enough
         if (double(k.area) > 0.5 * double(n) && body - background < kBigRise * warmth) {  // a room a little warmer than a cold corner
-            descend(node);
+            sharpInside(node, level + steps_, double(n), work);
             continue;
         }
         const bool tooBig = double(k.area) > maxArea;
@@ -250,6 +252,7 @@ std::vector<WarmRegion> WarmRegions::find(std::span<const float> t, int width, i
             sharpInside(node, level + steps_, kOwnShare * k.area, parts);
             const bool around = sides(node) == 4;
             bool own = false, atEdge = false;
+            if (!parts.empty()) markEdge(region);
             // Along most of the frame's edges and most of it: the room, with something cool in it.
             bool room = sides(node) >= 3 && double(k.area) > kRoomShare * double(n);
             for (int p : parts) {
@@ -261,15 +264,15 @@ std::vector<WarmRegion> WarmRegions::find(std::span<const float> t, int width, i
                                                             top - body >= kTopRise * (body - background)))
                     own = true;
                 room = room || (around && rise >= kRoomRise * (body - background));
-                atEdge = atEdge || nearOutline(region, part, t);
+                atEdge = atEdge || std::any_of(part.begin(), part.end(), [&](int i) { return edge_[std::size_t(i)] == edgeMark_; });
             }
             if (room || (own && !atEdge)) {
                 if (own) work.insert(work.end(), parts.begin(), parts.end());
-                else descend(node);
+                else sharpInside(node, level + steps_, double(n), work);  // what is sharp well above it
                 continue;
             }
             if (tooBig && !atEdge && (around || maxArea <= kPersonShare * double(n))) {
-                descend(node);
+                sharpInside(node, level + steps_, double(n), work);  // what is sharp well above it
                 continue;
             }
         }
