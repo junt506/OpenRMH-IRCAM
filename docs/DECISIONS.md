@@ -846,7 +846,8 @@ while a capture leaves it out. A capture that does not come within a second (min
 is of the frame on screen when S was pressed.
 
 **Consequences.** No flicker, the app does not wait for each recorded frame, and menus or tooltips open over the image
-are no longer in the video. `app.viewfinder_scaled` runs the capture tests at 150 % display scaling.
+are no longer in the video. Video frames are JPEG quality 98 rather than 90 (about three times the size, no visible
+loss), compressed on two background threads and written in order. `app.viewfinder_scaled` runs the capture tests at 150 % display scaling.
 
 ## ADR-048 — The alarms' own sound, on by default (2026-12-16)
 
@@ -879,7 +880,7 @@ found almost the same targets as All; and a body cut off by the frame's edges wa
   outline and the dot is gone. **No ghosts:** after 3 frames unseen nothing is drawn on the image; the tile waits, dimmed.
 
 **Consequences.** On that recording (Any, Hottest): box fit (IoU) 0.80 -> 0.94, aim 5.8 -> 3.6 pixels from the hot core,
-ghosts 23 % -> 2 %, targets started 19 -> 13; Moving's share of tiles 0.78 -> 0.24 a frame. About 5.5 ms a frame. One
+ghosts 23 % -> 2 %, targets started 19 -> 13; Moving's share of tiles 0.78 -> 0.24 a frame. About 4 ms a frame, 10 at worst. One
 recording is a small sample: the presets still need the owner's scenes. No temperature reading changes.
 
 ## ADR-050 — One dark look; the picture beside the colour bar; the 3D surface upright (2026-12-16)
@@ -894,3 +895,25 @@ the picture moves left, as far as its margins allow, to clear the colour bar; it
 mirrors its picture as `ThermalImageItem` does, and a test compares the MAX marker with the pixels on the screen.
 
 **Consequences.** The app looks the same on every desktop. The picture is not exactly centred while the bar shows.
+
+## ADR-051 — Checked against a thermometer (2026-12-16)
+
+**Context.** The owner asked for better accuracy. On their recording the P2's data is clean: no stuck pixels, no stripes,
+0.05 °C of noise a pixel. What is left is the camera's own absolute error (typically a degree or two for such cameras),
+which only a reference can show. The original's Temperature Correction is a number added to every reading at the end.
+
+**Decision.** Settings → CHECK AGAINST A THERMOMETER. The user aims the middle of the picture at something whose
+temperature they know and types it. The app averages 5 x 5 pixels over a second, and works out what the camera should
+have said of it under the emissivity, distance and air set now (`firmwareKelvin`). The difference corrects the camera's
+own (apparent) temperature before the emissivity and the air are applied (`ApparentCorrection`), so a check on a taped
+mug also holds for a wall of another emissivity. One point, or several within 15 °C: an offset; further apart: the
+least-squares line. More than 15 °C off, or a slope more than 10 % from 1, is refused: that is the emissivity or the aim.
+Remembered; a switch and CLEAR undo it. The physical model only (pools 2, 4 and 5).
+
+**Consequences.** Readings change only after a check. The correction also applies to recordings played back, as made by
+the same camera: switch it off for another camera's files. It is as good as the thermometer, the emissivity typed, and
+a target that fills more than the middle of the picture. The owner's mug test (HARDWARE_TEST_REQUEST §8) is its first use.
+The settings page is wider (1000) and a test checks that its rows fit it.
+
+Found by this feature's test on Windows: the viewer named no organisation, and without one Qt keeps no settings there at
+all. `SessionStore::nameApplication` names one on Windows; on Linux the settings file stays where it was.

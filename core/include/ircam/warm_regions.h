@@ -46,15 +46,15 @@ private:
     void pixelsOf(std::span<const float> t, int node, std::vector<int>& out);
     int sides(int node) const;           // how many of the frame's edges it touches
     void sharpInside(int node, int from, double limit, std::vector<int>& out) const;
-    bool nearOutline(const std::vector<int>& region, const std::vector<int>& parts, std::span<const float> t);
+    void markEdge(const std::vector<int>& region);
 
     int w_ = 0, h_ = 0, steps_ = 0;      // steps_: the outline's stand above its surroundings, in levels
     double low_ = 0, step_ = 0, minArea_ = 0;
     std::vector<int> level_, order_, start_, up_;
     std::vector<Part> part_;
     std::vector<Node> nodes_;
-    std::vector<int> queue_, seen_;
-    int mark_ = 0;
+    std::vector<int> seen_, edge_;
+    int mark_ = 0, edgeMark_ = 0;
 };
 
 }  // namespace ircam

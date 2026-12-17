@@ -15,11 +15,16 @@
 
 #include <RMH_ThermalCameraSupport_Core.h>
 
+#include "ircam/radiometry.h"
+
 namespace ircam {
 
 enum class TemperatureModel { Original = 0, Radiometric = 1 };
 void setTemperatureModel(TemperatureModel model);  // process-wide; the next reading uses it
 TemperatureModel temperatureModel();
+// The camera's correction from a check against a thermometer (ADR-051): process-wide, used by the Radiometric model only.
+void setApparentCorrection(const radiometry::ApparentCorrection& correction);
+radiometry::ApparentCorrection apparentCorrection();
 std::uint64_t temperatureTablesBuilt();  // how many raw -> degC tables were built (for tests)
 
 // True when readings of this camera use the radiometric model (the model is Radiometric and the pool is 2, 4 or 5).

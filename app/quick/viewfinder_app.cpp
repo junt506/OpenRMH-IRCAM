@@ -111,6 +111,7 @@ bool ViewfinderApp::load() {
         {QStringLiteral("surface"), QVariant::fromValue(&surface_)},
         {QStringLiteral("help"), QVariant::fromValue(&help_)},
         {QStringLiteral("calibration"), QVariant::fromValue(&calibration_)},
+        {QStringLiteral("referenceCheck"), QVariant::fromValue(&referenceCheck_)},
         {QStringLiteral("cameraAccess"), QVariant::fromValue(&cameraAccess_)},
         {QStringLiteral("showSplash"), showSplash_},
     });

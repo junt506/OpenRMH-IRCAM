@@ -24,20 +24,24 @@ std::atomic<TemperatureModel> g_model{TemperatureModel::Original};  // the libra
 using Camera = ThermalCameraDevice::IRCameraDeviceFormat;
 using Table = std::vector<double>;
 
+std::atomic<double> g_gain{1.0}, g_offset{0.0};
+
 struct Key {
     float emissivity = 0, reflected = 0, ambient = 0, humidity = 0, distance = 0;
+    radiometry::ApparentCorrection correction;
     // Bit for bit: a NaN setting (a damaged RAW file) must still find its table (NaN != NaN).
     bool operator==(const Key& o) const {
         const auto bits = [](float f) { return std::bit_cast<std::uint32_t>(f); };
         return bits(emissivity) == bits(o.emissivity) && bits(reflected) == bits(o.reflected) && bits(ambient) == bits(o.ambient) &&
-               bits(humidity) == bits(o.humidity) && bits(distance) == bits(o.distance);
+               bits(humidity) == bits(o.humidity) && bits(distance) == bits(o.distance) && correction == o.correction;
     }
 };
 
 std::atomic<std::uint64_t> g_built{0};
 
 Key keyOf(const Camera& c) {
-    return {c.EmissivitySetting, c.ReflectedTemperatureSetting, c.AmbientTemperatureSetting, c.HumiditySetting, c.DistanceSetting};
+    return {c.EmissivitySetting, c.ReflectedTemperatureSetting, c.AmbientTemperatureSetting, c.HumiditySetting, c.DistanceSetting,
+            apparentCorrection()};
 }
 
 std::shared_ptr<const Table> build(const Key& k) {
@@ -52,7 +56,7 @@ std::shared_ptr<const Table> build(const Key& k) {
     auto table = std::make_shared<Table>(65536);
     // Pools 2, 4 and 5 send kelvin x 64 (RMH_IRThermalCamera_ReadPixelTemperature: raw * 0.015625 - 273.15).
     for (std::size_t raw = 0; raw < table->size(); raw++)
-        (*table)[raw] = radiometry::objectKelvin(band, scene, double(raw) * 0.015625) - 273.15;
+        (*table)[raw] = radiometry::objectKelvin(band, scene, k.correction.kelvin(double(raw) * 0.015625)) - 273.15;
     return table;
 }
 
@@ -92,6 +96,11 @@ Camera* mut(const Camera& c) { return const_cast<Camera*>(&c); }  // the author'
 
 void setTemperatureModel(TemperatureModel model) { g_model.store(model); }
 TemperatureModel temperatureModel() { return g_model.load(); }
+void setApparentCorrection(const radiometry::ApparentCorrection& c) {
+    g_gain.store(c.gain);
+    g_offset.store(c.offset);
+}
+radiometry::ApparentCorrection apparentCorrection() { return {g_gain.load(), g_offset.load()}; }
 std::uint64_t temperatureTablesBuilt() { return g_built.load(); }
 
 bool isRadiometric(const Camera& c) {

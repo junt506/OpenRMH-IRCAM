@@ -110,17 +110,21 @@ jobs:
           name: OpenRMH-IRCAM-4-windows-installer
           path: installer-out/
           if-no-files-found: error
-      - name: Plot tests, verbose (when the tests fail)
+      - name: The failed Qt tests again, with their output
+        # QTest's output does not reach ctest on these runners (no console): written to a file and shown.
         if: failure()
         shell: bash
         run: |
           set +e
-          f=$(find build -name 'ircam_plots_tests.exe' | head -1)
-          echo "binary: $f"
-          QT_QPA_PLATFORM=windows "$f" -o plots-log.txt,txt -o -,txt > plots-stdout.txt 2>&1
-          echo "exit $?"
-          cat plots-log.txt; echo "--- stdout/stderr:"; tail -40 plots-stdout.txt
-          QT_QPA_PLATFORM=offscreen "$f" texts -o -,txt; echo "offscreen texts exit $?"
+          log=$(find build -name LastTestsFailed.log | head -1)
+          cat "$log"
+          for name in $(sed -n 's/^[0-9]*:app[.]//p' "$log" | tr -d '\r'); do
+            f=$(find build -path '*tests*' -name "ircam_${name}_tests.exe" | head -1)
+            [ -n "$f" ] || { echo "no binary for app.$name"; continue; }
+            echo "=== $f"
+            QT_QPA_PLATFORM=offscreen "$f" -o failed.txt,txt; echo "exit $?"
+            grep -vE '^PASS' failed.txt
+          done
           exit 0
 
   rpm:

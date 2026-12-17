@@ -148,6 +148,7 @@ public:
     void setCompareOriginal(bool on);
     bool radiometricModel() const;
     void setRadiometricModel(bool on);
+    void readingsChanged() { reprocessStoppedFrame(); }  // the temperature of a raw value changed: a stopped frame again
     LiveViewSettings effectiveSettings() const;  // what the pipeline runs with (the original's while comparing)
     void setNoiseReduction(bool on);
     bool invertLive() const { return settings_.invertLive; }

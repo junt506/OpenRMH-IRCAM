@@ -9,10 +9,13 @@
 // the picture only) or As seen (the live area as shown, markers and boxes included).
 #pragma once
 
+#include <deque>
 #include <functional>
+#include <future>
 #include <memory>
 
 #include <QElapsedTimer>
+#include <QThreadPool>
 #include <QTimer>
 #include <QImage>
 #include <QObject>
@@ -116,6 +119,7 @@ private:
     void stopRecording();
     void onFrame();
     void writeVideoFrame(const QImage& image);
+    void writeEncoded(bool all);
     void failRecording();
     std::vector<std::uint8_t> legacyFrameBuffer() const;
 
@@ -143,6 +147,8 @@ private:
     QString videoPath_;
     QSize videoSize_;
     std::unique_ptr<avi::Writer> video_;
+    QThreadPool encoders_;
+    std::deque<std::future<QByteArray>> encoding_;  // MJPG frames being compressed, in order
     std::unique_ptr<RawRecordingWriter> raw_;
 };
 

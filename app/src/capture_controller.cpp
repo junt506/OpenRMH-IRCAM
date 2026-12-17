@@ -3,6 +3,7 @@
 #include "capture_controller.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <ctime>
 #include <filesystem>
@@ -31,6 +32,9 @@
 
 namespace ircam::app {
 namespace {
+
+constexpr int kJpegQuality = 98;              // MJPG frames: no visible loss, about three times the size of the usual 90
+constexpr std::size_t kMostEncoding = 8;      // frames compressed or waiting for it
 
 constexpr int kNormal = int(StatusType::Normal), kSuccess = int(StatusType::Success), kWarning = int(StatusType::Warning),
               kError = int(StatusType::Error);
@@ -134,11 +138,13 @@ CaptureController::CaptureController(LiveSession* session, StatusLog* log, QObje
     connect(session_, &LiveSession::cameraError, this, [this] { temperaturesPending_ = false; });
     connect(session_, &LiveSession::pipelineChanged, this, [this] { temperaturesPending_ = false; });
     // The REC time keeps counting while no frame arrives (live view stopped).
+    encoders_.setMaxThreadCount(2);
     clockTimer_.setInterval(500);
     connect(&clockTimer_, &QTimer::timeout, this, &CaptureController::recordingProgress);
 }
 
 CaptureController::~CaptureController() {
+    writeEncoded(true);  // closed while recording: the frames still being compressed too
     if (video_) video_->close();
     if (raw_) raw_->close();
 }
@@ -459,6 +465,8 @@ void CaptureController::startRecording() {
 
 void CaptureController::stopRecording() {
     if (!recording_) return;
+    writeEncoded(true);       // the frames still being compressed
+    if (!recording_) return;  // the last of them could not be written: stopped already, saying so
     recording_ = false;
     clockTimer_.stop();
     if (video_) video_->close();
@@ -479,7 +487,7 @@ void CaptureController::failRecording() {
     stopRecording();
 }
 
-// One MJPG frame (JPEG quality 90), at the first frame's size (rounded down to even) for the whole file: a grab one
+// One MJPG frame (kJpegQuality, compressed in the background), at the first frame's size (rounded down to even) for the whole file: a grab one
 // pixel larger is cropped, another size letterboxed into it (an AVI has one frame size).
 void CaptureController::writeVideoFrame(const QImage& image) {
     if (!video_) {
@@ -514,16 +522,37 @@ void CaptureController::writeVideoFrame(const QImage& image) {
         QPainter p(&frame);
         p.drawImage((videoSize_.width() - scaled.width()) / 2, (videoSize_.height() - scaled.height()) / 2, scaled);
     }
-    QByteArray jpeg;
-    QBuffer buffer(&jpeg);
-    buffer.open(QIODevice::WriteOnly);
-    if (!frame.convertToFormat(QImage::Format_RGB888).save(&buffer, "JPG", 90) ||
-        !video_->writeFrame(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(jpeg.constData()), std::size_t(jpeg.size())))) {
-        failRecording();
-        return;
+    // Compressed off the interface's thread, two at a time, and written in order as they are done. A machine that cannot
+    // keep up waits here rather than losing frames or filling the memory.
+    if (encoding_.size() >= kMostEncoding) encoding_.front().wait();
+    auto job = std::make_shared<std::packaged_task<QByteArray()>>([frame] {
+        QByteArray jpeg;
+        QBuffer buffer(&jpeg);
+        buffer.open(QIODevice::WriteOnly);
+        if (!frame.convertToFormat(QImage::Format_RGB888).save(&buffer, "JPG", kJpegQuality)) jpeg.clear();
+        return jpeg;
+    });
+    encoding_.push_back(job->get_future());
+    encoders_.start([job] { (*job)(); });
+    writeEncoded(false);
+}
+
+// Writes the compressed frames that are ready, in order; all of them, waiting for each, when the recording ends.
+void CaptureController::writeEncoded(bool all) {
+    bool wrote = false;
+    while (video_ && !encoding_.empty() && (all || encoding_.front().wait_for(std::chrono::seconds(0)) == std::future_status::ready)) {
+        const QByteArray jpeg = encoding_.front().get();
+        encoding_.pop_front();
+        if (jpeg.isEmpty() ||
+            !video_->writeFrame(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(jpeg.constData()), std::size_t(jpeg.size())))) {
+            encoding_.clear();  // nothing more goes into this file
+            failRecording();
+            return;
+        }
+        recordedFrames_++;
+        wrote = true;
     }
-    recordedFrames_++;
-    emit recordingProgress();
+    if (wrote) emit recordingProgress();
 }
 
 // RMH_ThermalViewer_OpenDefaultVideoCapturingApp (RecordButton, V).

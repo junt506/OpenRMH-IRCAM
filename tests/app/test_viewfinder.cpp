@@ -132,7 +132,7 @@ private slots:
 
     void init() {  // what one test turns on (an alarm, a logging set, RAW recording) must not run in the next
         QSettings s;
-        for (const char* group : {"alarms", "periodic", "logging", "captures", "plots", "session", "help"}) s.remove(QLatin1String(group));
+        for (const char* group : {"alarms", "periodic", "logging", "captures", "plots", "session", "help", "reference"}) s.remove(QLatin1String(group));
     }
 
     void fitImageMatchesLiveView() {
@@ -593,6 +593,7 @@ private slots:
         QVERIFY(connect);
         QTRY_VERIFY(connect->isVisible());
         find<QQuickItem>(app, "sources")->setProperty("currentIndex", 0);  // the synthetic source, never a real camera here
+        QTest::qWait(100);  // the page laid out beside the docked rail
         click(app, connect);
         QTRY_VERIFY_WITH_TIMEOUT(app.session().isOpen() && app.session().framesProcessed() >= 1, 5000);
         app.session().close();
@@ -2954,8 +2955,31 @@ private slots:
         auto* view = find<QQuickItem>(app, "surface.view");
         QTRY_VERIFY(view && view->isVisible());
         QTRY_VERIFY_WITH_TIMEOUT(app.surface().data().width == 256, 3000);
-        app.session().setRunning(false);
-        QTest::qWait(200);
+        // A frame whose hottest pixel is well inside the warm disc: on its rim the surface before it hides it in perspective,
+        // and the mouse there reads the pixel in front (a few pixels off; seen once on CI).
+        const auto inside = [&] {
+            const ircam::LiveFrame* now = app.session().lastFrame();
+            if (!now) return false;
+            for (int y = int(now->maxY) - 6; y <= int(now->maxY) + 6; y++)
+                for (int x = int(now->maxX) - 6; x <= int(now->maxX) + 6; x++) {
+                    if (x < 0 || y < 0 || x >= int(now->width) || y >= int(now->height)) return false;
+                    const int below = int(now->thermal[std::size_t(now->maxY) * now->width + now->maxX]) - int(now->thermal[std::size_t(y) * now->width + std::size_t(x)]);
+                    if (below > 64) return false;  // more than 1 degC
+                }
+            return true;
+        };
+        // ... and inside the view (the raised disc near the frame's edge reaches past it). Checked on the stopped frame.
+        auto* hottest = find<QQuickItem>(app, "surface.marker.max");
+        QVERIFY(hottest);
+        bool good = false;
+        for (int attempt = 0; attempt < 60 && !good; attempt++) {
+            app.session().setRunning(true);
+            QTest::qWait(150);
+            app.session().setRunning(false);
+            QTest::qWait(200);
+            good = inside() && hottest->isVisible() && !hottest->property("offView").toBool();
+        }
+        QVERIFY(good);
         const ircam::LiveFrame* f = app.session().lastFrame();
         QVERIFY(app.surface().showMarkers());
         auto* maxMark = find<QQuickItem>(app, "surface.marker.max");
@@ -2988,6 +3012,41 @@ private slots:
         QVERIFY(!app.surface().showMarkers());
         QTRY_VERIFY(!maxMark->isVisible());
         app.session().close();
+    }
+
+    // Every control of the settings page is on the page, has a size and does not lie over its neighbour (2026-12-16: the
+    // alarms' RESET buttons ran off it, two labels were cut off).
+    void theSettingsFitThePage() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1280, 800);
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        auto* content = find<QQuickItem>(app, "settingsContent");
+        QVERIFY(content);
+        QTRY_VERIFY(content->width() > 900);
+        QTest::qWait(100);
+        int rows = 0;
+        std::function<void(QQuickItem*)> look = [&](QQuickItem* item) {
+            if (!item->isVisible()) return;
+            const bool row = QByteArray(item->metaObject()->className()) == "QQuickRow";
+            if (row) {
+                rows++;
+                const double right = item->mapToItem(content, QPointF(item->width(), 0)).x();
+                QVERIFY2(right <= content->width() + 24, qPrintable(QStringLiteral("a row ends at %1 of %2").arg(right).arg(content->width())));
+                for (QQuickItem* child : item->childItems())  // a text wider than its place runs into the next one
+                    if (child->isVisible() && child->inherits("QQuickText"))
+                        QVERIFY2(child->implicitWidth() <= child->width() + 1, qPrintable(child->property("text").toString()));
+            }
+            for (QQuickItem* child : item->childItems()) look(child);
+        };
+        look(content);
+        QVERIFY2(rows > 15, qPrintable(QString::number(rows)));  // it looked at them
+        for (const char* name : {"settings.reference.add", "settings.reference.summary", "settings.reference.thermometer"}) {
+            auto* item = find<QQuickItem>(app, name);
+            QVERIFY2(item && item->isVisible() && item->height() > 5, name);
+            QVERIFY2(item->mapToItem(content, QPointF(0, 0)).y() > find<QQuickItem>(app, "settings.reference")->y(), name);
+            QVERIFY2(item->mapToItem(content, QPointF(0, 0)).y() < find<QQuickItem>(app, "settings.calibration")->y(), name);
+        }
     }
 
     // The surface is drawn where its markers and read-out say it is (2026-12-16: it was drawn upside down; they were not).
@@ -3237,6 +3296,7 @@ private slots:
         // Dismissed: Connect connects at once.
         app.window()->setProperty("currentScreen", QStringLiteral("settings"));
         QTRY_VERIFY(find<QQuickItem>(app, "connect")->isVisible());
+        QTest::qWait(100);  // the page laid out beside the docked rail
         click(app, find<QQuickItem>(app, "connect"));
         QTRY_VERIFY(app.session().isOpen());
         QVERIFY(!notice->property("opened").toBool());

@@ -213,3 +213,65 @@ TEST_CASE("a NaN setting builds its table once") {
     CHECK(ircam::temperatureTablesBuilt() == built);
 }
 
+
+// Checked against a thermometer (ADR-051).
+TEST_CASE("radiometry: a thermometer check corrects the camera, for every emissivity") {
+    using namespace ircam::radiometry;
+    const BandRadiance& band = defaultBand();
+    // A camera that reads 3 % and 1.2 degC low in its own temperature, checked on tape (0.95) at 22 and 75 degC.
+    const auto wrong = [](double trueApparentC) { return trueApparentC * 0.97 - 1.2; };
+    Scene tape;
+    tape.emissivity = 0.95;
+    tape.distanceMetres = 0.3;
+    std::vector<ReferencePoint> points;
+    for (double c : {22.0, 75.0}) {
+        const double should = firmwareKelvin(band, tape, c + 273.15) - 273.15;
+        points.push_back({wrong(should), should});
+    }
+    const auto fitted = fitCorrection(points);
+    REQUIRE(fitted.has_value());
+    Scene skin;  // then something else is looked at
+    skin.emissivity = 0.80;
+    skin.distanceMetres = 2.0;
+    for (double c : {5.0, 36.6, 90.0}) {
+        const double seen = wrong(firmwareKelvin(band, skin, c + 273.15) - 273.15);
+        CHECK(objectKelvin(band, skin, fitted->kelvin(seen + 273.15)) - 273.15 == doctest::Approx(c).epsilon(0.001));
+    }
+}
+
+TEST_CASE("radiometry: fitting the correction") {
+    using namespace ircam::radiometry;
+    CHECK(fitCorrection({})->none());
+    const auto one = fitCorrection({{80.0, 81.5}});
+    REQUIRE(one);
+    CHECK(one->gain == 1.0);
+    CHECK(one->offset == doctest::Approx(1.5));
+    const auto near = fitCorrection({{80.0, 81.5}, {84.0, 84.5}});  // too close together for a slope: their mean
+    REQUIRE(near);
+    CHECK(near->gain == 1.0);
+    CHECK(near->offset == doctest::Approx(1.0));
+    const auto two = fitCorrection({{10.0, 10.0}, {90.0, 92.0}});
+    REQUIRE(two);
+    CHECK(two->gain == doctest::Approx(1.025));
+    CHECK(two->kelvin(90.0 + 273.15) == doctest::Approx(92.0 + 273.15));
+    CHECK_FALSE(fitCorrection({{40.0, 60.0}}));                // 20 degC off is not the camera
+    CHECK_FALSE(fitCorrection({{20.0, 12.0}, {60.0, 66.0}}));  // nor is a third more per degree
+    CHECK_FALSE(fitCorrection({{std::nan(""), 20.0}}));
+}
+
+TEST_CASE("radiometry: the correction moves the radiometric readings only, and at once") {
+    const ModelScope scope(ircam::TemperatureModel::Original);
+    const auto camera = makeP2();
+    const unsigned short raw = (unsigned short)((60.0 + 273.15) * 64.0);
+    ircam::setTemperatureModel(ircam::TemperatureModel::Original);
+    const double original = ircam::pixelTemperature(*camera, raw);
+    ircam::setTemperatureModel(ircam::TemperatureModel::Radiometric);
+    const double before = ircam::pixelTemperature(*camera, raw);
+    ircam::setApparentCorrection({1.0, 2.0});
+    CHECK(ircam::pixelTemperature(*camera, raw) - before == doctest::Approx(2.0).epsilon(0.05));
+    ircam::setTemperatureModel(ircam::TemperatureModel::Original);
+    CHECK(ircam::pixelTemperature(*camera, raw) == original);
+    ircam::setTemperatureModel(ircam::TemperatureModel::Radiometric);
+    ircam::setApparentCorrection({});
+    CHECK(ircam::pixelTemperature(*camera, raw) == before);
+}

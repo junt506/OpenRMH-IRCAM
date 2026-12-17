@@ -94,4 +94,30 @@ double firmwareKelvin(const BandRadiance& band, const Scene& s, double objectK) 
     return band.kelvin((total - (1.0 - e0) * band.radiance(s.firmwareReflectedC + 273.15)) / e0);
 }
 
+std::optional<ApparentCorrection> fitCorrection(const std::vector<ReferencePoint>& points) {
+    if (points.empty()) return ApparentCorrection{};
+    double mx = 0, my = 0, low = points.front().apparentC, high = low;
+    for (const ReferencePoint& p : points) {
+        if (!std::isfinite(p.apparentC) || !std::isfinite(p.shouldBeC) || std::fabs(p.shouldBeC - p.apparentC) > kLargestError) return std::nullopt;
+        mx += p.apparentC;
+        my += p.shouldBeC;
+        low = std::min(low, p.apparentC);
+        high = std::max(high, p.apparentC);
+    }
+    mx /= double(points.size());
+    my /= double(points.size());
+    ApparentCorrection c;
+    if (high - low >= kGainSpread) {
+        double xx = 0, xy = 0;
+        for (const ReferencePoint& p : points) {
+            xx += (p.apparentC - mx) * (p.apparentC - mx);
+            xy += (p.apparentC - mx) * (p.shouldBeC - my);
+        }
+        c.gain = xy / xx;
+        if (std::fabs(c.gain - 1.0) > kLargestGain) return std::nullopt;
+    }
+    c.offset = my - c.gain * mx;
+    return c;
+}
+
 }  // namespace ircam::radiometry
