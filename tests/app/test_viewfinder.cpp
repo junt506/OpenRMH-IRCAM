@@ -2285,7 +2285,7 @@ private slots:
         auto* pill = find<QQuickItem>(app, "statusPill");
         QVERIFY(rail && tape && toasts && pill);
         rail->setProperty("autoHideMs", 600000);  // it stays out, also on a slow machine
-        QVERIFY(QMetaObject::invokeMethod(rail, "toggle"));
+        rail->setProperty("open", true);  // not toggled: with the pointer over it (a small screen) it is open already
         QTest::qWait(800);  // the rail slid in
         const QPointF tapeAt = tape->mapToScene(QPointF(0, 0));
         int changes = 0;
