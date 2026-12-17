@@ -73,6 +73,7 @@ Item {
     }
 
     Window {
+        palette: Theme.controls
         id: popOut
         objectName: "plots.window"
         title: "Temperature Measurements Plot"

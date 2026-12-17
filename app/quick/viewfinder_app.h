@@ -47,6 +47,7 @@ public:
     static void configureGraphics();
     // Big Shoulders Display and Martian Mono, bundled (SIL OFL). Safe to call more than once.
     static void loadFonts();
+    static void applyStyle();  // the controls' style, whatever the desktop's
 
     explicit ViewfinderApp(QObject* parent = nullptr);
     ~ViewfinderApp() override;

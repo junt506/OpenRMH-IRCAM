@@ -7,6 +7,7 @@
 
 #include <QCoreApplication>
 #include <QPainter>
+#include <QQuickStyle>
 #include <QQuickItem>
 #include <QQuickItemGrabResult>
 #include <QTimer>
@@ -28,6 +29,15 @@ void ViewfinderApp::configureGraphics() {
     f.setVersion(3, 3);
     f.setProfile(QSurfaceFormat::CoreProfile);
     QSurfaceFormat::setDefaultFormat(f);
+}
+
+// One control style on every desktop: KDE's own (Breeze) ignores the colours the pages ask for (Theme.controls). Set once
+// the application exists (KDE's platform plugin sets its own as it starts) and before the first page is loaded.
+void ViewfinderApp::applyStyle() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    QQuickStyle::setStyle(QStringLiteral("Fusion"));
 }
 
 void ViewfinderApp::loadFonts() {
@@ -77,6 +87,7 @@ ViewfinderApp::~ViewfinderApp() {
 
 bool ViewfinderApp::load() {
     loadFonts();
+    applyStyle();
     engine_ = std::make_unique<QQmlApplicationEngine>();
     engine_->setInitialProperties({
         {QStringLiteral("session"), QVariant::fromValue(&session_)},

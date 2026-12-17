@@ -391,6 +391,7 @@ Item {
         prefix: "surface."
     }
     Window {
+        palette: Theme.controls
         id: popOut
         objectName: "surface.window"
         title: "3D Surface Plot"

@@ -64,6 +64,7 @@ Item {
                     objectName: "thermalImage"
                     anchors.fill: parent
                     session: viewfinder.session
+                    coveredRight: tapeSlot.visible ? width - tapeSlot.x : 0
                     overlayRight: tapeSlot.x - 8   // labels stay clear of the temperature tape
                 }
 

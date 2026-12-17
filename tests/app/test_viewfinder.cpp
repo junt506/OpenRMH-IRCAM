@@ -16,6 +16,8 @@
 #include <QtQml/qqmlextensionplugin.h>
 #include <QCoreApplication>
 #include <QLineF>
+#include <QPalette>
+#include <QQuickStyle>
 #include <QQuickItem>
 #include <QWheelEvent>
 #include <QQuickWindow>
@@ -139,6 +141,11 @@ private slots:
         QCOMPARE(fitImage({400, 900}, {256, 192}, true), QRect(0, 300, 400, 300));
         QCOMPARE(fitImage({800, 300}, {256, 192}, false), QRect(0, 0, 800, 300));
         QCOMPARE(fitImage({800, 300}, {0, 0}, true), QRect(0, 0, 800, 300));
+        // The colour bar covers the right 150: the picture moves left as far as its margins allow, never off or smaller.
+        QCOMPARE(fitImage({800, 300}, {256, 192}, true, 150), QRect(200, 0, 400, 300));
+        QCOMPARE(fitImage({600, 300}, {256, 192}, true, 150), QRect(50, 0, 400, 300));
+        QCOMPARE(fitImage({500, 300}, {256, 192}, true, 150), QRect(0, 0, 400, 300));
+        QCOMPARE(fitImage({400, 900}, {256, 192}, true, 150), QRect(0, 300, 400, 300));
     }
 
     void fontsAreBundled() {
@@ -805,7 +812,7 @@ private slots:
         auto& m = app.measurements();
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
         app.window()->resize(1000, 480);  // the right end clear of the temperature tape
-        QTRY_COMPARE(image->imageRect(), QRectF(180, 0, 640, 480));
+        QTRY_COMPARE(image->imageRect(), QRectF(166, 0, 640, 480));  // left of the bar (2026-12-16; centred: 180)
         QCOMPARE(m.add(1), 0);
         QQuickItem* end = nullptr;
         QTRY_VERIFY((end = find<QQuickItem>(app, "line.1.handle.1")) && end->isVisible());
@@ -1086,6 +1093,7 @@ private slots:
         if (!showStoppedFrame(app)) QSKIP("no window system here");
         auto& m = app.measurements();
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.viewOptions().setColorBarVisible(false);  // the image centred
         app.session().setFixedAspect(true);
         app.window()->resize(900, 480);
         QTRY_COMPARE(image->imageRect(), QRectF(130, 0, 640, 480));
@@ -1151,6 +1159,7 @@ private slots:
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.viewOptions().setColorBarVisible(false);  // the image centred
         app.session().setFixedAspect(true);
         app.session().rotateCcw();  // 90: the frame shown 192 wide, 256 tall
         QTRY_COMPARE(image->imageRect(), QRectF(140, 0, 360, 480));
@@ -1180,6 +1189,7 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.viewOptions().setColorBarVisible(false);  // the image centred
         app.session().settings().sharpening = false;
         app.session().setUpscale(ircam::render::Upscale::Nearest);
         app.session().setNoiseReduction(false);
@@ -2212,6 +2222,41 @@ private slots:
         QTRY_VERIFY(!app.captures().recording());
         app.session().close();
         QSettings().remove(QStringLiteral("captures"));
+    }
+
+    // The controls keep the app's own dark look whatever the desktop's theme is: on a light one the switches' texts were
+    // dark on the dark page (2026-12-16).
+    void controlsAreReadableOnAnyDesktop() {
+        QGuiApplication::setPalette(QPalette(Qt::white));  // a light desktop
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        for (const char* name : {"settings.radiometricModel", "settings.alarmSound", "settings.rawRecording"}) {
+            auto* control = find<QQuickItem>(app, name);
+            QVERIFY2(control, name);
+            auto* label = control->property("contentItem").value<QQuickItem*>();
+            QVERIFY2(label && label->property("color").isValid(), name);
+            QVERIFY2(label->property("color").value<QColor>().lightness() > 150, name);
+        }
+        // KDE's platform plugin sets its own style as the application starts; the app's must win.
+        QCOMPARE(QQuickStyle::name(), QStringLiteral("Fusion"));
+    }
+
+    void theColourBarStandsBesideThePicture() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1440, 900);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTRY_COMPARE(app.window()->width(), 1440);
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        const QRectF r = image->imageRect();
+        QVERIFY(r.left() >= 0);
+        QVERIFY2(r.right() <= tape->mapToItem(image, QPointF(0, 0)).x(), qPrintable(QString::number(r.right())));
+        app.viewOptions().setColorBarVisible(false);
+        QTRY_COMPARE(image->imageRect().left(), image->width() - image->imageRect().right());  // no bar: centred, as the original
+        app.session().close();
     }
 
     // Owner's test 2026-12-16: the rail flickered during an As seen recording. Its frames were grabs of the window with the
@@ -3759,6 +3804,7 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.viewOptions().setColorBarVisible(false);  // the image centred
         QVERIFY(image);
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 1, 5000);

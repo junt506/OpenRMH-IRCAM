@@ -25,7 +25,9 @@ namespace ircam::app {
 
 // FixedLiveViewAspectRatio: the image's rectangle in an area, centred with its aspect kept (pillarbox or letterbox,
 // as CurrentPanelWidth/HeightFixedAspect), or the whole area when not fixed.
-QRect fitImage(QSize area, QSize image, bool fixedAspect);
+// coveredRight: the right part of the area something stands over (the colour bar); the image keeps clear of it as far as
+// its side margins allow (it moves left, it never shrinks).
+QRect fitImage(QSize area, QSize image, bool fixedAspect, int coveredRight = 0);
 
 class LiveView : public QOpenGLWidget {
     Q_OBJECT

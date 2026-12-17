@@ -2,6 +2,7 @@
 // Copyright (c) 2026 qewave and contributors
 #include "live_view.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <QOpenGLContext>
@@ -38,14 +39,14 @@ QRect LiveView::imageRect(QSize fb) const {
     return fitImage(fb, QSize(int(f->width), int(f->height)), session_.fixedAspect());
 }
 
-QRect fitImage(QSize fb, QSize image, bool fixedAspect) {
+QRect fitImage(QSize fb, QSize image, bool fixedAspect, int coveredRight) {
     if (!fixedAspect || image.width() <= 0 || image.height() <= 0) return {QPoint(0, 0), fb};
     // CurrentPanelWidth/HeightFixedAspect: pillarbox when the panel is wider than the image, else letterbox.
     const double w = image.width(), h = image.height();
     const double fitWidth = w * fb.height() / h;
     if (fitWidth <= fb.width()) {
         const int iw = int(std::lround(fitWidth));
-        return {(fb.width() - iw) / 2, 0, iw, fb.height()};
+        return {std::max(0, std::min((fb.width() - iw) / 2, fb.width() - coveredRight - iw)), 0, iw, fb.height()};
     }
     const int ih = int(std::lround(h * fb.width() / w));
     return {0, (fb.height() - ih) / 2, fb.width(), ih};
