@@ -10,6 +10,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -29,6 +30,7 @@ public:
         double fps = 25.0;
         bool realtime = true;        // false: frames as fast as the consumer takes them (tests, benchmarks)
         std::uint32_t dropEvery = 0; // > 0: every Nth camera frame is lost (exercises the consumer's drop counter)
+        std::optional<std::uint64_t> holdAt = std::nullopt; // every frame shows the scene of this sequence number (tests of one picture)
     };
 
     SyntheticP2Backend() = default;

@@ -135,7 +135,7 @@ void SyntheticP2Backend::run(FrameCallback onFrame) {
             lost++;
             continue;
         }
-        frame.data = makeFrame(sequence, options_.fps);
+        frame.data = makeFrame(options_.holdAt.value_or(sequence), options_.fps);
         frame.sequence = sequence;
         frame.timestampNs = nowNs();
         frame.lost = lost;

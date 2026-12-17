@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -54,8 +55,9 @@ using ircam::app::ViewfinderApp;
 
 namespace {
 
-bool openSynthetic(ircam::app::LiveSession& session) {
+bool openSynthetic(ircam::app::LiveSession& session, std::optional<std::uint64_t> holdAt = {}) {
     ircam::cam::SyntheticP2Backend::Options o;
+    o.holdAt = holdAt;
     o.realtime = true;
     auto backend = std::make_unique<ircam::cam::SyntheticP2Backend>(o);
     const auto device = backend->enumerate().front();
@@ -2950,36 +2952,34 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         app.window()->resize(1500, 760);  // the default view's surface fits
-        QVERIFY(openSynthetic(app));
+        // One held picture, whose hottest pixel (the first of the highest value, as the camera reports it) is well inside the
+        // warm disc and not far from the middle: on the rim the raised surface before it hides it in perspective.
+        using Camera = ircam::cam::SyntheticP2Backend;
+        std::optional<std::uint64_t> hold;
+        for (std::uint64_t k = 0; k < 2000 && !hold; k++) {
+            std::uint16_t top = 0;
+            int mx = 0, my = 0;
+            for (int y = 0; y < 192; y++)
+                for (int x = 0; x < 256; x++)
+                    if (const std::uint16_t raw = Camera::rawForTemperature(Camera::sceneTemperature(std::uint32_t(x), std::uint32_t(y), k)); raw > top) {
+                        top = raw;
+                        mx = x;
+                        my = y;
+                    }
+            bool inside = std::abs(mx - 128) < 50 && std::abs(my - 96) < 45;
+            for (int y = my - 5; inside && y <= my + 5; y++)
+                for (int x = mx - 5; inside && x <= mx + 5; x++)
+                    inside = Camera::sceneTemperature(std::uint32_t(x), std::uint32_t(y), k) > 33.0;
+            if (inside) hold = k;
+        }
+        QVERIFY(hold.has_value());
+        QVERIFY(openSynthetic(app.session(), hold));
         app.window()->setProperty("currentScreen", QStringLiteral("3d"));
         auto* view = find<QQuickItem>(app, "surface.view");
         QTRY_VERIFY(view && view->isVisible());
         QTRY_VERIFY_WITH_TIMEOUT(app.surface().data().width == 256, 3000);
-        // A frame whose hottest pixel is well inside the warm disc: on its rim the surface before it hides it in perspective,
-        // and the mouse there reads the pixel in front (a few pixels off; seen once on CI).
-        const auto inside = [&] {
-            const ircam::LiveFrame* now = app.session().lastFrame();
-            if (!now) return false;
-            for (int y = int(now->maxY) - 6; y <= int(now->maxY) + 6; y++)
-                for (int x = int(now->maxX) - 6; x <= int(now->maxX) + 6; x++) {
-                    if (x < 0 || y < 0 || x >= int(now->width) || y >= int(now->height)) return false;
-                    const int below = int(now->thermal[std::size_t(now->maxY) * now->width + now->maxX]) - int(now->thermal[std::size_t(y) * now->width + std::size_t(x)]);
-                    if (below > 64) return false;  // more than 1 degC
-                }
-            return true;
-        };
-        // ... and inside the view (the raised disc near the frame's edge reaches past it). Checked on the stopped frame.
-        auto* hottest = find<QQuickItem>(app, "surface.marker.max");
-        QVERIFY(hottest);
-        bool good = false;
-        for (int attempt = 0; attempt < 60 && !good; attempt++) {
-            app.session().setRunning(true);
-            QTest::qWait(150);
-            app.session().setRunning(false);
-            QTest::qWait(200);
-            good = inside() && hottest->isVisible() && !hottest->property("offView").toBool();
-        }
-        QVERIFY(good);
+        app.session().setRunning(false);
+        QTest::qWait(200);
         const ircam::LiveFrame* f = app.session().lastFrame();
         QVERIFY(app.surface().showMarkers());
         auto* maxMark = find<QQuickItem>(app, "surface.marker.max");
