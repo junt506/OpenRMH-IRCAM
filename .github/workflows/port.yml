@@ -9,6 +9,7 @@ name: port
 on:
   push:
     branches: [main]
+    tags: ['v*-qewave.*']     # v4.0.0-qewave.1: also drafts the GitHub release (job "release")
   pull_request:
   workflow_dispatch:
 
@@ -73,6 +74,17 @@ jobs:
           version: '6.8.*'
           arch: win64_msvc2022_64
           cache: true
+      - name: Build the user manual (PDF)  # into the installer (the User Guide button) and the release
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check -r docs/manual/requirements.txt
+          python scripts/build-manual.py
+          if (-not (Test-Path build/manual/IRCAMSoftwareManual.pdf)) { throw "no manual" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenRMH-IRCAM-4-user-manual
+          path: build/manual/IRCAMSoftwareManual.pdf
+          if-no-files-found: error
       - name: Configure
         run: cmake --preset windows-msvc-release
       - name: Build
@@ -104,7 +116,10 @@ jobs:
           Write-Host "exit code: $code (null: still running after 10 s)"
       - name: Build the installer
         shell: pwsh
-        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\openrmh-ircam.iss "/DAppVersion=4.0.0-dev"'
+        run: |
+          $v = if ("${{ github.ref }}" -like 'refs/tags/v*') { "${{ github.ref_name }}".Substring(1) } else { '4.0.0-dev' }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\openrmh-ircam.iss "/DAppVersion=$v"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
       - uses: actions/upload-artifact@v4
         with:
           name: OpenRMH-IRCAM-4-windows-installer
@@ -295,3 +310,34 @@ jobs:
           missing=$(comm -23 wanted.txt found.txt)
           if [ -n "$missing" ]; then echo "Not in Fedora 42: $missing"; exit 1; fi
           echo "All $(wc -l < wanted.txt) HC-0 package names exist in Fedora 42"
+
+  release:
+    # A tag v4.0.0-qewave.N, once every other job has passed: a DRAFT release with the Fedora packages, the Windows
+    # installer, the manual and their checksums. The owner's side looks at it and publishes it.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux-fedora, windows-msvc, rpm, fuzz, opencv490-avi, legacy-opencv-avi, python-tests, fedora-package-names]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: got
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir out
+          find got/rpm -name '*.rpm' -exec cp {} out/ \;
+          cp got/OpenRMH-IRCAM-4-windows-installer/*-qt-setup.exe out/
+          cp got/OpenRMH-IRCAM-4-user-manual/IRCAMSoftwareManual.pdf "out/OpenRMH-IRCAM-${TAG#v}-user-manual.pdf"
+          (cd out && sha256sum * > ../sums && mv ../sums SHA256SUMS.txt)
+          ls -l out; test "$(ls out | wc -l)" -eq 5
+          cat packaging/release-notes.md > notes.md
+          awk -v t="## ${TAG} " 'index($0,t)==1{f=1;next} /^## /{f=0} f' CHANGELOG.md > changes.md
+          test -s changes.md
+          { printf '\n## What is in it\n'; cat changes.md; } >> notes.md
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "IRCAM Thermal Viewer (OpenRMH-IRCAM) ${TAG#v}" --notes-file notes.md --verify-tag --draft

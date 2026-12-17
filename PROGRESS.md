@@ -14,7 +14,8 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 - **Accuracy pass (owner, 2026-12-16: "look at everything we have and start making the changes"):** tracking (ADR-049), the
   controls' look, the picture beside the colour bar and the 3D surface upright (ADR-050); an unoptimised local release
   build found and repaired by CMake; the camera checked against a thermometer (ADR-051).
-- **Waiting on owner:** the rest of the deep test (HARDWARE_TEST_REQUEST).
+- **Release (owner, 2026-12-16: "i want the full app published now"):** `v4.0.0-qewave.1`, from a tag (port.yml, job release).
+  The rest of the deep test (HARDWARE_TEST_REQUEST §§7–15) comes after it; its fixes go into `v4.0.0-qewave.2`.
 - **Done 2026-12-15 (owner away):** the physical temperature model (#73), the Windows installer (#74), a 3D marker
   fix (#76), the release docs (README, CHANGELOG, manual chapter 14). Next: fixes from the deep test, then the tag.
 - **Done:** parity 370 of 370; HC-0 and HC-1 passed (2026-12-09).
@@ -33,7 +34,7 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
 | 7 Smoothness + zoom | — | HC-5 |
 | 8 Packaging | in progress | RPM, camera access, Windows installer done; AppImage later; HC-6 pending |
 | 9 Extras | — | |
-| 10 Replace legacy, release | — | |
+| 10 Replace legacy, release | in progress | first release v4.0.0-qewave.1 |
 
 ## Phase 0 log (2026-12-08)
 - `gh auth status`: logged in as `junt506` (scopes repo, workflow). No login needed.

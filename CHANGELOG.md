@@ -3,7 +3,7 @@
 Tags look like `v<upstream version>-community.<n>`: the first part is the version of IRCAM Thermal Viewer the source came from,
 the number counts builds of this repository.
 
-## v4.0.0-qewave.1 - unreleased (the cross-platform edition)
+## v4.0.0-qewave.1 - 2026-12-16 (the cross-platform edition)
 
 Tags of the cross-platform edition look like `v4.0.0-qewave.<n>`, in the fork
 [junt506/OpenRMH-IRCAM](https://github.com/junt506/OpenRMH-IRCAM). Progress, decisions and test results:
