@@ -4,19 +4,9 @@
 
 #include <algorithm>
 
-#include <QApplication>
 #include <QSettings>
 
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
-#endif
-
+#include "alert_sound.h"
 #include "live_session.h"
 #include "reading_sources.h"
 #include "status_log.h"
@@ -43,21 +33,17 @@ AlarmsModel::AlarmsModel(LiveSession* session, ReadingSources* sources, StatusLo
         a.high = s.value(key(i, "high"), 60.0).toFloat();
         a.action = std::uint8_t(std::clamp(s.value(key(i, "action"), int(ActionNone)).toInt(), 0, int(ActionSaveFullFrameTempData)));
     }
-    sound_ = s.value(QStringLiteral("alarms/sound"), false).toBool();
+    // On unless switched off (the original: off). Not the earlier key "alarms/sound": that held the old default, saved
+    // with every other setting, while the sound was silent on Wayland.
+    sound_ = s.value(QStringLiteral("alarms/audible"), true).toBool();
     triggerEvents_ = s.value(QStringLiteral("alarms/triggerEvents"), false).toBool();
     triggerInterval_ = std::clamp(s.value(QStringLiteral("alarms/triggerInterval"), 1.0).toDouble(), 0.1, 7200.0);
-    // The platform alert: System::Media::SystemSounds::Hand in the original (MessageBeep(MB_ICONHAND) on Windows);
-    // elsewhere the desktop's bell, which some Wayland desktops leave silent.
-#ifdef _WIN32
-    beep_ = [] { MessageBeep(MB_ICONHAND); };
-#else
-    beep_ = [] { QApplication::beep(); };
-#endif
+    beep_ = platformAlert();
     connect(session_, &LiveSession::frameProcessed, this, &AlarmsModel::update);  // RMH_ThermalViewer_MonitorEnabledTempAlarmsStatus
     connect(&triggerTimer_, &QTimer::timeout, this, &AlarmsModel::fire);
     soundTimer_.setInterval(2000);  // AlarmSoundTimer
     connect(&soundTimer_, &QTimer::timeout, this, [this] {
-        if (sound_ && !triggeredText().isEmpty() && beep_) beep_();
+        if (!triggeredText().isEmpty()) alert();
     });
     setSound(sound_);
     setTriggerEvents(triggerEvents_);
@@ -133,6 +119,13 @@ void AlarmsModel::setTriggerInterval(double seconds) {
     emit changed();
 }
 
+void AlarmsModel::alert() {
+    if (!sound_ || !beep_) return;
+    beep_();
+    sinceBeep_.start();
+    soundTimer_.start();  // the next one a full interval from now
+}
+
 void AlarmsModel::setBeeperForTesting(std::function<void()> beeper, int intervalMs) {
     beep_ = std::move(beeper);
     soundTimer_.setInterval(intervalMs);
@@ -168,7 +161,9 @@ void AlarmsModel::update() {
         updateAlarm(a, sources_->alarmValue(a.source));
         any = any || was != a.triggered;
     }
-    if (any || before != triggeredText()) emit changed();
+    const QString now = triggeredText();
+    if (before.isEmpty() && !now.isEmpty() && (!sinceBeep_.isValid() || sinceBeep_.elapsed() >= soundTimer_.interval())) alert();
+    if (any || before != now) emit changed();
 }
 
 // RMH_ThermalViewer_AlarmTriggerEventTimerTickEventHandler: each triggered alarm's action, once until its Reset.
@@ -194,7 +189,7 @@ void AlarmsModel::save() const {
         s.setValue(key(i, "high"), double(a.high));
         s.setValue(key(i, "action"), int(a.action));
     }
-    s.setValue(QStringLiteral("alarms/sound"), sound_);
+    s.setValue(QStringLiteral("alarms/audible"), sound_);
     s.setValue(QStringLiteral("alarms/triggerEvents"), triggerEvents_);
     s.setValue(QStringLiteral("alarms/triggerInterval"), triggerInterval_);
 }

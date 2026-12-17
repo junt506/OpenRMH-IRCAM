@@ -4,13 +4,14 @@
 // The original's five temperature alarms (alarms-logging design 2026-12-13; RMH_ThermalViewer_ReadTemperatureAlarmStatus,
 // _HandleTempAlarmTriggerActionEvent, _AlarmSoundTimerTickEventHandler and the ThermalCameraGUI alarm controls), over
 // the core state machines (ircam/alarms.h). Each alarm watches a data source (ReadingSources) on every frame; the
-// trigger-event timer performs a triggered alarm's action once until its Reset; the sound timer plays the platform
-// alert every 2 s while any alarm is triggered. Settings are remembered (the original kept them in session presets).
+// trigger-event timer performs a triggered alarm's action once until its Reset; the alert (alert_sound.h) sounds as an
+// alarm triggers and every 2 s while any is (the original: only at its free-running 2 s tick). Settings are remembered (the original kept them in session presets).
 #pragma once
 
 #include <array>
 #include <functional>
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
@@ -42,6 +43,7 @@ public:
     Q_INVOKABLE void reset(int alarm);  // Alarm1TriggerEventResetButton_Click: its action may run again
     bool sound() const { return sound_; }
     void setSound(bool on);
+    Q_INVOKABLE void testSound() { if (beep_) beep_(); }  // the settings' TEST: is the volume up?
     bool triggerEvents() const { return triggerEvents_; }
     void setTriggerEvents(bool on);
     double triggerInterval() const { return triggerInterval_; }
@@ -60,17 +62,19 @@ signals:
 private:
     void update();
     void fire();
+    void alert();
     void save() const;
 
     LiveSession* session_;
     ReadingSources* sources_;
     StatusLog* log_;
     std::array<TemperatureAlarm, kAlarmCount> alarms_{};
-    bool sound_ = false, triggerEvents_ = false;
+    bool sound_ = true, triggerEvents_ = false;
     double triggerInterval_ = 1.0;
     QTimer triggerTimer_, soundTimer_;
     std::function<void(int)> act_;
     std::function<void()> beep_;
+    QElapsedTimer sinceBeep_;  // an alarm flickering about its threshold does not beep more often than every 2 s
 };
 
 }  // namespace ircam::app

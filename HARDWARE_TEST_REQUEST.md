@@ -62,7 +62,9 @@ Press **V**: Spectacle should open in "record a region" mode.
 1. **Alarm:** in Settings → TEMPERATURE ALARMS, enable Alarm 1 on "Maximum Temp", type Above, and set High just below
    your hand's temperature. Hold your hand in view:
    - the status turns "Triggered!";
-   - a red ALARM 1 chip shows on the live screen.
+   - a red ALARM 1 chip shows on the live screen;
+   - you hear a two-tone beep at once, then every 2 seconds until it is over. **TEST SOUND** beside the switch plays it
+     without an alarm.
 
    With the action "Save Snapshot" and "Run the alarms' actions" on, one snapshot is saved; RESET allows another.
 2. **Periodic trigger:** enable Event 1 with "Save Snapshot" every 5 s and press **P** on the live screen. A snapshot

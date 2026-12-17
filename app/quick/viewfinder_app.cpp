@@ -174,15 +174,13 @@ void ViewfinderApp::grab(CaptureController::GrabArea area, bool withColourBar, s
         overlay->setProperty("holdsTape", !withColourBar);
         if (!withColourBar) tapeReturn_.start();  // back some time after the last such grab, not after each of a recording
     }
-    const qreal dpr = shown->effectiveDevicePixelRatio();
-    const QSize pixels(qRound(target->width() * dpr), qRound(target->height() * dpr));
     auto finish = std::make_shared<std::function<void(const QImage&)>>(std::move(done));
     auto once = [finish](const QImage& image) {
         if (!*finish) return;
         const auto f = std::exchange(*finish, nullptr);
         f(image);
     };
-    const QSharedPointer<QQuickItemGrabResult> result = target->grabToImage(pixels);
+    const QSharedPointer<QQuickItemGrabResult> result = target->grabToImage();  // in the screen's own pixels (Qt applies the display scaling)
     if (!result) {
         once(QImage());
         return;

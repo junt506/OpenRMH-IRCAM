@@ -701,6 +701,11 @@ Rectangle {
                     font.family: Theme.numberFont
                     font.pixelSize: 12
                 }
+                Button2 {
+                    objectName: "settings.alarmSoundTest"
+                    text: "TEST SOUND"
+                    onClicked: settings.alarms.testSound()
+                }
                 CheckBox {
                     objectName: "settings.alarmTriggerEvents"
                     text: "Run the alarms' actions, every"

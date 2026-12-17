@@ -19,6 +19,7 @@
 #include "live_session.h"
 #include "measurement_model.h"
 #include "alarms_model.h"
+#include "alert_sound.h"
 #include "data_logger.h"
 #include "periodic_triggers.h"
 #include "reading_sources.h"
@@ -205,6 +206,47 @@ private slots:
         r.session.close();
     }
 
+    // Owner's test 2026-12-16: "for the alarms one, i dont hear anything when the trigger happens".
+    void anAlarmIsHeardAtOnceWithoutASwitch() {
+        QSettings().remove(QStringLiteral("alarms"));
+        QSettings().setValue(QStringLiteral("alarms/sound"), false);  // an earlier version's saved default
+        Rig r;
+        QVERIFY(r.start(true));
+        AlarmsModel alarms(&r.session, &r.sources, &r.log);
+        QVERIFY(alarms.sound());
+        int beeps = 0;
+        alarms.setBeeperForTesting([&] { beeps++; }, 60000);  // the repeat is far away: only the trigger itself
+        alarms.set(0, QStringLiteral("high"), r.session.lastFrame()->maximum - 5.0);
+        alarms.set(0, QStringLiteral("enabled"), true);
+        QTRY_COMPARE(beeps, 1);
+        // Flickering about the threshold: not a beep each time.
+        for (int i = 0; i < 4; i++) {
+            alarms.set(0, QStringLiteral("high"), 500.0);
+            QTest::qWait(90);
+            alarms.set(0, QStringLiteral("high"), r.session.lastFrame()->maximum - 5.0);
+            QTest::qWait(90);
+        }
+        QCOMPARE(beeps, 1);
+        alarms.testSound();
+        QCOMPARE(beeps, 2);
+        r.session.close();
+        QSettings().remove(QStringLiteral("alarms"));
+    }
+
+    void theAlertIsAnAudibleWav() {
+        const QByteArray wav = ircam::app::alertWav();
+        QVERIFY(wav.startsWith("RIFF") && wav.mid(8, 8) == "WAVEfmt ");
+        QCOMPARE(wav.size(), 44 + 48000 * 6 / 10 * 2);
+        const auto* samples = reinterpret_cast<const qint16*>(wav.constData() + 44);
+        int peak = 0, step = 0;
+        for (int i = 0; i < 28800; i++) {
+            peak = std::max(peak, std::abs(int(samples[i])));
+            if (i) step = std::max(step, std::abs(int(samples[i]) - samples[i - 1]));
+        }
+        QVERIFY(peak > 12000 && peak < 32767);  // clearly heard, not clipped
+        QVERIFY2(step < 6000, qPrintable(QString::number(step)));  // no clicks
+    }
+
     void alarmSettingsAreRemembered() {
         Rig r;
         {
@@ -213,7 +255,7 @@ private slots:
             alarms.set(2, QStringLiteral("low"), -12.5);
             alarms.set(2, QStringLiteral("action"), 3);
             alarms.setTriggerInterval(2.5);
-            alarms.setSound(true);
+            alarms.setSound(false);
         }
         AlarmsModel again(&r.session, &r.sources, &r.log);
         const QVariantMap a = again.alarms()[2].toMap();
@@ -221,7 +263,7 @@ private slots:
         QCOMPARE(a.value(QStringLiteral("low")).toDouble(), -12.5);
         QCOMPARE(a.value(QStringLiteral("action")).toInt(), 3);
         QCOMPARE(again.triggerInterval(), 2.5);
-        QVERIFY(again.sound());
+        QVERIFY(!again.sound());
     }
 
     // Periodic triggers (RMH_ThermalViewer_TogglePeriodicTriggerTimer, _PeriodicTriggerEventTimerTickEventHandler).
