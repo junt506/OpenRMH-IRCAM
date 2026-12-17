@@ -12,17 +12,18 @@ This fork ([junt506/OpenRMH-IRCAM](https://github.com/junt506/OpenRMH-IRCAM)) po
 Hansen's IRCAM Thermal Viewer, to a cross-platform program (version 4.0) while the original Windows program keeps
 building unchanged.
 
-> **Status:** release candidate **v4.0.0-qewave.1**, being tested with a Thermal Master P2 on Fedora 42. Every
-> feature of the original is ported; other cameras on the supported list are untested on Linux — reports welcome.
+> **Status:** **v4.0.0-qewave.1** is the first release. Every feature of the original is ported. Tested with a Thermal
+> Master P2 on Fedora 42; the Windows build and the other cameras on the supported list have not been tried with a real
+> camera yet.
 
 ## Download and install
+
+From the [latest release](https://github.com/junt506/OpenRMH-IRCAM/releases/latest):
 
 - **Fedora:** the RPM (`openrmh-ircam-<version>.fc42.x86_64.rpm`): `sudo dnf install ./openrmh-ircam-*.rpm`. Or build
   and install for your user: one `dnf` line, then `scripts/install-linux.sh` — see [`docs/LINUX.md`](docs/LINUX.md).
 - **Windows 10/11 (x64):** `OpenRMH-IRCAM-<version>-qt-setup.exe` installs the new program next to the original
   (unsigned: SmartScreen may warn).
-- Until the first tagged release, both come from the latest run of the **port** workflow (GitHub → Actions → port →
-  Artifacts: `rpm`, `OpenRMH-IRCAM-4-windows-installer`).
 
 The original Windows program (3.0) and its releases: [Cyclotronic/OpenRMH-IRCAM](https://github.com/Cyclotronic/OpenRMH-IRCAM/releases/latest).
 
