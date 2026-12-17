@@ -98,7 +98,7 @@ Item {
                     return right ? " \u2192" : left ? " \u2190" : up ? " \u2191" : " \u2193";
                 }
                 x: isNaN(at.x) ? 0 : Math.max(10, Math.min(view.width - 10, at.x))
-                y: isNaN(at.y) ? 0 : Math.max(26, Math.min(view.height - 10, at.y))
+                y: isNaN(at.y) ? 0 : Math.max(26, Math.min(view.height - (offView ? 34 : 10), at.y))  // pinned: above the read-out
                 z: 1  // over the legend and the read-out
                 width: 0
                 height: 0

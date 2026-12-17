@@ -2240,6 +2240,12 @@ private slots:
         }
         // KDE's platform plugin sets its own style as the application starts; the app's must win.
         QCOMPARE(QQuickStyle::name(), QStringLiteral("Fusion"));
+        for (QObject* w : app.window()->findChildren<QQuickWindow*>() << app.window()) {  // every window hands them on
+            auto* palette = w->property("palette").value<QObject*>();
+            QVERIFY(palette);
+            QCOMPARE(palette->property("window").value<QColor>(), QColor(0x14, 0x15, 0x13));
+            QCOMPARE(palette->property("windowText").value<QColor>(), QColor(0xe9, 0xeb, 0xe4));
+        }
     }
 
     void theColourBarStandsBesideThePicture() {
@@ -2978,6 +2984,40 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(toggle, "triggered"));
         QVERIFY(!app.surface().showMarkers());
         QTRY_VERIFY(!maxMark->isVisible());
+        app.session().close();
+    }
+
+    // The surface is drawn where its markers and read-out say it is (2026-12-16: it was drawn upside down; they were not).
+    void theSurfaceStandsUprightUnderItsMarkers() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1500, 760);
+        QVERIFY(openSynthetic(app));
+        app.window()->setProperty("currentScreen", QStringLiteral("3d"));
+        auto* view = find<QQuickItem>(app, "surface.view");
+        QTRY_VERIFY(view && view->isVisible());
+        // The warm disc circles: stop it well above or below the middle.
+        const auto away = [&] {
+            const ircam::LiveFrame* f = app.session().lastFrame();
+            return f && app.surface().data().width == 256 && std::abs(int(f->maxY) - 96) > 35;
+        };
+        QVERIFY(QTest::qWaitFor(away, 20000));
+        app.session().setRunning(false);
+        QTest::qWait(300);
+        auto* mark = find<QQuickItem>(app, "surface.marker.max");
+        QVERIFY(mark && !mark->property("offView").toBool());
+        const QPointF at = mark->property("at").toPointF();
+        QCOMPARE(at.y() < view->height() / 2, int(app.session().lastFrame()->maxY) < 96);  // up is up
+        app.surface().setShowMarkers(false);
+        QTest::qWait(200);
+        const QImage shot = app.window()->grabWindow();
+        const qreal dpr = shot.devicePixelRatio();
+        const auto light = [&](QPointF p) {
+            const QPointF scene = view->mapToScene(p) * dpr;
+            return QColor(shot.pixel(scene.toPoint())).lightness();
+        };
+        QVERIFY2(light(at) > 100, qPrintable(QString::number(light(at))));  // the hot end of the palette
+        QVERIFY2(light(QPointF(at.x(), view->height() - at.y())) < 100, "drawn upside down");
         app.session().close();
     }
 

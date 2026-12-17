@@ -266,7 +266,12 @@ private:
 
 }  // namespace
 
-SurfaceView::SurfaceView(QQuickItem* parent) : QQuickFramebufferObject(parent) { channel_->item = this; }
+SurfaceView::SurfaceView(QQuickItem* parent) : QQuickFramebufferObject(parent) {
+    channel_->item = this;
+    // Drawn for GL's window (row 0 at the bottom); the scene graph shows a texture top-down. Without this the surface was
+    // upside down, while the mouse, the read-out and the markers had it upright (2026-12-16).
+    setMirrorVertically(true);
+}
 
 SurfaceView::~SurfaceView() {
     std::lock_guard guard(channel_->lock);
