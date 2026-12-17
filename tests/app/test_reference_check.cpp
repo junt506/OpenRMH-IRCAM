@@ -35,7 +35,11 @@ double middle(LiveSession& s) { return s.pipeline()->temperatureAt(128, 96); }
 class TestReferenceCheck : public QObject {
     Q_OBJECT
 private slots:
-    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("ircam-tests"));
+        QCoreApplication::setApplicationName(QStringLiteral("reference-check"));
+    }
     void init() {
         QSettings().remove(QStringLiteral("reference"));
         ircam::setTemperatureModel(ircam::TemperatureModel::Radiometric);

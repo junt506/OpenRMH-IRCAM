@@ -43,6 +43,20 @@ private slots:
     }
     void init() { QSettings().clear(); }
 
+    // The viewer's own names, not the tests': without an organisation's name Windows kept no setting at all (2026-12-16).
+    void theViewersSettingsAreKept() {
+        const QString organisation = QCoreApplication::organizationName(), application = QCoreApplication::applicationName();
+        QCoreApplication::setOrganizationName(QString());
+        SessionStore::nameApplication();
+        const QString key = QStringLiteral("tests/kept");
+        QSettings().setValue(key, 42);
+        const int kept = QSettings().value(key).toInt();
+        QSettings().remove(QStringLiteral("tests"));
+        QCoreApplication::setOrganizationName(organisation);
+        QCoreApplication::setApplicationName(application);
+        QCOMPARE(kept, 42);
+    }
+
     void firstStartMessage() {
         LiveSession session;
         StatusLog log;

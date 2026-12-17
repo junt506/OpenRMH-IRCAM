@@ -15,7 +15,7 @@ Q_IMPORT_QML_PLUGIN(IrcamUiPlugin)
 int main(int argc, char** argv) {
     ircam::app::ViewfinderApp::configureGraphics();
     QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationName(QStringLiteral("OpenRMH-IRCAM"));
+    ircam::app::SessionStore::nameApplication();
     // The Windows original's saved session (Documents/IRCAMApplicationPreset.txt), before the app's parts read their
     // settings: only when the port has none of its own yet.
     ircam::app::SessionStore::importLegacy(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));

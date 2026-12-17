@@ -914,3 +914,6 @@ Remembered; a switch and CLEAR undo it. The physical model only (pools 2, 4 and 
 the same camera: switch it off for another camera's files. It is as good as the thermometer, the emissivity typed, and
 a target that fills more than the middle of the picture. The owner's mug test (HARDWARE_TEST_REQUEST §8) is its first use.
 The settings page is wider (1000) and a test checks that its rows fit it.
+
+Found by this feature's test on Windows: the viewer named no organisation, and without one Qt keeps no settings there at
+all. `SessionStore::nameApplication` names one on Windows; on Linux the settings file stays where it was.

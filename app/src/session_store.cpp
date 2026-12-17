@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QCoreApplication>
 #include <QSettings>
 
 #include "ircam/session.h"
@@ -140,6 +141,13 @@ void SessionStore::apply(const QSettings& s) {
             if (QLatin1String(name) == QLatin1String("labelBackground")) measurements_->setLabelBackground(v.toBool());
             else measurements_->setProperty(name, v);
         }
+}
+
+void SessionStore::nameApplication() {
+    QCoreApplication::setApplicationName(QStringLiteral("OpenRMH-IRCAM"));
+#ifdef _WIN32
+    QCoreApplication::setOrganizationName(QStringLiteral("OpenRMH-IRCAM"));
+#endif
 }
 
 void SessionStore::load() {

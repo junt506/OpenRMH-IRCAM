@@ -32,6 +32,9 @@ public:
     // rate, the plot set colours). Run before the app's parts read their settings (main()); load() then writes the
     // original's messages for it.
     static void importLegacy(const QString& documentsDir);
+    // The program's name for its settings, before the first QSettings. On Windows QSettings keeps nothing without an
+    // organisation's name; on Linux there is none, as before, so the settings file stays where it is.
+    static void nameApplication();
 
 private:
     QVariantMap current() const;

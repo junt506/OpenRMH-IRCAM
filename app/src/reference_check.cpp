@@ -18,7 +18,7 @@ namespace {
 constexpr int kFrames = 25;  // a second of the P2: its noise (0.05 deg C a pixel) averages out
 constexpr int kHalf = 2;     // 5 x 5 pixels in the middle
 constexpr std::size_t kMostPoints = 8;
-// One value, a line per point. Not a QSettings array: removed and written again, the Windows registry lost it.
+// One value, a line per point: apparent, should be, camera, thermometer.
 const QString kPointsKey = QStringLiteral("reference/points");
 
 }  // namespace
