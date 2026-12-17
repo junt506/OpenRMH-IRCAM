@@ -13,6 +13,7 @@
 // HC-3); a firmware that assumed its own emissivity e0 and reflected temperature is undone first.
 #pragma once
 
+#include <optional>
 #include <vector>
 
 namespace ircam::radiometry {
@@ -54,5 +55,26 @@ double objectKelvin(const BandRadiance& band, const Scene& scene, double firmwar
 // The inverse: the firmware temperature a camera would report for an object at objectKelvin (for tests and synthetic
 // scenes).
 double firmwareKelvin(const BandRadiance& band, const Scene& scene, double objectKelvin);
+
+// The camera checked against a thermometer (ADR-051): what its own (apparent, firmware) temperature is corrected by
+// before the emissivity and the air are, in deg C: corrected = gain * apparent + offset. A property of the camera, not of
+// what was looked at: a check on a mug also corrects a wall of another emissivity.
+struct ApparentCorrection {
+    double gain = 1.0, offset = 0.0;
+    double kelvin(double apparentKelvin) const { return gain * (apparentKelvin - 273.15) + offset + 273.15; }
+    bool none() const { return gain == 1.0 && offset == 0.0; }
+    bool operator==(const ApparentCorrection&) const = default;
+};
+
+struct ReferencePoint {
+    double apparentC = 0;  // what the camera gave
+    double shouldBeC = 0;  // what it would have given without an error (firmwareKelvin of the thermometer's temperature)
+};
+
+// One point, or several within kGainSpread: the mean difference as an offset. Further apart: the least-squares line. The
+// limits are far beyond a working camera's error; past them something else is wrong (the emissivity, the aim), and
+// there is none.
+constexpr double kGainSpread = 15.0, kLargestError = 15.0, kLargestGain = 0.10;
+std::optional<ApparentCorrection> fitCorrection(const std::vector<ReferencePoint>& points);
 
 }  // namespace ircam::radiometry

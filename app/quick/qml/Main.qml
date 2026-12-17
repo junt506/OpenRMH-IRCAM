@@ -29,6 +29,7 @@ Window {
     required property SurfaceModel surface
     required property HelpController help
     required property CalibrationController calibration
+    required property ReferenceCheck referenceCheck
     required property CameraAccess cameraAccess
     property bool showSplash: false  // set by main() only; cleared 3 s after the window is shown
     // "live", "3d", "plots", "captures", "emissivity", "settings" or "about". Settings first until a camera is connected;
@@ -103,6 +104,7 @@ Window {
         cameraConfig: root.cameraConfig
         help: root.help
         calibration: root.calibration
+        referenceCheck: root.referenceCheck
     }
 
     CapturesScreen {

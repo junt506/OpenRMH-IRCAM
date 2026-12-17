@@ -101,7 +101,12 @@ the mug's side (tape has emissivity ≈ 0.95), and ideally a bare shiny metal sp
 3. Under the same title, turn the switch **"Physical temperature model …" off** (the original's formula) and note
    the tape reading again; turn it back on.
 4. Rail → EMISSIVITY: search "water", double click it. The status shows the material, and the reading changes.
-5. Optional, the shiny metal spot: at 0.95 it reads far too cold. Lower Emissivity (try 0.3, then 0.2, **SET**)
+5. **New: let the app learn from the thermometer.** With the tape in the middle of the picture (Emissivity 0.95 and
+   Distance 0.3 still SET), go to Settings → **CHECK AGAINST A THERMOMETER**, type what the thermometer says, and press
+   **ADD**. Back on the live view the tape should now read the same as the thermometer. Optional and better still: do it
+   again with a glass of cold water with tape on it. CLEAR undoes it. **Note the line it shows** ("Readings corrected by
+   about …").
+6. Optional, the shiny metal spot: at 0.95 it reads far too cold. Lower Emissivity (try 0.3, then 0.2, **SET**)
    until it matches the thermometer; note the value. With the switch off, lowering it makes the reading colder.
 
 ## 9. Statistics (≈ 1 min)

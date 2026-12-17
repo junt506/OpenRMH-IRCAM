@@ -22,6 +22,7 @@
 #include "help_controller.h"
 #include "calibration_controller.h"
 #include "view_options.h"
+#include "reference_check.h"
 #include "histogram_model.h"
 #include "surface_model.h"
 #include "plot_model.h"
@@ -148,6 +149,13 @@ struct StatisticsModelForeign {
     Q_GADGET
     QML_FOREIGN(ircam::app::StatisticsModel)
     QML_NAMED_ELEMENT(StatisticsModel)
+    QML_UNCREATABLE("provided by the application")
+};
+
+struct ReferenceCheckForeign {
+    Q_GADGET
+    QML_FOREIGN(ircam::app::ReferenceCheck)
+    QML_NAMED_ELEMENT(ReferenceCheck)
     QML_UNCREATABLE("provided by the application")
 };
 

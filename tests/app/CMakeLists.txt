@@ -136,3 +136,10 @@ target_compile_definitions(ircam_camera_access_tests PRIVATE IRCAM_SOURCE_DIR="$
 ircam_set_warnings(ircam_camera_access_tests)
 add_test(NAME app.camera_access COMMAND ircam_camera_access_tests)
 set_tests_properties(app.camera_access PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0;QT_QPA_PLATFORM=offscreen")
+
+# The camera checked against a thermometer.
+add_executable(ircam_reference_check_tests test_reference_check.cpp)
+target_link_libraries(ircam_reference_check_tests PRIVATE ircam_app Qt6::Test)
+ircam_set_warnings(ircam_reference_check_tests)
+add_test(NAME app.reference_check COMMAND ircam_reference_check_tests)
+set_tests_properties(app.reference_check PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

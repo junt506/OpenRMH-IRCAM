@@ -27,6 +27,7 @@
 #include "session_store.h"
 #include "help_controller.h"
 #include "calibration_controller.h"
+#include "reference_check.h"
 #include "camera_access.h"
 #include "plot_model.h"
 #include "periodic_triggers.h"
@@ -77,6 +78,7 @@ public:
     SurfaceModel& surface() { return surface_; }
     HelpController& help() { return help_; }
     CalibrationController& calibration() { return calibration_; }
+    ReferenceCheck& referenceCheck() { return referenceCheck_; }
     CameraAccess& cameraAccess() { return cameraAccess_; }
     // The original's splash (3 s over the window as it opens): main() asks for it, before load().
     void setShowSplash(bool on) { showSplash_ = on; }
@@ -105,6 +107,7 @@ private:
     SurfaceModel surface_{&session_};
     HelpController help_{&log_};
     CalibrationController calibration_{&session_, &log_};
+    ReferenceCheck referenceCheck_{&session_, &log_};
     CameraAccess cameraAccess_{&log_};
     SessionStore lastSession_{&session_, &measurements_, &log_};  // RMH_Application_SaveSession
     void performAction(int action);  // an alarm's or a periodic event's action (RMH_ThermalViewer_ExecuteTriggerEventIndex)

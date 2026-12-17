@@ -18,6 +18,8 @@ Tags of the cross-platform edition look like `v4.0.0-qewave.<n>`, in the fork
 - **Physical temperature model** for the P2 and the other pool 2/4/5 cameras: emissivity, reflected and ambient
   temperature, humidity and distance in radiance (Planck's law over 8–14 µm, the standard atmosphere model). A lower
   emissivity now reads a warm object hotter, as it should; the original's formula is a switch in Settings.
+- **Check against a thermometer:** type the true temperature of what the camera looks at, and every reading is corrected by
+  the camera's own error (ADR-051).
 - **New:** smart tracking of warm objects with zoomed tiles; Clear view; distinct spot colours; undo / redo; Fit /
   Linked zoom box; a smoother, readable 3D surface (Smooth Surface, hover read-out, height legend, Hold Height Range,
   max / min markers, Steady Surface, Save Surface As STL); a Captures screen; pop-out windows.

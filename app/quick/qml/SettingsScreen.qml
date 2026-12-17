@@ -18,6 +18,7 @@ Rectangle {
     property CameraConfigModel cameraConfig
     property HelpController help
     property CalibrationController calibration
+    property ReferenceCheck referenceCheck
     property StatusLog statusLog
     property SourceCatalog sources
     property TrackerModel trackers
@@ -49,7 +50,7 @@ Rectangle {
         Column {
             id: column
             objectName: "settingsContent"
-            width: Math.min(flick.width - 96, 900)
+            width: Math.min(flick.width - 48, 1000)
             x: (flick.width - width) / 2
             spacing: 16
 
@@ -303,7 +304,7 @@ Rectangle {
                 readonly property string unit: cc ? cc.unit : "°C"
                 Row {
                     spacing: 12
-                    Small { text: "Temperature Correction [" + configGrid.unit + "]:"; width: 230 }
+                    Small { text: "Temperature Correction [" + configGrid.unit + "]:"; width: 250 }
                     DecimalSpin {
                         objectName: "settings.cameraConfig.correction"
                         enabled: configGrid.enabled
@@ -317,7 +318,7 @@ Rectangle {
                 }
                 Row {
                     spacing: 12
-                    Small { text: "Ambient Temperature [" + configGrid.unit + "]:"; width: 230 }
+                    Small { text: "Ambient Temperature [" + configGrid.unit + "]:"; width: 250 }
                     DecimalSpin {
                         objectName: "settings.cameraConfig.ambient"
                         enabled: configGrid.enabled
@@ -331,7 +332,7 @@ Rectangle {
                 }
                 Row {
                     spacing: 12
-                    Small { text: "Reflected Temperature [" + configGrid.unit + "]:"; width: 230 }
+                    Small { text: "Reflected Temperature [" + configGrid.unit + "]:"; width: 250 }
                     DecimalSpin {
                         objectName: "settings.cameraConfig.reflected"
                         enabled: configGrid.enabled
@@ -345,7 +346,7 @@ Rectangle {
                 }
                 Row {
                     spacing: 12
-                    Small { text: "Surrounding Humidity [%];"; width: 230 }
+                    Small { text: "Surrounding Humidity [%];"; width: 250 }
                     DecimalSpin {
                         objectName: "settings.cameraConfig.humidity"
                         enabled: configGrid.enabled
@@ -359,7 +360,7 @@ Rectangle {
                 }
                 Row {
                     spacing: 12
-                    Small { text: "Object Surface Emissivity:"; width: 230 }
+                    Small { text: "Object Surface Emissivity:"; width: 250 }
                     DecimalSpin {
                         objectName: "settings.cameraConfig.emissivity"
                         enabled: configGrid.enabled
@@ -373,7 +374,7 @@ Rectangle {
                 }
                 Row {
                     spacing: 12
-                    Small { text: "Surface Distance [Meters]:"; width: 230 }
+                    Small { text: "Surface Distance [Meters]:"; width: 250 }
                     DecimalSpin {  // 0.1 m steps: the physical model takes the distance as it is (D2)
                         objectName: "settings.cameraConfig.distance"
                         enabled: configGrid.enabled
@@ -409,6 +410,84 @@ Rectangle {
                 }
             }
 
+            // The camera checked against a thermometer (ADR-051): the port's own.
+            Heading { objectName: "settings.reference"; text: "CHECK AGAINST A THERMOMETER" }
+            Column {
+                id: referenceColumn
+                spacing: 8
+                readonly property ReferenceCheck check: settings.referenceCheck
+                component Note: Text {  // not Small: that one is for rows (it centres itself)
+                    color: Theme.text
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                Note {
+                    width: column.width
+                    wrapMode: Text.WordWrap
+                    lineHeight: 1.3
+                    text: "Makes every reading more accurate. 1. Set the emissivity and distance above for what you look at (black tape: 0.95), press SET. " +
+                          "2. Point the middle of the picture at it. 3. Type its true temperature and press ADD. " +
+                          "Once is enough; a second one at least 15 °C hotter or colder is better still."
+                }
+                Row {
+                    spacing: 10
+                    Small { text: "The thermometer says" }
+                    DecimalSpin {
+                        id: thermometer
+                        objectName: "settings.reference.thermometer"
+                        property real typed: 37
+                        from: -10000
+                        to: 100000
+                        stepSize: 10
+                        width: 140
+                        value: Math.round(typed * 100)
+                        onCommitted: (v) => typed = v
+                    }
+                    Small { text: configGrid.unit }
+                    Button2 {
+                        objectName: "settings.reference.add"
+                        text: referenceColumn.check && referenceColumn.check.measuring ? "MEASURING…" : "ADD"
+                        enabled: referenceColumn.check !== null && referenceColumn.check.available && !referenceColumn.check.measuring
+                        onClicked: referenceColumn.check.add(thermometer.typed)
+                    }
+                    Button2 {
+                        objectName: "settings.reference.removeLast"
+                        text: "REMOVE LAST"
+                        enabled: referenceColumn.check !== null && referenceColumn.check.points.length > 0
+                        onClicked: referenceColumn.check.removeLast()
+                    }
+                    Button2 {
+                        objectName: "settings.reference.clear"
+                        text: "CLEAR"
+                        enabled: referenceColumn.check !== null && referenceColumn.check.points.length > 0
+                        onClicked: referenceColumn.check.clear()
+                    }
+                }
+                Repeater {
+                    model: referenceColumn.check ? referenceColumn.check.points : []
+                    Note {
+                        required property int index
+                        required property var modelData
+                        objectName: "settings.reference.point." + (index + 1)
+                        text: (index + 1) + ".  thermometer " + modelData.thermometer + ",  camera " + modelData.camera
+                    }
+                }
+                Switch {
+                    objectName: "settings.reference.enabled"
+                    visible: referenceColumn.check !== null && referenceColumn.check.points.length > 0
+                    text: "Use this correction"
+                    checked: referenceColumn.check ? referenceColumn.check.enabled : true
+                    onToggled: referenceColumn.check.enabled = checked
+                    font.family: Theme.numberFont
+                    font.pixelSize: 12
+                }
+                Note {
+                    objectName: "settings.reference.summary"
+                    color: Theme.lime
+                    text: referenceColumn.check ? referenceColumn.check.summary : ""
+                }
+            }
+
             // ThermalCameraGUI's "Thermal Camera Calibration Settings" (AutoCalMenuButton): the automatic shutter and
             // temperature-drift-based calibrations (a camera connected) and the internal camera temperatures.
             Heading { objectName: "settings.calibration"; text: "THERMAL CAMERA CALIBRATION" }
@@ -438,7 +517,7 @@ Rectangle {
                         on: calibrationColumn.cal !== null && calibrationColumn.cal.autoShutter
                         onClicked: calibrationColumn.cal.toggleAutoShutter()
                     }
-                    Small { text: "Auto Calibration Period [Sec]:"; width: 230; anchors.verticalCenter: parent.verticalCenter }
+                    Small { text: "Auto Calibration Period [Sec]:"; width: 270; anchors.verticalCenter: parent.verticalCenter }
                     DecimalSpin {
                         objectName: "settings.autoShutterPeriod"
                         from: 500
@@ -465,7 +544,7 @@ Rectangle {
                     }
                     Small {
                         text: "Maximum Drift Temperature [" + (settings.session ? settings.session.unit : "°C") + "]:"
-                        width: 230
+                        width: 270
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     DecimalSpin {
@@ -625,7 +704,7 @@ Rectangle {
                 from: -20000
                 to: 100000
                 stepSize: 10
-                width: 120
+                width: 104
             }
             Heading { objectName: "settings.alarms"; text: "TEMPERATURE ALARMS" }
             Repeater {
@@ -645,14 +724,14 @@ Rectangle {
                     }
                     ComboBox {
                         objectName: "settings.alarm" + alarmRow.index + ".source"
-                        width: 170
+                        width: 150
                         model: settings.alarms ? settings.alarms.sourceNames : []
                         currentIndex: alarmRow.a.source !== undefined ? alarmRow.a.source : 0
                         onActivated: (i) => settings.alarms.set(alarmRow.index, "source", i)
                     }
                     ComboBox {
                         objectName: "settings.alarm" + alarmRow.index + ".type"
-                        width: 100
+                        width: 90
                         model: settings.alarms ? settings.alarms.typeNames : []
                         currentIndex: alarmRow.a.type !== undefined ? alarmRow.a.type : 0
                         onActivated: (i) => settings.alarms.set(alarmRow.index, "type", i)
@@ -671,7 +750,7 @@ Rectangle {
                     }
                     ComboBox {
                         objectName: "settings.alarm" + alarmRow.index + ".action"
-                        width: 190
+                        width: 170
                         model: settings.alarms ? settings.alarms.actionNames : []
                         currentIndex: alarmRow.a.action !== undefined ? alarmRow.a.action : 0
                         onActivated: (i) => settings.alarms.set(alarmRow.index, "action", i)
@@ -685,6 +764,7 @@ Rectangle {
                     Button2 {
                         objectName: "settings.alarm" + alarmRow.index + ".reset"
                         text: "RESET"
+                        width: 64
                         // Lit while its action has run (the original's lime border): RESET lets it run again.
                         highlighted: alarmRow.a.executed === true
                         onClicked: settings.alarms.reset(alarmRow.index)
