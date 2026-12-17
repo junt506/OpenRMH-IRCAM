@@ -2272,7 +2272,7 @@ private slots:
     void asSeenRecordingChangesNothingOnTheScreen() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
-        app.window()->resize(1000, 700);
+        app.window()->resize(800, 600);  // on CI's 1280 x 1024 screen at 150 % too
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
         QTemporaryDir dir;
@@ -2308,7 +2308,7 @@ private slots:
         QVERIFY(!frame.isNull());
         const QImage shown = app.window()->grabWindow();
         const qreal dpr = app.window()->effectiveDevicePixelRatio();
-        const QPoint onTheRail(int(240 * dpr), int(660 * dpr));
+        const QPoint onTheRail(int(240 * dpr), int(580 * dpr));
         QVERIFY(qGreen(shown.pixel(onTheRail)) > 15);  // charcoal on the screen
         const QRgb under = frame.pixel(onTheRail);
         QVERIFY2(qGreen(under) < 10, qPrintable(QColor(under).name()));  // the thermal image (dark purple) in the video

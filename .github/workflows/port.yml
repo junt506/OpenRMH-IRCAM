@@ -83,7 +83,7 @@ jobs:
       - name: Test
         # The GUI tests need OpenGL 3.3, which these runners lack; they run on Fedora under Xvfb. The session and
         # tracker-motion tests need no GL and run here too.
-        run: ctest --preset windows-msvc-release --output-on-failure -E "^app[.](live_view|viewfinder)$"
+        run: ctest --preset windows-msvc-release --output-on-failure -E "^app[.](live_view|viewfinder|viewfinder_scaled)$"
       # The installer for the Qt viewer (ADR-046): stage it with windeployqt, check the staged program starts (no
       # missing DLL or QML module), build the Inno Setup installer and keep it as an artifact.
       - name: Stage the viewer
