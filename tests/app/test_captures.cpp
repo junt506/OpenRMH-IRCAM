@@ -369,6 +369,47 @@ private slots:
         QSettings().clear();
     }
 
+    // The frames are compressed in the background (2026-12-16): all of them are in the file, in order, and look as drawn.
+    void everyRecordedFrameIsWrittenInOrder() {
+        QTemporaryDir dir;
+        LiveSession session;
+        StatusLog log;
+        CaptureController c(&session, &log);
+        int drawn = 0;
+        c.setGrabber([&drawn](CaptureController::GrabArea, bool, std::function<void(const QImage&)> done) {
+            QImage image(640, 480, QImage::Format_RGB32);  // each brighter than the last, with a fine pattern
+            image.fill(QColor(0, 0, 0));
+            const int level = 10 + 4 * drawn++;
+            for (int y = 0; y < 480; y++)
+                for (int x = 0; x < 640; x++) image.setPixel(x, y, (x / 8 + y / 8) % 2 ? qRgb(level, level, level) : qRgb(level, 0, 0));
+            done(image);
+        });
+        c.chooseRecordingFolder(dir.path());
+        c.setRecordedView(CaptureController::AsSeen);
+        QVERIFY(openSynthetic(session));
+        QTRY_VERIFY_WITH_TIMEOUT(session.framesProcessed() >= 2, 3000);
+        c.toggleRecording();
+        QTRY_VERIFY_WITH_TIMEOUT(drawn >= 20, 10000);
+        c.toggleRecording();  // at once: the last ones are still being compressed
+        const int written = c.recordedFrames();
+        QVERIFY(written >= 20);
+        ircam::avi::Reader r;
+        QVERIFY(r.open(dir.filePath(QDir(dir.path()).entryList({QStringLiteral("Recording_*.avi")}).first()).toStdString()));
+        QCOMPARE(int(r.frameCount()), written);
+        int last = -1;
+        for (std::uint64_t i = 0; i < r.frameCount(); i++) {
+            std::vector<std::uint8_t> jpeg;
+            QVERIFY(r.readFrame(i, jpeg));
+            const QImage frame = QImage::fromData(jpeg.data(), int(jpeg.size()), "JPG");
+            const int level = qGreen(frame.pixel(12, 4));
+            QVERIFY2(std::abs(level - (10 + 4 * int(i))) <= 2, qPrintable(QStringLiteral("frame %1: %2").arg(i).arg(level)));
+            QVERIFY(level > last);
+            last = level;
+        }
+        session.close();
+        QSettings().remove(QStringLiteral("captures"));
+    }
+
     void asSeenUsesTheGrabberAtOneSize() {
         LiveSession session;
         StatusLog log;

@@ -846,7 +846,8 @@ while a capture leaves it out. A capture that does not come within a second (min
 is of the frame on screen when S was pressed.
 
 **Consequences.** No flicker, the app does not wait for each recorded frame, and menus or tooltips open over the image
-are no longer in the video. `app.viewfinder_scaled` runs the capture tests at 150 % display scaling.
+are no longer in the video. Video frames are JPEG quality 98 rather than 90 (about three times the size, no visible
+loss), compressed on two background threads and written in order. `app.viewfinder_scaled` runs the capture tests at 150 % display scaling.
 
 ## ADR-048 — The alarms' own sound, on by default (2026-12-16)
 
