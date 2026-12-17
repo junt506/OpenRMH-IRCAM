@@ -2188,6 +2188,54 @@ private slots:
         QSettings().remove(QStringLiteral("captures"));
     }
 
+    // Owner's test 2026-12-16: the rail flickered during an As seen recording. Its frames were grabs of the window with the
+    // rail transparent, and on Wayland those reached the screen. Nothing shown may change for a capture.
+    void asSeenRecordingChangesNothingOnTheScreen() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1000, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.captures().chooseRecordingFolder(dir.path());
+        app.captures().setRecordedView(ircam::app::CaptureController::AsSeen);
+        app.captures().setIncludeColourBar(false);
+        auto* rail = find<QQuickItem>(app, "rail");
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        auto* toasts = find<QQuickItem>(app, "toasts");
+        auto* pill = find<QQuickItem>(app, "statusPill");
+        QVERIFY(rail && tape && toasts && pill);
+        QVERIFY(QMetaObject::invokeMethod(rail, "toggle"));
+        QTest::qWait(800);  // the rail slid in
+        const QPointF tapeAt = tape->mapToScene(QPointF(0, 0));
+        int changes = 0;
+        for (QQuickItem* item : {rail, tape, toasts, pill}) {
+            connect(item, &QQuickItem::opacityChanged, this, [&] { changes++; });
+            connect(item, &QQuickItem::visibleChanged, this, [&] { changes++; });
+        }
+        app.captures().toggleRecording();
+        QTRY_VERIFY_WITH_TIMEOUT(app.captures().recordedFrames() >= 10, 8000);
+        QCOMPARE(tape->mapToScene(QPointF(0, 0)), tapeAt);  // still on the screen, in its place
+        QVERIFY(tape->isVisible());
+        app.captures().toggleRecording();
+        QCOMPARE(changes, 0);
+        // The video holds neither the rail (its panel is nearly black) nor the bar.
+        ircam::avi::Reader r;
+        QVERIFY(r.open(dir.filePath(QDir(dir.path()).entryList({QStringLiteral("Recording_*.avi")}).first()).toStdString()));
+        std::vector<std::uint8_t> jpeg;
+        QVERIFY(r.readFrame(r.frameCount() - 1, jpeg));
+        const QImage frame = QImage::fromData(jpeg.data(), int(jpeg.size()), "JPG");
+        QVERIFY(!frame.isNull());
+        const QImage shown = app.window()->grabWindow();
+        const qreal dpr = app.window()->effectiveDevicePixelRatio();
+        const QPoint onTheRail(int(240 * dpr), int(660 * dpr));
+        QVERIFY(qGreen(shown.pixel(onTheRail)) > 15);  // charcoal on the screen
+        const QRgb under = frame.pixel(onTheRail);
+        QVERIFY2(qGreen(under) < 10, qPrintable(QColor(under).name()));  // the thermal image (dark purple) in the video
+        app.session().close();
+        QSettings().remove(QStringLiteral("captures"));
+    }
+
     void vOpensTheScreenRecorder() {
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");

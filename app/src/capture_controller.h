@@ -108,7 +108,7 @@ signals:
 private:
     void save() const;
     void writeLine(const QString& text, int type);
-    void saveRawSnapshot();
+    void saveRawSnapshot(const std::vector<std::uint8_t>& buffer, const QDateTime& now);
     // The clean picture at the sensor size (ultra: 2x, the Ultra Resolution image); null without a frame.
     QImage cleanPicture(bool ultra = false) const;
     void writeTemperatures();
@@ -132,6 +132,7 @@ private:
     bool temperaturesPending_ = false;
     bool recording_ = false, rawOpen_ = false, grabInFlight_ = false;
     int frameCounter_ = 0;
+    std::uint64_t recordingNumber_ = 0;  // which recording a picture on its way belongs to
     std::uint64_t recordedFrames_ = 0;
     QElapsedTimer clock_;
     QTimer clockTimer_;

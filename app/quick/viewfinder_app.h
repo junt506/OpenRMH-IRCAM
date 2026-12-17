@@ -111,8 +111,9 @@ private:
     QQuickWindow* window_ = nullptr;
     bool showSplash_ = false;
     QObject* hotkeys_ = nullptr;
-    // A grab of the live view panel or the whole live screen as shown, for snapshots and As seen recording.
-    QImage grab(CaptureController::GrabArea area, bool withColourBar);
+    // The live view panel or the whole live screen as a picture, for snapshots and As seen recording; `done` runs later.
+    void grab(CaptureController::GrabArea area, bool withColourBar, std::function<void(const QImage&)> done);
+    QTimer tapeReturn_;  // puts the colour bar back into the picture after a grab without it
 };
 
 }  // namespace ircam::app
