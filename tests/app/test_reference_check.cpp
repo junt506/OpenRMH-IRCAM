@@ -124,6 +124,8 @@ private slots:
             QVERIFY(openSynthetic(session));
             session.setRunning(false);
             check.add(middle(session) + 1.5);
+            check.add(middle(session) + 0.5);
+            check.removeLast();  // written again and again, as a user does
             corrected = ircam::apparentCorrection().offset;
             QVERIFY(corrected > 1.0);
             session.close();
@@ -134,6 +136,18 @@ private slots:
         ReferenceCheck again(&session, &log);
         QCOMPARE(again.points().size(), 1);
         QVERIFY(std::abs(ircam::apparentCorrection().offset - corrected) < 1e-9);
+        again.clear();
+        LiveSession other;
+        QCOMPARE(ReferenceCheck(&other, &log).points().size(), 0);  // cleared stays cleared
+    }
+
+    void aDamagedSettingIsNoCorrection() {
+        QSettings().setValue(QStringLiteral("reference/points"), QStringList{QStringLiteral("nonsense"), QStringLiteral("nan 1 2 3")});
+        LiveSession session;
+        StatusLog log;
+        ReferenceCheck check(&session, &log);
+        QCOMPARE(check.points().size(), 0);
+        QVERIFY(ircam::apparentCorrection().none());
     }
 };
 

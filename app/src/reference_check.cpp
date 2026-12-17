@@ -18,23 +18,19 @@ namespace {
 constexpr int kFrames = 25;  // a second of the P2: its noise (0.05 deg C a pixel) averages out
 constexpr int kHalf = 2;     // 5 x 5 pixels in the middle
 constexpr std::size_t kMostPoints = 8;
+// One value, a line per point. Not a QSettings array: removed and written again, the Windows registry lost it.
+const QString kPointsKey = QStringLiteral("reference/points");
 
 }  // namespace
 
 ReferenceCheck::ReferenceCheck(LiveSession* session, StatusLog* log, QObject* parent) : QObject(parent), session_(session), log_(log) {
     QSettings s;
     enabled_ = s.value(QStringLiteral("reference/enabled"), true).toBool();
-    const int n = s.beginReadArray(QStringLiteral("reference/points"));
-    for (int i = 0; i < n && points_.size() < kMostPoints; i++) {
-        s.setArrayIndex(i);
-        Point p;
-        p.reference.apparentC = s.value(QStringLiteral("apparent")).toDouble();
-        p.reference.shouldBeC = s.value(QStringLiteral("shouldBe")).toDouble();
-        p.cameraC = s.value(QStringLiteral("camera")).toDouble();
-        p.thermometerC = s.value(QStringLiteral("thermometer")).toDouble();
-        points_.push_back(p);
+    for (const QString& line : s.value(kPointsKey).toStringList()) {
+        const QStringList v = line.split(QLatin1Char(' '));
+        if (v.size() != 4 || points_.size() >= kMostPoints) continue;
+        points_.push_back({{v[0].toDouble(), v[1].toDouble()}, v[2].toDouble(), v[3].toDouble()});
     }
-    s.endArray();
     if (!apply()) points_.clear();  // a damaged settings file: no correction
     connect(session_, &LiveSession::frameProcessed, this, &ReferenceCheck::onFrame);
     connect(session_, &LiveSession::stateChanged, this, [this] {
@@ -171,16 +167,13 @@ void ReferenceCheck::clear() {
 void ReferenceCheck::save() const {
     QSettings s;
     s.setValue(QStringLiteral("reference/enabled"), enabled_);
-    s.remove(QStringLiteral("reference/points"));
-    s.beginWriteArray(QStringLiteral("reference/points"), int(points_.size()));
-    for (std::size_t i = 0; i < points_.size(); i++) {
-        s.setArrayIndex(int(i));
-        s.setValue(QStringLiteral("apparent"), points_[i].reference.apparentC);
-        s.setValue(QStringLiteral("shouldBe"), points_[i].reference.shouldBeC);
-        s.setValue(QStringLiteral("camera"), points_[i].cameraC);
-        s.setValue(QStringLiteral("thermometer"), points_[i].thermometerC);
+    QStringList lines;
+    for (const Point& p : points_) {
+        QStringList v;
+        for (double d : {p.reference.apparentC, p.reference.shouldBeC, p.cameraC, p.thermometerC}) v << QString::number(d, 'g', 17);
+        lines << v.join(QLatin1Char(' '));
     }
-    s.endArray();
+    s.setValue(kPointsKey, lines);
 }
 
 }  // namespace ircam::app
