@@ -12,12 +12,12 @@ namespace {
 constexpr double kSlowBackground = 0.2;   // the still background's update weight per frame
 constexpr double kMovingFloor = 1.0;      // deg C: a pixel moves if it differs from the still background by this much
 constexpr double kPausedFraction = 0.30;  // more of the frame moving than this: the camera moves
+constexpr double kSwing = 10.0;           // pixels a frame: a camera swinging faster smears the picture; Movement waits ...
+constexpr int kSettle = 3;                // ... and for this many frames after it
 constexpr double kObjectMoving = 0.10;    // an object moves if this share of its pixels moves
 constexpr double kRoomShare = 0.30;       // the room: this share of the frame is at or below it (a person may fill 70 %)
 constexpr double kStretch = 1.5;          // a whole object (hotter parts at its edge) may exceed the largest size this much
 constexpr double kHardShare = 0.90;       // ... but never fill more of the frame than this
-constexpr int kOutline = 8;               // pixels: a hotter part this close to a region's outer edge is part of it
-constexpr int kRingFrom = 2, kRingTo = 5; // the ring outside a region (pixels away), past the optics' blur
 constexpr double kTypical = 0.90;         // the share of an object's pixels at or under its "typical" temperature
 constexpr double kHaloShare = 0.35;       // a halo: under this share of a neighbour's warmth ...
 constexpr double kHaloReach = 0.5;        // ... within this share of the neighbour's box diagonal of it ...
@@ -61,112 +61,35 @@ const std::array<WarmPreset, 7>& warmPresets() {
 void WarmDetector::reset() {
     w_ = h_ = 0;
     paused_ = false;
+    unsettled_ = 0;
     slow_.clear();
     previous_.clear();
 }
 
-void WarmDetector::regions(std::span<const float> t, const std::vector<int>& pool, double floor, double seed,
-                           std::vector<std::vector<int>>& out) {
+void WarmDetector::moveBackground(std::span<const float> t, const FrameMotion& motion) {
+    // What was at (x, y) is at (x + dx, y + dy) now, between the pixels; what came into view starts as it is.
     const int W = int(w_), H = int(h_);
-    nextMark(poolMark_, pool_);
-    nextMark(seenMark_, seen_);
-    for (int i : pool) pool_[std::size_t(i)] = poolMark_;
-    for (int start : pool) {
-        if (seen_[std::size_t(start)] == seenMark_ || double(t[std::size_t(start)]) < floor) continue;
-        seen_[std::size_t(start)] = seenMark_;
-        queue_.clear();
-        queue_.push_back(start);
-        bool seeded = false;
-        for (std::size_t q = 0; q < queue_.size(); q++) {
-            const int i = queue_[q], x = i % W, y = i / W;
-            seeded = seeded || double(t[std::size_t(i)]) >= seed;
-            for (int dy = -1; dy <= 1; dy++)
-                for (int dx = -1; dx <= 1; dx++) {
-                    const int nx = x + dx, ny = y + dy;
-                    if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-                    const std::size_t j = std::size_t(ny) * std::size_t(W) + std::size_t(nx);
-                    if (pool_[j] != poolMark_ || seen_[j] == seenMark_ || double(t[j]) < floor) continue;
-                    seen_[j] = seenMark_;
-                    queue_.push_back(int(j));
+    shifted_.resize(slow_.size());
+    for (std::vector<float>* field : {&slow_, &previous_}) {
+        for (int y = 0; y < H; y++) {
+            const double fy = y - motion.dy;
+            const int y0 = int(std::floor(fy));
+            const float ay = float(fy - y0);
+            for (int x = 0; x < W; x++) {
+                const double fx = x - motion.dx;
+                const int x0 = int(std::floor(fx));
+                const float ax = float(fx - x0);
+                const std::size_t i = std::size_t(y) * std::size_t(W) + std::size_t(x);
+                if (x0 < 0 || y0 < 0 || x0 + 1 >= W || y0 + 1 >= H) {
+                    shifted_[i] = t[i];
+                    continue;
                 }
-        }
-        if (seeded) out.push_back(queue_);
-    }
-}
-
-double WarmDetector::ringContrast(std::span<const float> t, const std::vector<int>& px) {
-    // The region's mean against the mean of a ring kRingFrom..kRingTo pixels outside it (grown layer by layer).
-    const int W = int(w_), H = int(h_);
-    nextMark(insideMark_, inside_);
-    nextMark(seenMark_, seen_);
-    double inside = 0.0;
-    for (int i : px) {
-        inside_[std::size_t(i)] = insideMark_;
-        seen_[std::size_t(i)] = seenMark_;
-        inside += t[std::size_t(i)];
-    }
-    inside /= double(px.size());
-    std::vector<int>& layer = queue_;
-    layer.assign(px.begin(), px.end());
-    std::vector<int> next;
-    double ring = 0.0;
-    std::size_t count = 0;
-    for (int d = 1; d <= kRingTo && !layer.empty(); d++) {
-        next.clear();
-        for (int i : layer) {
-            const int x = i % W, y = i / W;
-            const int around[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
-            for (int j : around) {
-                if (j < 0 || seen_[std::size_t(j)] == seenMark_) continue;
-                seen_[std::size_t(j)] = seenMark_;
-                next.push_back(j);
-                if (d >= kRingFrom) {
-                    ring += t[std::size_t(j)];
-                    count++;
-                }
+                const float* p = field->data() + std::ptrdiff_t(y0) * W + x0;
+                shifted_[i] = (1 - ay) * ((1 - ax) * p[0] + ax * p[1]) + ay * ((1 - ax) * p[W] + ax * p[W + 1]);
             }
         }
-        layer.swap(next);
+        field->swap(shifted_);
     }
-    return count ? inside - ring / double(count) : 0.0;
-}
-
-bool WarmDetector::nearOutline(const std::vector<int>& region, const std::vector<std::vector<int>>& parts) {
-    // Layers kOutline deep into the region from its outer edge (where it meets cooler pixels, not the frame's edge).
-    const int W = int(w_), H = int(h_);
-    nextMark(insideMark_, inside_);
-    nextMark(seenMark_, seen_);
-    for (int i : region) inside_[std::size_t(i)] = insideMark_;
-    std::vector<int>& layer = queue_;
-    layer.clear();
-    for (int i : region) {
-        const int x = i % W, y = i / W;
-        const int around[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
-        for (int j : around)
-            if (j >= 0 && inside_[std::size_t(j)] != insideMark_) {
-                seen_[std::size_t(i)] = seenMark_;
-                layer.push_back(i);
-                break;
-            }
-    }
-    std::vector<int> next;
-    for (int d = 1; d < kOutline && !layer.empty(); d++) {
-        next.clear();
-        for (int i : layer) {
-            const int x = i % W, y = i / W;
-            const int around[4] = {x > 0 ? i - 1 : -1, x + 1 < W ? i + 1 : -1, y > 0 ? i - W : -1, y + 1 < H ? i + W : -1};
-            for (int j : around) {
-                if (j < 0 || inside_[std::size_t(j)] != insideMark_ || seen_[std::size_t(j)] == seenMark_) continue;
-                seen_[std::size_t(j)] = seenMark_;
-                next.push_back(j);
-            }
-        }
-        layer.swap(next);
-    }
-    for (const auto& part : parts)
-        for (int i : part)
-            if (seen_[std::size_t(i)] == seenMark_) return true;
-    return false;
 }
 
 void WarmDetector::core(std::span<const float> t, double level, WarmObject& o) {
@@ -224,21 +147,8 @@ void WarmDetector::core(std::span<const float> t, double level, WarmObject& o) {
     }
 }
 
-bool WarmDetector::wide(const std::vector<int>& px) const {
-    const int W = int(w_), H = int(h_);
-    bool left = false, right = false, top = false, bottom = false;
-    for (int i : px) {
-        const int x = i % W, y = i / W;
-        left = left || x == 0;
-        right = right || x == W - 1;
-        top = top || y == 0;
-        bottom = bottom || y == H - 1;
-    }
-    return int(left) + int(right) + int(top) + int(bottom) >= 2;
-}
-
 std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint32_t width, std::uint32_t height, const WarmPreset& p,
-                                             double warmthOverride, bool movement) {
+                                             double warmthOverride, bool movement, const FrameMotion& motion) {
     std::vector<WarmObject> out;
     const std::size_t n = std::size_t(width) * height;
     if (width < 4 || height < 4 || t.size() < n) return out;
@@ -248,12 +158,9 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
         slow_.clear();
         previous_.clear();
         paused_ = false;
-        all_.resize(n);
-        for (std::size_t i = 0; i < n; i++) all_[i] = int(i);
-        pool_.assign(n, 0);
         seen_.assign(n, 0);
         inside_.assign(n, 0);
-        poolMark_ = seenMark_ = insideMark_ = 0;
+        seenMark_ = insideMark_ = 0;
     }
     const int W = int(width);
     const double warmth = warmthOverride > 0.0 ? warmthOverride : p.warmth;
@@ -272,60 +179,35 @@ std::vector<WarmObject> WarmDetector::detect(std::span<const float> t, std::uint
     moving_.assign(n, 0);
     if (slow_.size() != n) slow_.assign(t.begin(), t.begin() + std::ptrdiff_t(n));
     if (previous_.size() != n) previous_.assign(t.begin(), t.begin() + std::ptrdiff_t(n));
+    unsettled_ = motion.camera && std::hypot(motion.dx, motion.dy) > kSwing ? kSettle + 1 : std::max(0, unsettled_ - 1);
+    if (motion.camera) moveBackground(t, motion);
+    // While the camera moves, a pixel must differ from the background around it too: an edge a fraction of a pixel off
+    // its place has not moved.
+    const int H = int(height);
+    const auto stands = [&](std::size_t i, double limit) {
+        const int x = int(i) % W, y = int(i) / W;
+        for (int ny = std::max(0, y - 1); ny <= std::min(H - 1, y + 1); ny++)
+            for (int nx = std::max(0, x - 1); nx <= std::min(W - 1, x + 1); nx++)
+                if (std::fabs(double(t[i]) - slow_[std::size_t(ny) * std::size_t(W) + std::size_t(nx)]) < limit) return true;
+        return false;
+    };
     std::size_t changed = 0;
     const double movingLimit = std::max(warmth, kMovingFloor);
     for (std::size_t i = 0; i < n; i++) {
-        if (std::fabs(double(t[i]) - slow_[i]) >= movingLimit) moving_[i] = 1;
+        if (std::fabs(double(t[i]) - slow_[i]) >= movingLimit && !(motion.camera && stands(i, movingLimit))) moving_[i] = 1;
         if (std::fabs(double(t[i]) - previous_[i]) >= kMovingFloor) changed++;
+    }
+    for (std::size_t i = 0; i < n; i++) {
         slow_[i] += float(kSlowBackground * (double(t[i]) - slow_[i]));
         previous_[i] = t[i];
     }
-    paused_ = double(changed) > kPausedFraction * double(n);
+    paused_ = double(changed) > kPausedFraction * double(n) || unsettled_ > 0;
 
-    // Regions half a warmth above the room holding a pixel a full warmth above it. One too big, or a wide one touching
-    // two frame edges that is not a full warmth above the ring around it (a gradient, a warm wall), is cut again at its
-    // own typical (median) temperature.
+    // Everything with a sharp outline of its own (WarmRegions), a warmth above what is around it.
     const double maxArea = p.maxArea * scale, minArea = std::max(1.0, p.minArea * scale);
     const double wholeMax = std::min(kHardShare * double(n), kStretch * maxArea);  // a whole object kept past maxArea
-    struct Work {
-        std::vector<int> px;
-        double floor;
-        int depth;
-    };
-    std::vector<Work> work;
-    std::vector<std::vector<int>> parts, found;
-    regions(t, all_, room + 0.5 * warmth, room + warmth, parts);
-    for (auto& part : parts) work.push_back({std::move(part), room + 0.5 * warmth, 0});
-    while (!work.empty()) {
-        Work w = std::move(work.back());
-        work.pop_back();
-        const double area = double(w.px.size());
-        const bool tooBig = area > maxArea, along = wide(w.px);
-        if (!tooBig && !along) {
-            found.push_back(std::move(w.px));
-            continue;
-        }
-        // Big, or along two frame edges: a close object, a warm wall with something on it, or a gradient. Cut it at
-        // its own median and look at the hotter parts: a gradient (not clearly above the ring around it) or a region
-        // past wholeMax always splits; otherwise hotter parts at its outer edge (a close person's face, hands and arms)
-        // mean the region is one object, and hotter parts deep inside it (a person on a warm wall) mean it is a
-        // background with objects on it.
-        const bool gradient = along && ringContrast(t, w.px) < warmth;
-        sample_.clear();
-        for (int i : w.px) sample_.push_back(t[std::size_t(i)]);
-        std::nth_element(sample_.begin(), sample_.begin() + std::ptrdiff_t(sample_.size() / 2), sample_.end());
-        const double floor = std::max(w.floor + 0.5 * warmth, double(sample_[sample_.size() / 2]) + 0.5 * warmth);
-        parts.clear();
-        regions(t, w.px, floor, floor + 0.5 * warmth, parts);
-        // No hotter parts at all: a uniform warm thing, whole if it fits the preset (too big: a warm wall or floor).
-        const bool whole = !gradient && area <= wholeMax && (parts.empty() ? !tooBig : nearOutline(w.px, parts));
-        if (whole) {
-            found.push_back(std::move(w.px));
-            continue;
-        }
-        if (w.depth >= kMaxSplits) continue;
-        for (auto& part : parts) work.push_back({std::move(part), floor, w.depth + 1});
-    }
+    std::vector<std::vector<int>> found;
+    for (WarmRegion& region : regions_.find(t, W, H, warmth, minArea, maxArea, wholeMax)) found.push_back(std::move(region.pixels));
 
     // Regions whose boxes overlap or nearly touch are one object.
     struct Box {

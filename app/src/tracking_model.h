@@ -81,6 +81,7 @@ private:
     LiveSession* session_;
     WarmDetector detector_;
     WarmTracker tracker_;
+    CameraMotion camera_;  // a handheld camera's own motion, frame to frame
     WarmPreset custom_;
     QVariantList tracks_, candidates_;
     bool enabled_ = false, testing_ = false;

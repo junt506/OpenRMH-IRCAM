@@ -245,10 +245,17 @@ TEST_CASE("tracker: boxes move smoothly") {
     ircam::WarmTracker tr;
     for (int k = 0; k < 5; k++) tr.update({box(100, 60, 20, 20)}, false, false);
     REQUIRE(tr.shown().front().x == 100);
-    tr.update({box(110, 60, 20, 20)}, false, false);
-    CHECK(tr.shown().front().x == 105);  // half way this frame
-    for (int k = 0; k < 10; k++) tr.update({box(110, 60, 20, 20)}, false, false);
-    CHECK(tr.shown().front().x == 110);  // and there soon after
+    tr.update({box(102, 60, 20, 20)}, false, false);
+    CHECK(tr.shown().front().x == 101);  // a small move (jitter): half way this frame
+    for (int k = 0; k < 10; k++) tr.update({box(102, 60, 20, 20)}, false, false);
+    CHECK(tr.shown().front().x == 102);  // and there soon after
+    tr.update({box(112, 60, 20, 20)}, false, false);
+    CHECK(tr.shown().front().x == 112);  // a real move: at once (2026-12-16: boxes lagged behind)
+    tr.update({box(112, 60, 28, 20)}, false, false);
+    CHECK(tr.shown().front().x == 112);  // only grown a little: the edge that stays, stays, the other goes half way
+    CHECK(tr.shown().front().w == 24);
+    tr.update({box(112, 60, 60, 20)}, false, false);
+    CHECK(tr.shown().front().w == 60);  // coming into the picture: at once
 }
 
 // Hottest lock (design 2026-12-12 tracking lock): one target, the hottest, until it leaves.
@@ -503,4 +510,54 @@ TEST_CASE("tracker: a followed object stays followed while it is a halo") {
         CHECK_FALSE(tr.shown()[0].lost);
         CHECK(tr.shown()[0].cx == doctest::Approx(89.0));
     }
+}
+
+// Camera motion compensation (2026-12-16): a handheld camera moves the picture 20-40 pixels a frame.
+TEST_CASE("tracker: a swinging camera keeps every target, on its object") {
+    ircam::WarmTracker tr;
+    double ox = 0.0;
+    for (int k = 0; k < 60; k++) {
+        const double before = ox;
+        ox = 45.0 * std::sin(k * 0.6);  // up to 27 pixels a frame
+        tr.update({at(90 + ox, 60, 100), at(150 + ox, 70, 100), at(120 + ox, 130, 100)}, false, false, 256, 192, {ox - before, 0.0, true});
+        if (k < 3) continue;
+        const auto shown = tr.shown();
+        REQUIRE(shown.size() == 3);
+        for (const auto& t : shown) CHECK(t.id <= 3);  // never a new one
+        const double x[3] = {90 + ox, 150 + ox, 120 + ox}, y[3] = {60, 70, 130};
+        for (int i = 0; i < 3; i++) {
+            const auto* t = nearest(shown, x[i], y[i]);
+            CHECK(std::hypot(t->ax - x[i], t->ay - y[i]) < 1.0);
+            CHECK(std::fabs(t->x + t->w / 2.0 - x[i]) < 1.6);
+        }
+    }
+}
+
+TEST_CASE("tracker: an unseen target stays at its place in the scene while the camera pans") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({at(60, 90)}, false, false, 256, 192);
+    for (int k = 1; k <= 5; k++) tr.update({}, false, false, 256, 192, {16.0, 0.0, true});
+    const auto shown = tr.shown();
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0].cx == doctest::Approx(140.0).epsilon(0.01));
+    const int id = shown[0].id;
+    tr.update({at(156, 90)}, false, false, 256, 192, {16.0, 0.0, true});
+    CHECK(tr.shown().front().id == id);
+    CHECK(tr.shown().front().misses == 0);
+}
+
+TEST_CASE("tracker: panned out of the picture, a target ends at once") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 5; k++) tr.update({at(236, 90)}, false, false, 256, 192);
+    tr.update({}, false, false, 256, 192, {30.0, 0.0, true});
+    CHECK(tr.shown().empty());
+}
+
+TEST_CASE("tracker: a still target's box does not shake, a quick one is followed without a lag") {
+    ircam::WarmTracker tr;
+    for (int k = 0; k < 20; k++) tr.update({at(100, 80, 400)}, false, false, 256, 192);
+    tr.update({at(102, 80, 400)}, false, false, 256, 192);  // the detector's jitter: half taken
+    CHECK(tr.shown().front().ax == doctest::Approx(101.0));
+    for (int k = 1; k <= 10; k++) tr.update({at(102 + 9 * k, 80, 400)}, false, false, 256, 192);
+    CHECK(std::fabs(tr.shown().front().ax - 192.0) < 1.0);
 }

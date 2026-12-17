@@ -12,6 +12,19 @@ project(OpenRMH-IRCAM
     HOMEPAGE_URL "https://github.com/junt506/OpenRMH-IRCAM"
     LANGUAGES C CXX)
 
+# A first configure that failed half way (a compiler or ninja not installed yet) leaves a cache whose per-build-type flags
+# are empty; every later build in that folder is then silently unoptimised (found 2026-12-16: 10 times slower). Repaired.
+if(NOT MSVC AND "${CMAKE_CXX_FLAGS}" STREQUAL "" AND "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}" STREQUAL ""
+   AND "${CMAKE_CXX_FLAGS_RELEASE}" STREQUAL "")
+    message(STATUS "Empty optimisation flags in the CMake cache: set to the usual ones")
+    foreach(lang C CXX)
+        set(CMAKE_${lang}_FLAGS_DEBUG "-g" CACHE STRING "" FORCE)
+        set(CMAKE_${lang}_FLAGS_RELEASE "-O3 -DNDEBUG" CACHE STRING "" FORCE)
+        set(CMAKE_${lang}_FLAGS_RELWITHDEBINFO "-O2 -g -DNDEBUG" CACHE STRING "" FORCE)
+        set(CMAKE_${lang}_FLAGS_MINSIZEREL "-Os -DNDEBUG" CACHE STRING "" FORCE)
+    endforeach()
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

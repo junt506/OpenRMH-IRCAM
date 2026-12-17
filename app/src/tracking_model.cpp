@@ -62,6 +62,7 @@ void TrackingModel::setPreset(int index) {
     sensitivity_ = 0.0;  // the preset's own warmth until the slider moves
     tracker_.reset();
     detector_.reset();
+    camera_.reset();
     publish();
     emit settingsChanged();
 }
@@ -137,6 +138,7 @@ bool TrackingModel::lockAt(double x, double y) {
 void TrackingModel::clear() {
     tracker_.reset();
     detector_.reset();
+    camera_.reset();
     testing_ = false;
     if (!tracks_.isEmpty() || !candidates_.isEmpty()) {
         tracks_.clear();
@@ -153,8 +155,9 @@ void TrackingModel::update() {
     const std::span<const float> celsius = pipe->temperatureFieldCelsius();
     const WarmPreset p = currentPreset();
     const bool moving = mode_ == Moving;
-    const auto objects = detector_.detect(celsius, f->width, f->height, p, sensitivity_, moving);
-    tracker_.update(objects, moving, detector_.movementPaused(), f->width, f->height);
+    const FrameMotion motion = camera_.update(celsius, f->width, f->height);
+    const auto objects = detector_.detect(celsius, f->width, f->height, p, sensitivity_, moving, motion);
+    tracker_.update(objects, moving, detector_.movementPaused(), f->width, f->height, motion);
     publish();
 }
 
