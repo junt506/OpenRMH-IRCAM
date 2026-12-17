@@ -9,6 +9,7 @@ import QtQuick.Window
 import IrcamUi
 
 Window {
+    palette: Theme.controls
     id: win
     objectName: "statistics.window"
     property StatisticsModel statistics

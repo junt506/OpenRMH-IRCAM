@@ -13,7 +13,9 @@ constexpr double kMaxGate = 40.0;      // a large box never searches far: no jum
 constexpr double kMaxSpeed = 12.0;     // pixels per frame, so a lost track cannot fly off
 constexpr double kVelocityKeep = 0.5;  // velocity smoothing
 constexpr double kCoastDecay = 0.8;    // an unseen track's velocity fades
-constexpr double kBoxKeep = 0.5;       // the steady box moves half way to the object's box each frame
+constexpr double kBoxKeep = 0.5;       // the steady box takes half of a small change each frame (the detector's jitter) ...
+constexpr double kFollow = 6.0;        // ... and all of a move of this many pixels: no lag behind a quick target
+constexpr double kGrown = 24.0;        // an edge this many pixels off is taken over at once
 constexpr double kContained = 0.5;     // share of the smaller box inside the other: the same object (grown, or a piece)
 constexpr double kMinShrink = 0.2;     // an object under this share of a track's size is not that track (a seat left
                                        // where a person stood)
@@ -51,18 +53,41 @@ void roundBox(WarmTrack& t) {
     t.h = std::max(1, int(std::lround(t.sh)));
 }
 
-void takeBox(WarmTrack& t, const WarmObject& o, bool steady) {
-    if (steady) {
-        t.sx += kBoxKeep * (o.x - t.sx);
-        t.sy += kBoxKeep * (o.y - t.sy);
-        t.sw += kBoxKeep * (o.w - t.sw);
-        t.sh += kBoxKeep * (o.h - t.sh);
-    } else {
-        t.sx = o.x;
-        t.sy = o.y;
-        t.sw = o.w;
-        t.sh = o.h;
+// How far the object itself has moved from the steady box: what both edges moved the same way (a box that only grows or
+// shrinks, as the detector's threshold flickers, has not moved); and the share of that to take now: half of a small move
+// (jitter), all of one of kFollow pixels or more. Of what is left of a change half, all of it from kGrown pixels (coming into
+// the picture).
+struct Move {
+    double x = 0, y = 0, share = kBoxKeep;
+    double take(double now, double then, double moved) const {
+        const double rest = then - now - moved;
+        return now + share * moved + std::clamp(std::fabs(rest) / kGrown, kBoxKeep, 1.0) * rest;
     }
+};
+
+Move moveOf(const WarmTrack& t, const WarmObject& o) {
+    const auto both = [](double a, double b) { return a * b > 0 ? (std::fabs(a) < std::fabs(b) ? a : b) : 0.0; };
+    Move m;
+    m.x = both(o.x - t.sx, o.x + o.w - (t.sx + t.sw));
+    m.y = both(o.y - t.sy, o.y + o.h - (t.sy + t.sh));
+    m.share = std::clamp(std::hypot(m.x, m.y) / kFollow, kBoxKeep, 1.0);
+    return m;
+}
+
+void setBox(WarmTrack& t, const WarmObject& o) {
+    t.sx = o.x;
+    t.sy = o.y;
+    t.sw = o.w;
+    t.sh = o.h;
+    roundBox(t);
+}
+
+void followBox(WarmTrack& t, const WarmObject& o, const Move& m) {
+    const double right = m.take(t.sx + t.sw, o.x + o.w, m.x), bottom = m.take(t.sy + t.sh, o.y + o.h, m.y);
+    t.sx = m.take(t.sx, o.x, m.x);
+    t.sy = m.take(t.sy, o.y, m.y);
+    t.sw = right - t.sx;
+    t.sh = bottom - t.sy;
     roundBox(t);
 }
 
@@ -75,8 +100,9 @@ void roundCore(WarmTrack& t) {
 
 // The aim and the core box: the object's hot core (or, without one, its centroid and box), steady like the box. Of
 // several cores the track keeps the one nearest its aim unless another holds kCoreSwitch times its heat; then it
-// jumps there (gliding would cross the gap between them).
-void takeAim(WarmTrack& t, const WarmObject& o, bool steady) {
+// jumps there (gliding would cross the gap between them). `move` null: a new track.
+void takeAim(WarmTrack& t, const WarmObject& o, const Move* move) {
+    const bool steady = move != nullptr;
     WarmCore c{o.cx, o.cy, o.x, o.y, o.w, o.h, 0.0};
     bool jump = false;
     if (o.coreCount > 0) {
@@ -94,13 +120,21 @@ void takeAim(WarmTrack& t, const WarmObject& o, bool steady) {
     } else if (o.kw > 0 && o.kh > 0) {
         c = {o.ax, o.ay, o.kx, o.ky, o.kw, o.kh, 0.0};
     }
-    const double keep = steady && !jump ? kBoxKeep : 1.0;
-    t.ax += keep * (c.ax - t.ax);
-    t.ay += keep * (c.ay - t.ay);
-    t.skx += keep * (c.kx - t.skx);
-    t.sky += keep * (c.ky - t.sky);
-    t.skw += keep * (c.kw - t.skw);
-    t.skh += keep * (c.kh - t.skh);
+    if (steady && !jump) {
+        t.ax = move->take(t.ax, c.ax, move->x);
+        t.ay = move->take(t.ay, c.ay, move->y);
+        t.skx = move->take(t.skx, c.kx, move->x);
+        t.sky = move->take(t.sky, c.ky, move->y);
+        t.skw += kBoxKeep * (c.kw - t.skw);
+        t.skh += kBoxKeep * (c.kh - t.skh);
+    } else {
+        t.ax = c.ax;
+        t.ay = c.ay;
+        t.skx = c.kx;
+        t.sky = c.ky;
+        t.skw = c.kw;
+        t.skh = c.kh;
+    }
     roundCore(t);
 }
 
@@ -133,8 +167,21 @@ void WarmTracker::dismiss(int id) {
 }
 
 const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>& objects, bool movementRequired, bool movementPaused,
-                                                  std::uint32_t width, std::uint32_t height) {
+                                                  std::uint32_t width, std::uint32_t height, const FrameMotion& motion) {
     const bool known = width > 0 && height > 0;
+    // The picture moved: every track with it, so what follows is over the scene.
+    for (WarmTrack& t : tracks_) {
+        t.cx += motion.dx;
+        t.cy += motion.dy;
+        t.sx += motion.dx;
+        t.sy += motion.dy;
+        t.ax += motion.dx;
+        t.ay += motion.dy;
+        t.skx += motion.dx;
+        t.sky += motion.dy;
+        roundBox(t);
+        roundCore(t);
+    }
     // Leaving at the frame's edge: the object touches one side only, or a side it is moving towards (a close person
     // spanning the frame touches several and is not leaving because the detector misses it for a frame or two).
     auto atEdge = [&](const WarmObject& o, double vx, double vy) {
@@ -195,9 +242,10 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         }
         t.cx = o.cx;
         t.cy = o.cy;
-        takeBox(t, o, true);
-        takeAim(t, o, true);
-        t.atEdge = atEdge(o, t.vx, t.vy);
+        const Move move = moveOf(t, o);
+        followBox(t, o, move);
+        takeAim(t, o, &move);
+        t.atEdge = atEdge(o, t.vx + motion.dx, t.vy + motion.dy);
         t.area = o.area;
         t.peak = o.peak;
         t.warmth = o.warmth;
@@ -238,17 +286,18 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
                                                           (t.atEdge && t.misses >= kEdgeMisses));
                                  }),
                   tracks_.end());
-    if (known)  // boxes on the frame
+    if (known)  // boxes on the frame: what has left it is cut off
         for (WarmTrack& t : tracks_) {
-            t.sw = std::min(t.sw, double(width));
-            t.sh = std::min(t.sh, double(height));
-            t.sx = std::clamp(t.sx, 0.0, width - t.sw);
-            t.sy = std::clamp(t.sy, 0.0, height - t.sh);
+            const double right = std::clamp(t.sx + t.sw, 1.0, double(width)), bottom = std::clamp(t.sy + t.sh, 1.0, double(height));
+            t.sx = std::clamp(t.sx, 0.0, right - 1.0);
+            t.sy = std::clamp(t.sy, 0.0, bottom - 1.0);
+            t.sw = right - t.sx;
+            t.sh = bottom - t.sy;
             roundBox(t);
-            t.w = std::min(t.w, int(width));
-            t.h = std::min(t.h, int(height));
-            t.x = std::clamp(t.x, 0, int(width) - t.w);
-            t.y = std::clamp(t.y, 0, int(height) - t.h);
+            t.x = std::clamp(t.x, 0, int(width) - 1);
+            t.y = std::clamp(t.y, 0, int(height) - 1);
+            t.w = std::clamp(t.w, 1, int(width) - t.x);
+            t.h = std::clamp(t.h, 1, int(height) - t.y);
             t.cx = std::clamp(t.cx, 0.0, width - 1.0);
             t.cy = std::clamp(t.cy, 0.0, height - 1.0);
             t.ax = std::clamp(t.ax, 0.0, width - 1.0);
@@ -275,9 +324,9 @@ const std::vector<WarmTrack>& WarmTracker::update(const std::vector<WarmObject>&
         t.id = nextId_++;
         t.cx = o.cx;
         t.cy = o.cy;
-        takeBox(t, o, false);
-        takeAim(t, o, false);
-        t.atEdge = atEdge(o, 0.0, 0.0);
+        setBox(t, o);
+        takeAim(t, o, nullptr);
+        t.atEdge = atEdge(o, motion.dx, motion.dy);
         t.area = o.area;
         t.peak = o.peak;
         t.warmth = o.warmth;

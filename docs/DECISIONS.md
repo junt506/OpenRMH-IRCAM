@@ -832,3 +832,65 @@ the artifact `OpenRMH-IRCAM-4-windows-installer`.
 the owner to. GitHub's Windows runners have no OpenGL 3.3, so the CI start check proves the files are complete,
 not that the picture draws. Releases attach the installer once Phase 10 tags one.
 
+
+## ADR-047 — Captures are rendered off screen (2026-12-16)
+
+**Context.** Owner's deep test, §3: "the rail on the left side kinda glitches when recording (looks like it flickers)".
+Reproduced in a nested KDE Wayland session filmed at 60 fps: during an As seen recording the rail was missing from one
+frame in about ten. Each recorded frame was a `QQuickWindow::grabWindow` with the rail, the messages and the playback
+bar made transparent for the grab; on Wayland those frames reached the screen (on X11 they do not, so no test saw it).
+
+**Decision.** The live screen is rendered off screen by the scene graph (`QQuickItem::grabToImage`), and nothing shown is
+changed. The messages and the playback bar live in an overlay outside the items captured; the colour bar moves there
+while a capture leaves it out. A capture that does not come within a second (minimised) counts as none. The RAW snapshot
+is of the frame on screen when S was pressed.
+
+**Consequences.** No flicker, the app does not wait for each recorded frame, and menus or tooltips open over the image
+are no longer in the video. `app.viewfinder_scaled` runs the capture tests at 150 % display scaling.
+
+## ADR-048 — The alarms' own sound, on by default (2026-12-16)
+
+**Context.** Owner's deep test, §6: no sound at a trigger. Two causes: the switch was off (the original's default), and
+`QApplication::beep()` is silent on KDE Wayland.
+
+**Decision.** The app plays its own two-tone alert (made in code, `alert_sound.h`) with pw-play, paplay or aplay, else the
+desktop's bell; on Windows the system's sound as the original. It sounds at the trigger, then every 2 s while any alarm is
+triggered, never more often. On by default (a new settings key: the old one held the silent default); TEST SOUND plays it.
+
+**Consequences.** A departure from the original's default, for an alarm that can be heard.
+
+## ADR-049 — Tracking a moving camera, and each thing at its own outline (2026-12-16)
+
+**Context.** The owner's standing complaint (2026-12-15) was that tracking is not accurate and points at irrelevant things.
+Measured on the owner's own recording with `ircam-tracking-bench` (new columns): a handheld camera moves the picture 20-40
+pixels a frame, while the tracker assumed at most 12; targets were shown with nothing there 23 % of the time; Moving
+found almost the same targets as All; and a body cut off by the frame's edges was split or dropped.
+
+**Decision.**
+- **Camera motion compensation** (`camera_motion.h`, as in multi-object trackers such as BoT-SORT): the shift of the whole
+  picture since the last frame, by block matching on reduced pictures with capped differences. Every track moves along
+  first. The still background of Moving moves along when the shift is seen all over the picture; in a swing of more than
+  10 pixels a frame, and three frames after, Moving waits.
+- **Outlines** (`warm_regions.h`): a component tree (the linear MSER construction) replaces one threshold over the room's
+  temperature with repeated splitting (ADR-022). A thing is the outermost region whose outline is sharp at its own level.
+  Kept from ADR-022: a person is one object, clothes included; a person before a warm wall is the person. New: the room
+  itself, with something cold in it, is not an object.
+- **No lag:** a move of 6 pixels or more is followed at once, smaller ones (jitter) half way; the 80 ms easing of the
+  outline and the dot is gone. **No ghosts:** after 3 frames unseen nothing is drawn on the image; the tile waits, dimmed.
+
+**Consequences.** On that recording (Any, Hottest): box fit (IoU) 0.80 -> 0.94, aim 5.8 -> 3.6 pixels from the hot core,
+ghosts 23 % -> 2 %, targets started 19 -> 13; Moving's share of tiles 0.78 -> 0.24 a frame. About 5.5 ms a frame. One
+recording is a small sample: the presets still need the owner's scenes. No temperature reading changes.
+
+## ADR-050 — One dark look; the picture beside the colour bar; the 3D surface upright (2026-12-16)
+
+**Context.** Pictures of every screen on the owner's recording showed three faults. The controls took the desktop's style
+and colours, so on a light theme the switches' texts were dark on dark. The colour bar covered the picture's right side
+while the margins stood empty. The 3D surface was drawn upside down, while its markers, read-out and mouse were upright:
+they pointed at the wrong place (the test compared them with each other, not with the pixels drawn).
+
+**Decision.** Qt's Fusion style with the app's palette (`Theme.controls`) on every window. With the fixed aspect ratio
+the picture moves left, as far as its margins allow, to clear the colour bar; it is never made smaller. `SurfaceView`
+mirrors its picture as `ThermalImageItem` does, and a test compares the MAX marker with the pixels on the screen.
+
+**Consequences.** The app looks the same on every desktop. The picture is not exactly centred while the bar shows.

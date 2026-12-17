@@ -43,6 +43,7 @@ public:
         rotation_ = s->rotation();
         auto* self = static_cast<ThermalImageItem*>(item);
         source_ = self->sourceRect();
+        covered_ = self->width() > 0 ? self->coveredRight() / self->width() : 0.0;
         upscale_ = static_cast<render::Upscale>(self->effectiveUpscale());
         dualOn_ = s->dualPaletteEnabled();
         dualInvert_ = s->settings().invertDual;
@@ -105,7 +106,7 @@ public:
                               float(shown.bottom() / height_));
             const bool turned = rotation_ == 90 || rotation_ == 270;  // shown H wide, W tall
             const QSize size = QSize(int(std::lround(shown.width())), int(std::lround(shown.height())));
-            const QRect r = fitImage(fbSize_, turned ? size.transposed() : size, fixed_);
+            const QRect r = fitImage(fbSize_, turned ? size.transposed() : size, fixed_, int(std::lround(covered_ * fbSize_.width())));
             renderer_.draw(r.x(), fbSize_.height() - r.y() - r.height(), r.width(), r.height(), invert_, upscale_);
         }
         QQuickOpenGLUtils::resetOpenGLState();
@@ -126,6 +127,7 @@ private:
     bool dualOn_ = false, dualInvert_ = false;
     int rotation_ = 0;
     QRectF dualBox_, source_;
+    double covered_ = 0.0;  // the share of the width under the colour bar
     render::Upscale upscale_ = render::Upscale::Bilinear;
     std::uint64_t seen_ = ~std::uint64_t(0), generation_ = ~std::uint64_t(0);
     std::vector<std::uint16_t> agc_, ultraData_;
@@ -233,7 +235,7 @@ QRectF ThermalImageItem::imageRect() const {
     if (shown.isEmpty()) return QRectF(QPointF(0, 0), size());
     const bool turned = rotation() == 90 || rotation() == 270;
     const QSize s(int(std::lround(shown.width())), int(std::lround(shown.height())));
-    return QRectF(fitImage(size().toSize(), turned ? s.transposed() : s, session_->fixedAspect()));
+    return QRectF(fitImage(size().toSize(), turned ? s.transposed() : s, session_->fixedAspect(), int(std::lround(coveredRight_))));
 }
 
 QPointF ThermalImageItem::imageToItem(double x, double y) const {
@@ -268,6 +270,13 @@ void ThermalImageItem::setOverlayRight(qreal x) {
     if (x == overlayRight_) return;
     overlayRight_ = x;
     emit overlayRightChanged();
+}
+
+void ThermalImageItem::setCoveredRight(qreal width) {
+    if (width == coveredRight_) return;
+    coveredRight_ = width;
+    update();
+    emit imageRectChanged();
 }
 
 void ThermalImageItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {

@@ -262,7 +262,9 @@ std::vector<std::uint8_t> CaptureController::legacyFrameBuffer() const {
 void CaptureController::snapshot() {
     const QDateTime now = QDateTime::currentDateTime();
     const QString folder = snapshotFolder_;
-    auto savePanel = [this, now, folder](const QImage& grabbed) {
+    // The RAW snapshot is of the frame on screen now, not of the one that is there when the panel's picture arrives.
+    const auto frameBuffer = rawSnapshot_ ? legacyFrameBuffer() : std::vector<std::uint8_t>();
+    auto savePanel = [this, now, folder, raw = rawSnapshot_, frameBuffer](const QImage& grabbed) {
         // Off the live screen (an alarm or a periodic trigger while Settings is open) there is no panel to grab: the
         // clean picture is saved instead, as the original's snapshot never depended on what the window showed.
         const QImage image = grabbed.isNull() ? cleanPicture() : grabbed;
@@ -271,7 +273,7 @@ void CaptureController::snapshot() {
         writeLine(ok ? QStringLiteral("Snapshot Has Been Saved To Path Location.") : QStringLiteral("Could Not Save The Snapshot To Path Location!"),
                   ok ? kSuccess : kError);
         if (ok) emit captured();
-        if (rawSnapshot_) saveRawSnapshot();
+        if (raw) saveRawSnapshot(frameBuffer, now);
     };
     if (grabber_) grabber_(Panel, includeColourBar_, savePanel);
     else savePanel(QImage());
@@ -295,11 +297,9 @@ void CaptureController::saveSurfaceStl(const QByteArray& stl) {
     if (ok) emit captured();
 }
 
-void CaptureController::saveRawSnapshot() {
-    const QDateTime now = QDateTime::currentDateTime();
+void CaptureController::saveRawSnapshot(const std::vector<std::uint8_t>& buffer, const QDateTime& now) {
     bool ok = false;
     LivePipeline* pipe = session_->pipeline();
-    const auto buffer = legacyFrameBuffer();
     if (pipe && !buffer.empty()) {
         const RgbImage image = makeRawSnapshot(*pipe->camera(), buffer);
         const auto png = encodeRgbPng(image);
@@ -362,14 +362,15 @@ void CaptureController::onFrame() {
             return;
         }
         grabInFlight_ = true;
-        QTimer::singleShot(0, this, [this] {
-            if (!recording_ || !grabber_) {
+        QTimer::singleShot(0, this, [this, of = recordingNumber_] {
+            if (of != recordingNumber_ || !recording_) return;
+            if (!grabber_) {
                 grabInFlight_ = false;
                 return;
             }
-            grabber_(Screen, recBar_, [this](const QImage& image) {
+            grabber_(Screen, recBar_, [this, of](const QImage& image) {
+                if (of != recordingNumber_ || !recording_) return;  // a late picture of a recording that has ended
                 grabInFlight_ = false;
-                if (!recording_) return;
                 if (!image.isNull()) {
                     lastGood_ = image;
                     writeVideoFrame(image);
@@ -446,6 +447,7 @@ void CaptureController::startRecording() {
     frameCounter_ = 0;
     recordedFrames_ = 0;
     grabInFlight_ = false;
+    recordingNumber_++;
     asSeenWarned_ = false;
     lastGood_ = QImage();
     clock_.start();

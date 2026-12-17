@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 qewave and contributors
 // Smart tracking's outlines and links (design 2026-12-12 Part B): each target outlined on the live image in its
-// tile's colour with its tile's number, easing between camera frames (80 ms, about one frame behind at most), and a
-// thin line from a dot on the target itself (its hot core, ADR-037) to its tile in the panel: a close person's box covers most
+// tile's colour with its tile's number, moving with the camera's frames (no easing: the image has none, so a gliding box
+// trails it; owner, 2026-12-16), and a thin line from a dot on the target itself (its hot core, ADR-037) to its tile in the panel: a close person's box covers most
 // of the image, so a line from the box's edge pointed at nothing (owner, 2026-12-14). In Hottest mode the other targets show as thin grey outlines with a LOCK chip; only the
 // chips take clicks (the image stays free for measurements).
 import QtQuick
@@ -105,8 +105,9 @@ Item {
             required property real cx
             required property real cy
             required property bool ending
-            opacity: ending ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: 1000 } }
+            required property bool seen
+            // Only on what is there: gone the moment the target is (its tile says SEARCHING or fades), back with it.
+            visible: seen && !ending
 
             // The outline: the box on the (possibly rotated) image, in overlay coordinates.
             readonly property point a: { overlay.image.imageRect; return overlay.image.mapToItem(overlay, overlay.image.imageToItem(bx - 1, by - 1)); }
@@ -123,10 +124,6 @@ Item {
                 border.width: 2
                 border.color: target.colour
                 visible: overlay.liveArea ? x < overlay.liveArea.width : true
-                Behavior on x { NumberAnimation { duration: 80 } }
-                Behavior on y { NumberAnimation { duration: 80 } }
-                Behavior on width { NumberAnimation { duration: 80 } }
-                Behavior on height { NumberAnimation { duration: 80 } }
                 Rectangle { anchors.fill: parent; anchors.margins: -2; radius: 4; color: "transparent"; border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.6) }
             }
             // Its tile's number, at the outline's top-left corner (inside it when the box reaches the image's top).
@@ -164,8 +161,6 @@ Item {
                 border.width: 2
                 border.color: Qt.rgba(0, 0, 0, 0.7)
                 visible: overlay.liveArea ? target.centre.x < overlay.liveArea.width : true
-                Behavior on x { NumberAnimation { duration: 80 } }
-                Behavior on y { NumberAnimation { duration: 80 } }
             }
             // The link from the dot to the tile's left side.
             readonly property rect tile: {

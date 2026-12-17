@@ -30,6 +30,8 @@ BuildRequires:  systemd-rpm-macros
 Requires:       qt6-qtdeclarative%{?_isa}
 Requires:       qt6-qtsvg%{?_isa}
 Requires:       hicolor-icon-theme
+# pw-play, for the alarm's sound
+Recommends:     pipewire-utils
 # Owns %%{_udevrulesdir}, and its file trigger reloads the rules.
 Requires:       systemd-udev
 

@@ -9,7 +9,12 @@ Read `CLAUDE.md` first. Plan: `docs/port/HANDOVER.md` §13. Update this file aft
   CHANGELOG / NOTICE (Phase 10 docs). Then fixes from the owner's feedback, then the tag `v4.0.0-qewave.1`.
 - **Owner decided (2026-12-15):** correct physics for emissivity (ADR-045, done). Version name by default:
   `v4.0.0-qewave.1`. Optional items (Phase 5 physics, Phase 6 P2 controls, Phase 7 polish, AppImage, Phase 9) wait.
-- **Waiting on owner:** the deep test results (HARDWARE_TEST_REQUEST, ≈ 60 min).
+- **Deep test so far (2026-12-16):** §§1, 2, 4, 5 good; §3 the rail flickered while recording (fixed, ADR-047); §6 no alarm
+  sound (fixed, ADR-048). §§7–15 to come.
+- **Accuracy pass (owner, 2026-12-16: "look at everything we have and start making the changes"):** tracking (ADR-049), the
+  controls' look, the picture beside the colour bar and the 3D surface upright (ADR-050); an unoptimised local release
+  build found and repaired by CMake.
+- **Waiting on owner:** the rest of the deep test (HARDWARE_TEST_REQUEST).
 - **Done 2026-12-15 (owner away):** the physical temperature model (#73), the Windows installer (#74), a 3D marker
   fix (#76), the release docs (README, CHANGELOG, manual chapter 14). Next: fixes from the deep test, then the tag.
 - **Done:** parity 370 of 370; HC-0 and HC-1 passed (2026-12-09).

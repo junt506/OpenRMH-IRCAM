@@ -32,6 +32,9 @@ if(TARGET ircam_quick)
     ircam_set_warnings(ircam_viewfinder_tests)
     add_test(NAME app.viewfinder COMMAND ircam_viewfinder_tests)
     set_tests_properties(app.viewfinder PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+    # Captures on a display scaled to 150 %: in the screen's own pixels.
+    add_test(NAME app.viewfinder_scaled COMMAND ircam_viewfinder_tests asSeenRecordsTheLiveScreen asSeenRecordingChangesNothingOnTheScreen snapshotHotkeyAndTool)
+    set_tests_properties(app.viewfinder_scaled PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0;QT_SCALE_FACTOR=1.5")
 endif()
 
 # Display-only temporal noise filter.

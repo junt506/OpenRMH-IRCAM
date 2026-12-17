@@ -134,6 +134,7 @@ Item {
     }
 
     Window {
+        palette: Theme.controls
         id: popOut
         objectName: "emissivity.window"
         title: "Emissivity Material Loop-Up Table"

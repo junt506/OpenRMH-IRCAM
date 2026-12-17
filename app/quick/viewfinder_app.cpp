@@ -2,13 +2,15 @@
 // Copyright (c) 2026 qewave and contributors
 #include "viewfinder_app.h"
 
-#include <QTimer>
+#include <memory>
+#include <utility>
 
 #include <QCoreApplication>
-
+#include <QPainter>
+#include <QQuickStyle>
 #include <QQuickItem>
-
-#include <QPointer>
+#include <QQuickItemGrabResult>
+#include <QTimer>
 
 #include "hotkey_filter.h"
 
@@ -27,6 +29,15 @@ void ViewfinderApp::configureGraphics() {
     f.setVersion(3, 3);
     f.setProfile(QSurfaceFormat::CoreProfile);
     QSurfaceFormat::setDefaultFormat(f);
+}
+
+// One control style on every desktop: KDE's own (Breeze) ignores the colours the pages ask for (Theme.controls). Set once
+// the application exists (KDE's platform plugin sets its own as it starts) and before the first page is loaded.
+void ViewfinderApp::applyStyle() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    QQuickStyle::setStyle(QStringLiteral("Fusion"));
 }
 
 void ViewfinderApp::loadFonts() {
@@ -55,8 +66,13 @@ ViewfinderApp::ViewfinderApp(QObject* parent) : QObject(parent) {
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { lastSession_.save(); });
     alarms_.setActionHandler([this](int action) { performAction(action); });
     periodic_.setActionHandler([this](int action) { performAction(action); });
+    tapeReturn_.setSingleShot(true);
+    tapeReturn_.setInterval(500);
+    connect(&tapeReturn_, &QTimer::timeout, this, [this] {
+        if (auto* overlay = window_ ? window_->findChild<QQuickItem*>(QStringLiteral("liveOverlay")) : nullptr) overlay->setProperty("holdsTape", false);
+    });
     captures_.setGrabber([this](CaptureController::GrabArea area, bool withColourBar, std::function<void(const QImage&)> done) {
-        done(grab(area, withColourBar));
+        grab(area, withColourBar, std::move(done));
     });
     measurements_.setUndo(&undo_);
     // "Connection To The Thermal Camera Was Lost!" as the legacy status box shows it (an error).
@@ -71,6 +87,7 @@ ViewfinderApp::~ViewfinderApp() {
 
 bool ViewfinderApp::load() {
     loadFonts();
+    applyStyle();
     engine_ = std::make_unique<QQmlApplicationEngine>();
     engine_->setInitialProperties({
         {QStringLiteral("session"), QVariant::fromValue(&session_)},
@@ -149,45 +166,52 @@ void ViewfinderApp::performAction(int action) {
     }
 }
 
-// The panel (the live view, as the original's panel snapshot) or the whole live screen, as shown. Transient pop-ups (the
-// toasts, the rail; for the panel also the status pill and the B badge) and, unless included, the colour bar are made
-// transparent for the grab only: grabWindow renders off screen, so nothing flickers. Null when the live screen is not showing.
-QImage ViewfinderApp::grab(CaptureController::GrabArea area, bool withColourBar) {
-    if (!window_) return {};
-    auto* target = window_->findChild<QQuickItem*>(area == CaptureController::Panel ? QStringLiteral("liveArea") : QStringLiteral("liveScreen"));
+// The panel (the live view, as the original's panel snapshot) or the whole live screen, rendered off screen by the scene
+// graph (QQuickItem::grabToImage). Nothing on the screen is touched: hiding the rail and the messages for a
+// QQuickWindow::grabWindow made the rail flash during As seen recordings, because on Wayland those frames reach the screen.
+// The rail, the messages and the playback bar are outside the items grabbed; the colour bar is moved out while not included.
+// `done` runs once: with a null image when the live screen is not showing, or does not draw within a second (minimised).
+void ViewfinderApp::grab(CaptureController::GrabArea area, bool withColourBar, std::function<void(const QImage&)> done) {
+    auto* target = window_ ? window_->findChild<QQuickItem*>(area == CaptureController::Panel ? QStringLiteral("livePicture") : QStringLiteral("liveScreen"))
+                           : nullptr;
     // The live view where it is: the main window's live screen, or its own window when popped out.
     QQuickWindow* shown = target ? target->window() : nullptr;
-    if (!shown || !shown->isVisible() || shown->property("currentScreen").toString() != QStringLiteral("live")) return {};
-    if (!target->isVisible() || target->width() < 2 || target->height() < 2) return {};
-    // Transparent, not invisible: hiding an item would take the mouse from it, so a click in progress on the rail (the
-    // Recording tool that stops an As seen recording) would be lost. A C++ opacity write neither breaks the QML
-    // bindings nor runs the Behaviors, and it is restored before the next frame is drawn on screen.
-    QList<QPair<QPointer<QQuickItem>, qreal>> hidden;
-    auto hide = [&](const QString& name) {
-        auto* item = window_->findChild<QQuickItem*>(name);  // the rail and toasts are the main window's
-        if (item && item->isVisible() && item->opacity() > 0.0) {
-            hidden << qMakePair(QPointer<QQuickItem>(item), item->opacity());
-            item->setOpacity(0.0);
-        }
-    };
-    hide(QStringLiteral("toasts"));
-    hide(QStringLiteral("rail"));
-    hide(QStringLiteral("playbackBar"));
-    if (area == CaptureController::Panel) {
-        hide(QStringLiteral("statusPill"));
-        hide(QStringLiteral("compareBadge"));
+    if (!shown || !shown->isVisible() || shown->property("currentScreen").toString() != QStringLiteral("live") || !target->isVisible() ||
+        target->width() < 2 || target->height() < 2) {
+        done(QImage());
+        return;
     }
-    if (!withColourBar) hide(QStringLiteral("temperatureTape"));
-    const QImage full = shown->grabWindow();
-    for (const auto& [item, opacity] : hidden)
-        if (item) item->setOpacity(opacity);
-    if (full.isNull()) return {};
-    const qreal dpr = full.devicePixelRatio() > 0 ? full.devicePixelRatio() : shown->effectiveDevicePixelRatio();
-    const QRectF r = target->mapRectToScene(QRectF(0, 0, target->width(), target->height()));
-    const QRect pixels(qRound(r.x() * dpr), qRound(r.y() * dpr), qRound(r.width() * dpr), qRound(r.height() * dpr));
-    QImage out = full.copy(pixels);
-    out.setDevicePixelRatio(1.0);
-    return out;
+    if (auto* overlay = window_->findChild<QQuickItem*>(QStringLiteral("liveOverlay"))) {
+        overlay->setProperty("holdsTape", !withColourBar);
+        if (!withColourBar) tapeReturn_.start();  // back some time after the last such grab, not after each of a recording
+    }
+    auto finish = std::make_shared<std::function<void(const QImage&)>>(std::move(done));
+    auto once = [finish](const QImage& image) {
+        if (!*finish) return;
+        const auto f = std::exchange(*finish, nullptr);
+        f(image);
+    };
+    const QSharedPointer<QQuickItemGrabResult> result = target->grabToImage();  // in the screen's own pixels (Qt applies the display scaling)
+    if (!result) {
+        once(QImage());
+        return;
+    }
+    const QColor background = shown->color();
+    connect(result.data(), &QQuickItemGrabResult::ready, this, [once, result = QSharedPointer<QQuickItemGrabResult>(result), background]() mutable {
+        const QImage grabbed = std::exchange(result, {})->image();
+        if (grabbed.isNull()) {
+            once(QImage());
+            return;
+        }
+        QImage out(grabbed.size(), QImage::Format_RGB32);  // over the window's colour, as on the screen
+        out.fill(background);
+        QPainter painter(&out);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        painter.drawImage(QRect(QPoint(0, 0), out.size()), grabbed);
+        painter.end();
+        once(out);
+    });
+    QTimer::singleShot(1000, this, [once] { once(QImage()); });
 }
 
 }  // namespace ircam::app

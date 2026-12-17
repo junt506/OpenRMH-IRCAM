@@ -47,6 +47,7 @@ public:
     static void configureGraphics();
     // Big Shoulders Display and Martian Mono, bundled (SIL OFL). Safe to call more than once.
     static void loadFonts();
+    static void applyStyle();  // the controls' style, whatever the desktop's
 
     explicit ViewfinderApp(QObject* parent = nullptr);
     ~ViewfinderApp() override;
@@ -111,8 +112,9 @@ private:
     QQuickWindow* window_ = nullptr;
     bool showSplash_ = false;
     QObject* hotkeys_ = nullptr;
-    // A grab of the live view panel or the whole live screen as shown, for snapshots and As seen recording.
-    QImage grab(CaptureController::GrabArea area, bool withColourBar);
+    // The live view panel or the whole live screen as a picture, for snapshots and As seen recording; `done` runs later.
+    void grab(CaptureController::GrabArea area, bool withColourBar, std::function<void(const QImage&)> done);
+    QTimer tapeReturn_;  // puts the colour bar back into the picture after a grab without it
 };
 
 }  // namespace ircam::app

@@ -12,6 +12,9 @@
 #include <span>
 #include <vector>
 
+#include "ircam/camera_motion.h"
+#include "ircam/warm_regions.h"
+
 namespace ircam {
 
 struct WarmPreset {
@@ -53,45 +56,40 @@ struct WarmObject {
     bool halo = false;                // a faint object right beside a much warmer one (ADR-042): it starts no track
 };
 
-// Whole objects (design 2026-12-12 tracking lock): a region is everything connected that is at least half the
-// warmth above the room (the 30th percentile of the frame) and holds a pixel a full warmth above it, so a person is
-// one object, clothes included. A region too big for the preset, or along two of the frame's edges, is cut at its own
-// median: a gradient (not clearly warmer than the ring around it) always splits; otherwise it stays whole when its
-// hotter parts reach its outer edge (a close person's face and arms) and splits when they lie deep inside it (a person
-// on a warm wall), up to kMaxSplits times. Regions whose boxes overlap or nearly touch merge.
+// Whole objects (design 2026-12-12 tracking lock; since 2026-12-16 each outlined at its own level, warm_regions.h):
+// everything at least a warmth above what is right around it with a sharp outline, so a person is one object, clothes
+// included, also cut off by the frame's edges; a person before a warm wall is the person. Regions whose boxes overlap or
+// nearly touch merge.
 class WarmDetector {
 public:
-    static constexpr int kMaxSplits = 4;
     static constexpr double kCoreShare = 0.7;  // the hot core: at least this share of the way from the room to the peak
     // The warm objects of one frame. warmthOverride > 0 replaces the preset's warmth (the sensitivity slider).
+    // motion: how the whole picture moved since the last frame (CameraMotion). The still background moves along when the
+    // camera moved, so panning does not make every warm thing a moving one.
     std::vector<WarmObject> detect(std::span<const float> celsius, std::uint32_t width, std::uint32_t height, const WarmPreset& preset,
-                                   double warmthOverride, bool movement);
+                                   double warmthOverride, bool movement, const FrameMotion& motion = {});
     bool movementPaused() const { return paused_; }  // the camera itself is moving: Movement waits
     void reset();
-    void primeMarksForTest(int value) { poolMark_ = seenMark_ = insideMark_ = value; }
-    int smallestMarkForTest() const { return std::min({poolMark_, seenMark_, insideMark_}); }
+    void primeMarksForTest(int value) { seenMark_ = insideMark_ = value; }
+    int smallestMarkForTest() const { return std::min(seenMark_, insideMark_); }
 
 private:
-    // The connected parts (8-neighbours) of `pool` at or above `floor` that hold a pixel at or above `seed`.
-    void regions(std::span<const float> t, const std::vector<int>& pool, double floor, double seed, std::vector<std::vector<int>>& out);
-    double ringContrast(std::span<const float> t, const std::vector<int>& px);  // its mean minus a ring's outside it
-    bool wide(const std::vector<int>& px) const;  // touching two frame edges (maybe a gradient or a warm wall)
     void core(std::span<const float> t, double level, WarmObject& o);  // o's hot cores among objectPx_ (see WarmObject)
-    // Whether any of the parts lies within kOutline pixels of the region's outer edge (not the frame's edge).
-    bool nearOutline(const std::vector<int>& region, const std::vector<std::vector<int>>& parts);
-
     std::uint32_t w_ = 0, h_ = 0;
     bool paused_ = false;
-    std::vector<float> slow_, previous_, sample_;
-    std::vector<int> all_, queue_, pool_, seen_, inside_, objectPx_;
-    int poolMark_ = 0, seenMark_ = 0, insideMark_ = 0;
+    void moveBackground(std::span<const float> t, const FrameMotion& motion);
+    std::vector<float> slow_, previous_, sample_, shifted_;
+    int unsettled_ = 0;  // frames for which Movement still waits after a fast swing
+    WarmRegions regions_;
+    std::vector<int> queue_, seen_, inside_, objectPx_;
+    int seenMark_ = 0, insideMark_ = 0;
     std::vector<std::uint8_t> moving_;
 };
 
 struct WarmTrack {
     int id = 0;
     int slot = -1;                       // 0..9 while shown (its tile, by appearance), -1 hidden
-    double cx = 0, cy = 0, vx = 0, vy = 0;
+    double cx = 0, cy = 0, vx = 0, vy = 0;  // the velocity is over the scene (without the camera's motion)
     int x = 0, y = 0, w = 0, h = 0, area = 0;
     double peak = 0, warmth = 0;
     bool pinned = false, lost = false, dismissed = false;
@@ -113,8 +111,10 @@ public:
     static constexpr int kMaxShown = 10, kGraceFrames = 25, kConfirmFrames = 3, kEdgeMisses = 2;
 
     // width x height: the frame (0: unknown). Known, it keeps tracks on it: an unpinned track coasting out of it ends.
+    // motion: how the whole picture moved since the last frame (CameraMotion); every track moves along first, so its
+    // own velocity is over the scene and a handheld camera's swings neither lose nor drag the targets.
     const std::vector<WarmTrack>& update(const std::vector<WarmObject>& objects, bool movementRequired, bool movementPaused,
-                                         std::uint32_t width = 0, std::uint32_t height = 0);
+                                         std::uint32_t width = 0, std::uint32_t height = 0, const FrameMotion& motion = {});
     void pin(int id, bool on);
     void dismiss(int id);  // while single and locked on it: the lock moves to the next hottest at once
     void reset();

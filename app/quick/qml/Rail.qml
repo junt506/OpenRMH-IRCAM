@@ -169,6 +169,7 @@ Item {
     }
 
     Window {
+        palette: Theme.controls
         id: toolsWindow
         objectName: "toolsWindow"
         title: "Live View Tools"

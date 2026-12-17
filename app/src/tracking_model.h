@@ -27,7 +27,7 @@ class TrackingModel : public QObject {
     Q_PROPERTY(QStringList presetNames READ presetNames CONSTANT)
     Q_PROPERTY(int customPreset READ customPreset CONSTANT)
     Q_PROPERTY(bool movementPaused READ movementPaused NOTIFY tracksChanged)
-    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)  // {id, slot, colour, box, centre (the aim), core, peak, label, pinned, lost, locked}
+    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)  // {id, slot, colour, box, centre (the aim), core, peak, label, pinned, lost, seen, locked}
     Q_PROPERTY(QVariantList candidates READ candidates NOTIFY tracksChanged)  // Hottest: the others, {id, box}
     Q_PROPERTY(int count READ count NOTIFY tracksChanged)
     Q_PROPERTY(double customWarmth READ customWarmth NOTIFY settingsChanged)
@@ -81,6 +81,7 @@ private:
     LiveSession* session_;
     WarmDetector detector_;
     WarmTracker tracker_;
+    CameraMotion camera_;  // a handheld camera's own motion, frame to frame
     WarmPreset custom_;
     QVariantList tracks_, candidates_;
     bool enabled_ = false, testing_ = false;

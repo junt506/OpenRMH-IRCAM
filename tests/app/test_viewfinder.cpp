@@ -16,6 +16,8 @@
 #include <QtQml/qqmlextensionplugin.h>
 #include <QCoreApplication>
 #include <QLineF>
+#include <QPalette>
+#include <QQuickStyle>
 #include <QQuickItem>
 #include <QWheelEvent>
 #include <QQuickWindow>
@@ -139,6 +141,11 @@ private slots:
         QCOMPARE(fitImage({400, 900}, {256, 192}, true), QRect(0, 300, 400, 300));
         QCOMPARE(fitImage({800, 300}, {256, 192}, false), QRect(0, 0, 800, 300));
         QCOMPARE(fitImage({800, 300}, {0, 0}, true), QRect(0, 0, 800, 300));
+        // The colour bar covers the right 150: the picture moves left as far as its margins allow, never off or smaller.
+        QCOMPARE(fitImage({800, 300}, {256, 192}, true, 150), QRect(200, 0, 400, 300));
+        QCOMPARE(fitImage({600, 300}, {256, 192}, true, 150), QRect(50, 0, 400, 300));
+        QCOMPARE(fitImage({500, 300}, {256, 192}, true, 150), QRect(0, 0, 400, 300));
+        QCOMPARE(fitImage({400, 900}, {256, 192}, true, 150), QRect(0, 300, 400, 300));
     }
 
     void fontsAreBundled() {
@@ -805,7 +812,7 @@ private slots:
         auto& m = app.measurements();
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
         app.window()->resize(1000, 480);  // the right end clear of the temperature tape
-        QTRY_COMPARE(image->imageRect(), QRectF(180, 0, 640, 480));
+        QTRY_COMPARE(image->imageRect(), QRectF(166, 0, 640, 480));  // left of the bar (2026-12-16; centred: 180)
         QCOMPARE(m.add(1), 0);
         QQuickItem* end = nullptr;
         QTRY_VERIFY((end = find<QQuickItem>(app, "line.1.handle.1")) && end->isVisible());
@@ -1086,6 +1093,7 @@ private slots:
         if (!showStoppedFrame(app)) QSKIP("no window system here");
         auto& m = app.measurements();
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.viewOptions().setColorBarVisible(false);  // the image centred
         app.session().setFixedAspect(true);
         app.window()->resize(900, 480);
         QTRY_COMPARE(image->imageRect(), QRectF(130, 0, 640, 480));
@@ -1151,6 +1159,7 @@ private slots:
         ViewfinderApp app;
         if (!showStoppedFrame(app)) QSKIP("no window system here");
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.viewOptions().setColorBarVisible(false);  // the image centred
         app.session().setFixedAspect(true);
         app.session().rotateCcw();  // 90: the frame shown 192 wide, 256 tall
         QTRY_COMPARE(image->imageRect(), QRectF(140, 0, 360, 480));
@@ -1180,6 +1189,7 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.viewOptions().setColorBarVisible(false);  // the image centred
         app.session().settings().sharpening = false;
         app.session().setUpscale(ircam::render::Upscale::Nearest);
         app.session().setNoiseReduction(false);
@@ -2072,6 +2082,32 @@ private slots:
         app.session().close();
     }
 
+    // Owner, 2026-12-15: tracking "wants to point to things that are irrelevant": a target no longer seen kept its box and
+    // line on the image for up to two seconds.
+    void anUnseenTargetPointsAtNothing() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1200, 700);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        app.tracking().setEnabled(true);
+        QVariantMap t = testTracks(1).first().toMap();
+        app.tracking().setTestTracks({t});
+        QTRY_VERIFY(find<QQuickItem>(app, "tracking.outline.1") && find<QQuickItem>(app, "tracking.outline.1")->isVisible());
+        t.insert(QStringLiteral("seen"), false);
+        app.tracking().setTestTracks({t});
+        for (const char* name : {"tracking.outline.1", "tracking.dot.1", "tracking.link.1", "tracking.badge.1"})
+            QVERIFY2(!find<QQuickItem>(app, name)->isVisible(), name);  // at once
+        QVERIFY(find<QQuickItem>(app, "tracking.tile.1")->isVisible());  // the tile waits for it
+        t.insert(QStringLiteral("seen"), true);
+        app.tracking().setTestTracks({t});
+        QVERIFY(find<QQuickItem>(app, "tracking.outline.1")->isVisible());
+        app.tracking().setTestTracks({});  // ended: nothing on the image at once, the tile soon
+        if (auto* outline = find<QQuickItem>(app, "tracking.outline.1")) QVERIFY(!outline->isVisible());
+        QTRY_VERIFY_WITH_TIMEOUT(!find<QQuickItem>(app, "tracking.tile.1"), 1500);
+        app.session().close();
+    }
+
     void movingHintNamesTheMode() {
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
@@ -2184,6 +2220,98 @@ private slots:
         QTest::qWait(150);  // a human click spans several recorded frames
         QTest::mouseRelease(app.window(), Qt::LeftButton, {}, at);
         QTRY_VERIFY(!app.captures().recording());
+        app.session().close();
+        QSettings().remove(QStringLiteral("captures"));
+    }
+
+    // The controls keep the app's own dark look whatever the desktop's theme is: on a light one the switches' texts were
+    // dark on the dark page (2026-12-16).
+    void controlsAreReadableOnAnyDesktop() {
+        QGuiApplication::setPalette(QPalette(Qt::white));  // a light desktop
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->setProperty("currentScreen", QStringLiteral("settings"));
+        for (const char* name : {"settings.radiometricModel", "settings.alarmSound", "settings.rawRecording"}) {
+            auto* control = find<QQuickItem>(app, name);
+            QVERIFY2(control, name);
+            auto* label = control->property("contentItem").value<QQuickItem*>();
+            QVERIFY2(label && label->property("color").isValid(), name);
+            QVERIFY2(label->property("color").value<QColor>().lightness() > 150, name);
+        }
+        // KDE's platform plugin sets its own style as the application starts; the app's must win.
+        QCOMPARE(QQuickStyle::name(), QStringLiteral("Fusion"));
+        QList<QQuickWindow*> windows = app.window()->findChildren<QQuickWindow*>();
+        windows << app.window();
+        for (QQuickWindow* w : std::as_const(windows)) {  // every window hands them on
+            auto* palette = w->property("palette").value<QObject*>();
+            QVERIFY(palette);
+            QCOMPARE(palette->property("window").value<QColor>(), QColor(0x14, 0x15, 0x13));
+            QCOMPARE(palette->property("windowText").value<QColor>(), QColor(0xe9, 0xeb, 0xe4));
+        }
+    }
+
+    void theColourBarStandsBesideThePicture() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1440, 900);
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTRY_COMPARE(app.window()->width(), 1440);
+        auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        const QRectF r = image->imageRect();
+        QVERIFY(r.left() >= 0);
+        QVERIFY2(r.right() <= tape->mapToItem(image, QPointF(0, 0)).x(), qPrintable(QString::number(r.right())));
+        app.viewOptions().setColorBarVisible(false);
+        QTRY_COMPARE(image->imageRect().left(), image->width() - image->imageRect().right());  // no bar: centred, as the original
+        app.session().close();
+    }
+
+    // Owner's test 2026-12-16: the rail flickered during an As seen recording. Its frames were grabs of the window with the
+    // rail transparent, and on Wayland those reached the screen. Nothing shown may change for a capture.
+    void asSeenRecordingChangesNothingOnTheScreen() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(800, 600);  // on CI's 1280 x 1024 screen at 150 % too
+        QVERIFY(openSynthetic(app));
+        QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 2, 5000);
+        QTemporaryDir dir;
+        app.captures().chooseRecordingFolder(dir.path());
+        app.captures().setRecordedView(ircam::app::CaptureController::AsSeen);
+        app.captures().setIncludeColourBar(false);
+        auto* rail = find<QQuickItem>(app, "rail");
+        auto* tape = find<QQuickItem>(app, "temperatureTape");
+        auto* toasts = find<QQuickItem>(app, "toasts");
+        auto* pill = find<QQuickItem>(app, "statusPill");
+        QVERIFY(rail && tape && toasts && pill);
+        rail->setProperty("autoHideMs", 600000);  // it stays out, also on a slow machine
+        rail->setProperty("open", true);  // not toggled: with the pointer over it (a small screen) it is open already
+        QTest::qWait(800);  // the rail slid in
+        const QPointF tapeAt = tape->mapToScene(QPointF(0, 0));
+        int changes = 0;
+        for (QQuickItem* item : {rail, tape, toasts, pill}) {
+            connect(item, &QQuickItem::opacityChanged, this, [&] { changes++; });
+            connect(item, &QQuickItem::visibleChanged, this, [&] { changes++; });
+        }
+        app.captures().toggleRecording();
+        QTRY_VERIFY_WITH_TIMEOUT(app.captures().recordedFrames() >= 10, 8000);
+        QCOMPARE(tape->mapToScene(QPointF(0, 0)), tapeAt);  // still on the screen, in its place
+        QVERIFY(tape->isVisible());
+        app.captures().toggleRecording();
+        QCOMPARE(changes, 0);
+        // The video holds neither the rail (its panel is nearly black) nor the bar.
+        ircam::avi::Reader r;
+        QVERIFY(r.open(dir.filePath(QDir(dir.path()).entryList({QStringLiteral("Recording_*.avi")}).first()).toStdString()));
+        std::vector<std::uint8_t> jpeg;
+        QVERIFY(r.readFrame(r.frameCount() - 1, jpeg));
+        const QImage frame = QImage::fromData(jpeg.data(), int(jpeg.size()), "JPG");
+        QVERIFY(!frame.isNull());
+        const QImage shown = app.window()->grabWindow();
+        const qreal dpr = app.window()->effectiveDevicePixelRatio();
+        const QPoint onTheRail(int(240 * dpr), int(580 * dpr));
+        QVERIFY(qGreen(shown.pixel(onTheRail)) > 15);  // charcoal on the screen
+        const QRgb under = frame.pixel(onTheRail);
+        QVERIFY2(qGreen(under) < 10, qPrintable(QColor(under).name()));  // the thermal image (dark purple) in the video
         app.session().close();
         QSettings().remove(QStringLiteral("captures"));
     }
@@ -2859,6 +2987,40 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(toggle, "triggered"));
         QVERIFY(!app.surface().showMarkers());
         QTRY_VERIFY(!maxMark->isVisible());
+        app.session().close();
+    }
+
+    // The surface is drawn where its markers and read-out say it is (2026-12-16: it was drawn upside down; they were not).
+    void theSurfaceStandsUprightUnderItsMarkers() {
+        ViewfinderApp app;
+        if (!show(app)) QSKIP("no window system here");
+        app.window()->resize(1500, 760);
+        QVERIFY(openSynthetic(app));
+        app.window()->setProperty("currentScreen", QStringLiteral("3d"));
+        auto* view = find<QQuickItem>(app, "surface.view");
+        QTRY_VERIFY(view && view->isVisible());
+        // The warm disc circles: stop it well above or below the middle.
+        const auto away = [&] {
+            const ircam::LiveFrame* f = app.session().lastFrame();
+            return f && app.surface().data().width == 256 && std::abs(int(f->maxY) - 96) > 35;
+        };
+        QVERIFY(QTest::qWaitFor(away, 20000));
+        app.session().setRunning(false);
+        QTest::qWait(300);
+        auto* mark = find<QQuickItem>(app, "surface.marker.max");
+        QVERIFY(mark && !mark->property("offView").toBool());
+        const QPointF at = mark->property("at").toPointF();
+        QCOMPARE(at.y() < view->height() / 2, int(app.session().lastFrame()->maxY) < 96);  // up is up
+        app.surface().setShowMarkers(false);
+        QTest::qWait(200);
+        const QImage shot = app.window()->grabWindow();
+        const qreal dpr = shot.devicePixelRatio();
+        const auto light = [&](QPointF p) {
+            const QPointF scene = view->mapToScene(p) * dpr;
+            return QColor(shot.pixel(scene.toPoint())).lightness();
+        };
+        QVERIFY2(light(at) > 100, qPrintable(QString::number(light(at))));  // the hot end of the palette
+        QVERIFY2(light(QPointF(at.x(), view->height() - at.y())) < 100, "drawn upside down");
         app.session().close();
     }
 
@@ -3685,6 +3847,7 @@ private slots:
         ViewfinderApp app;
         if (!show(app)) QSKIP("no window system here");
         auto* image = find<ircam::app::ThermalImageItem>(app, "thermalImage");
+        app.viewOptions().setColorBarVisible(false);  // the image centred
         QVERIFY(image);
         QVERIFY(openSynthetic(app));
         QTRY_VERIFY_WITH_TIMEOUT(app.session().framesProcessed() >= 1, 5000);

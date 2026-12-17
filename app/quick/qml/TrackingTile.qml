@@ -29,8 +29,9 @@ Item {
     property TrackingModel tracking
 
     objectName: "tracking.tile." + (slot + 1)
-    opacity: ending ? 0 : 1
-    Behavior on opacity { NumberAnimation { duration: tile.ending ? 1000 : 200 } }
+    required property bool seen  // false: not found in the last few frames; the tile waits, dimmed, until it is or ends
+    opacity: ending ? 0 : seen || lost ? 1 : 0.45
+    Behavior on opacity { NumberAnimation { duration: tile.ending ? 400 : 200 } }
 
     // The framing in image pixels, at the frame's aspect and centred on the aim (the hot core): twice the target's size,
     // or 2.5 times its hot core's if more (at least 24 pixels wide), but never more than a third of the frame, so the
@@ -43,8 +44,8 @@ Item {
     readonly property real coreWidth: Math.max(kw, kh * aspect)
     property real fw: Math.min(frame.width > 0 ? Math.max(frame.width / 3, 1.2 * coreWidth) : 1e9,
                                Math.max(24, 2 * Math.max(bw, bh * aspect), 2.5 * coreWidth))
-    Behavior on fx { NumberAnimation { duration: 80 } }
-    Behavior on fy { NumberAnimation { duration: 80 } }
+    Behavior on fx { NumberAnimation { duration: 40 } }  // one camera frame
+    Behavior on fy { NumberAnimation { duration: 40 } }
     Behavior on fw { NumberAnimation { duration: 160 } }
     readonly property rect framing: {
         const w = Math.min(fw, frame.width > 0 ? frame.width : fw), h = w / aspect;
@@ -116,8 +117,8 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            text: tile.lost ? "LOST" : tile.pinned ? "PIN" : ""
-            color: tile.lost ? Theme.dim : Theme.lime
+            text: tile.lost ? "LOST" : !tile.seen ? "SEARCHING" : tile.pinned ? "PIN" : ""
+            color: tile.lost || !tile.seen ? Theme.dim : Theme.lime
             font.family: Theme.labelFont
             font.pixelSize: 12
             font.letterSpacing: 1

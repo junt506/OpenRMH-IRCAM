@@ -3,7 +3,7 @@
 // The smart-tracking panel (design 2026-12-12 Part B, tracking lock): the mode, the preset and sensitivity, and up to
 // ten tiles (one in Hottest) in one column
 // (1-4 targets) or two (from the fifth, back to one after three seconds at four or fewer). Tiles keep their place by
-// track; new ones slide in, the others make room, an ended one fades out over a second.
+// track; new ones slide in, the others make room, an ended one fades out.
 import QtQuick
 import QtQuick.Controls
 import IrcamUi
@@ -63,7 +63,7 @@ Item {
             const fields = {trackId: t.id, slot: t.slot, colour: String(t.colour), bx: t.box.x, by: t.box.y, bw: t.box.width,
                             bh: t.box.height, kx: t.core ? t.core.x : t.box.x, ky: t.core ? t.core.y : t.box.y,
                             kw: t.core ? t.core.width : t.box.width, kh: t.core ? t.core.height : t.box.height, cx: t.centre.x, cy: t.centre.y, label: t.label, pinned: t.pinned, lost: t.lost,
-                            locked: t.locked === true, ending: false, endedAt: 0};
+                            locked: t.locked === true, seen: t.seen !== false, ending: false, endedAt: 0};
             let found = -1;
             for (let i = 0; i < rowModel.count; i++)
                 if (rowModel.get(i).trackId === t.id) { found = i; break; }
@@ -87,13 +87,13 @@ Item {
     }
     Timer {
         id: sweep
-        interval: 250
+        interval: 100
         repeat: true
         onTriggered: {
             let any = false;
             for (let i = rowModel.count - 1; i >= 0; i--) {
                 const r = rowModel.get(i);
-                if (r.ending && Date.now() - r.endedAt >= 1000) rowModel.remove(i);
+                if (r.ending && Date.now() - r.endedAt >= 400) rowModel.remove(i);
                 else if (r.ending) any = true;
             }
             if (!any) stop();
@@ -181,7 +181,7 @@ Item {
             width: parent.width - 12
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
-            text: "Hold the camera still for MOVING"
+            text: "Moving too fast for MOVING: hold the camera steadier"
             color: Theme.lime
             font.family: Theme.numberFont
             font.pixelSize: 11

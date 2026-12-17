@@ -27,6 +27,8 @@ class ThermalImageItem : public QQuickFramebufferObject {
     // Always interpolate (the zoom window's GL_LINEAR), whatever the live view's upscaling setting.
     Q_PROPERTY(bool forceLinear READ forceLinear WRITE setForceLinear NOTIFY forceLinearChanged)  // the image in pixels (0 x 0 without a frame)
     // The right edge overlay labels keep to (left of the temperature tape); the item's width unless set.
+    // The width at the right edge the colour bar stands over: the image keeps clear of it as far as its margins allow.
+    Q_PROPERTY(qreal coveredRight READ coveredRight WRITE setCoveredRight NOTIFY imageRectChanged)
     Q_PROPERTY(qreal overlayRight READ overlayRight WRITE setOverlayRight RESET resetOverlayRight NOTIFY overlayRightChanged)
 public:
     explicit ThermalImageItem(QQuickItem* parent = nullptr);
@@ -36,6 +38,8 @@ public:
     void setSession(LiveSession* session);
     QRectF imageRect() const;                                      // where the image sits in the item
     QSize frameSize() const;
+    qreal coveredRight() const { return coveredRight_; }
+    void setCoveredRight(qreal width);
     qreal overlayRight() const { return overlayRight_ < 0 ? width() : overlayRight_; }
     void setOverlayRight(qreal x);
     void resetOverlayRight() { setOverlayRight(-1); }
@@ -63,7 +67,7 @@ protected:
 
 private:
     LiveSession* session_ = nullptr;
-    qreal overlayRight_ = -1;
+    qreal overlayRight_ = -1, coveredRight_ = 0;
     QRectF sourceRect_;
     QSize notifiedFrame_;
     void checkFrameSize();

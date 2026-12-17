@@ -42,7 +42,8 @@ the sides if the box is tall or wide.
 3. Open `Recording_….avi` in your video player. You should see the thermal picture only (Clean).
    `RAWRecording_….avi` is the sensor data, for analysis later.
 4. In Settings → CAPTURES → **Recorded video**, choose **As seen**. Turn on a few markers and tracking (G), then
-   record again. The video should look exactly like your screen, markers and boxes included.
+   record again with the left rail open. The video should look like your screen, markers and boxes included (without
+   the rail), and the rail should no longer flicker while it records.
 
 ## 4. Screen recorder (≈ 1 min)
 
@@ -62,7 +63,9 @@ Press **V**: Spectacle should open in "record a region" mode.
 1. **Alarm:** in Settings → TEMPERATURE ALARMS, enable Alarm 1 on "Maximum Temp", type Above, and set High just below
    your hand's temperature. Hold your hand in view:
    - the status turns "Triggered!";
-   - a red ALARM 1 chip shows on the live screen.
+   - a red ALARM 1 chip shows on the live screen;
+   - you hear a two-tone beep at once, then every 2 seconds until it is over. **TEST SOUND** beside the switch plays it
+     without an alarm.
 
    With the action "Save Snapshot" and "Run the alarms' actions" on, one snapshot is saved; RESET allows another.
 2. **Periodic trigger:** enable Event 1 with "Save Snapshot" every 5 s and press **P** on the live screen. A snapshot
@@ -144,6 +147,11 @@ Reset To Default View, Save Snapshot (a SnapShot_….png in your snapshot folder
   warm wall beside you): only you get a tile, not the faint warm patch next to you.
 - **Tracking (new aim):** TRACK, then HOTTEST with you in view: the dot should sit on your face (the hottest part),
   not your shoulder, and the side tile should be clearly zoomed in on it.
+- **Tracking with a moving camera (new, 2026-12-16):** HOTTEST, then swing the camera slowly past a person or a warm
+  mug: the box should stay on it, not trail behind, and disappear the moment the target is out of view. Then **MOVING**,
+  panning slowly over still warm things: they should not count as moving; a person walking should.
+- **The right way up (fixed, 2026-12-16):** the 3D surface now stands as the live picture does, and the MAX marker sits
+  on the hottest spot. It was upside down.
 
 ## 13. About, Ultra Resolution, calibration and pop-outs (≈ 8 min)
 

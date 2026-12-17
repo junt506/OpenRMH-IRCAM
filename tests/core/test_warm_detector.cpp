@@ -483,3 +483,87 @@ TEST_CASE("detector: a faint target on its own, and two alike side by side, are 
     REQUIRE(objects.size() == 3);
     for (const auto& o : objects) CHECK_FALSE(o.halo);
 }
+
+// Camera motion compensation (2026-12-16): a panning camera made every warm thing "moving".
+TEST_CASE("detector: panning past still things moves none of them, a walker among them moves") {
+    ircam::WarmDetector d;
+    ircam::CameraMotion camera;
+    int movedStill = 0, movedWalker = 0, frames = 0, panning = 0;
+    double ox = 0;
+    for (int k = 0; k < 40; k++) {
+        ox += 3.0;
+        Scene s;
+        for (int i = 0; i < 16; i++) s.disc(20 + 30 * i - ox, 30 + 35 * (i % 4), 9, 26.0f + float(i % 3));
+        s.disc(60 + 2.5 * k, 182, 7, 33.0f);  // walks with the camera, faster than it: over the scene 5.5 pixels a frame
+        const auto motion = camera.update(s.t, W, H);
+        const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, true, motion);
+        if (k < 10) continue;
+        panning += motion.camera;
+        frames++;
+        for (const auto& o : objects) {
+            if (o.peak > 32.0) movedWalker += o.moving;
+            else movedStill += o.moving;
+        }
+    }
+    CHECK(panning >= frames * 9 / 10);
+    CHECK(movedStill <= frames / 10);
+    CHECK(movedWalker >= frames * 9 / 10);
+}
+
+// Seen on the owner's recording (2026-12-16): a body cut off by the frame's edges gave no object, or a middle piece of it.
+TEST_CASE("detector: a warm body cut off by three of the frame's edges is one whole object") {
+    for (int from : {150, 200, 235}) {
+        CAPTURE(from);
+        Scene s(20.3f);
+        for (std::uint32_t y = 0; y < H; y++)
+            for (std::uint32_t x = 0; x < W; x++) {
+                const double edge = from + 18.0 * std::sin(y / 40.0);
+                if (x > edge) s.t[std::size_t(y) * W + x] = 24.5f + float(1.2 * std::sin(x / 14.0) * std::cos(y / 17.0)) + s.noise(s.rng);
+            }
+        soften(s, 2, 2);
+        ircam::WarmDetector d;
+        const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+        REQUIRE(objects.size() == 1);
+        CHECK(objects[0].y == 0);
+        CHECK(objects[0].h == int(H));
+        CHECK(objects[0].x + objects[0].w == int(W));
+    }
+}
+
+TEST_CASE("detector: a room with something cold in it is not an object, a person in it is") {
+    Scene s(20.5f);
+    s.disc(90, 150, 22, 18.0f);  // a cold window, a drink
+    ircam::WarmDetector d;
+    CHECK(d.detect(s.t, W, H, preset("Any"), 0.0, false).empty());
+    Scene big(20.5f);
+    for (std::uint32_t y = 0; y < 100; y++)
+        for (std::uint32_t x = 40; x < 190; x++) big.t[std::size_t(y) * W + x] = 18.5f + big.noise(big.rng);  // 30 % of it
+    big.disc(215, 130, 24, 31.0f);  // a person
+    const auto objects = d.detect(big.t, W, H, preset("Any"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    CHECK(objects[0].cx == doctest::Approx(215.0).epsilon(0.03));
+    CHECK(objects[0].w < 60);
+}
+
+TEST_CASE("detector: a face filling the frame is one object") {
+    Scene s(18.0f);
+    for (std::uint32_t y = 0; y < H; y++)
+        for (std::uint32_t x = 0; x < W; x++)
+            if (std::hypot((x - 100.0) / 100.0, (y - 105.0) / 125.0) < 1.0) s.t[std::size_t(y) * W + x] = 30.0f + s.noise(s.rng);
+    for (std::uint32_t y = 0; y < 50; y++)
+        for (std::uint32_t x = 20; x < 170; x++) s.t[std::size_t(y) * W + x] = 24.0f + s.noise(s.rng);  // glasses
+    soften(s, 2, 2);
+    ircam::WarmDetector d;
+    const auto objects = d.detect(s.t, W, H, preset("Any"), 0.0, false);
+    REQUIRE(objects.size() == 1);
+    CHECK(objects[0].w > 180);
+    CHECK(objects[0].h > 180);
+}
+
+TEST_CASE("detector: a damaged frame gives nothing") {
+    Scene s;
+    s.disc(60, 60, 8, 34.0f);
+    s.t[500] = std::numeric_limits<float>::quiet_NaN();
+    ircam::WarmDetector d;
+    CHECK(d.detect(s.t, W, H, preset("Any"), 0.0, false).empty());
+}

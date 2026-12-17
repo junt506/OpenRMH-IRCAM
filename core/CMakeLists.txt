@@ -9,6 +9,8 @@ add_library(ircam_core STATIC
     src/surface_plot.cpp
     src/warm_detector.cpp
     src/warm_tracker.cpp
+    src/camera_motion.cpp
+    src/warm_regions.cpp
     src/cameras.cpp
     src/snapshot.cpp
     src/sha256.cpp

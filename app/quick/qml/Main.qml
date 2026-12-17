@@ -6,6 +6,7 @@ import QtQuick.Window
 import IrcamUi
 
 Window {
+    palette: Theme.controls
     id: root
     required property LiveSession session
     required property StatusLog statusLog
@@ -190,6 +191,7 @@ Window {
     }
 
     Window {
+        palette: Theme.controls
         id: liveWindow
         objectName: "liveWindow"
         readonly property string currentScreen: "live"  // the hotkeys act here, as in the original's live view form
@@ -204,6 +206,7 @@ Window {
     }
 
     Window {
+        palette: Theme.controls
         id: settingsWindow
         objectName: "settingsWindow"
         title: qsTr("IRCAM Thermal Viewer - Thermal Camera")
